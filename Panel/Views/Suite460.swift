@@ -806,6 +806,7 @@ struct SuitePlayerDossierView: View {
     let suite: SuiteAPI
     let player: String
     @State private var data: JSON = .null
+    @State private var activeRestrictions: [JSON] = []
     @State private var search = ""
     @State private var chatKind = ""
     @State private var error: String?
@@ -849,6 +850,9 @@ struct SuitePlayerDossierView: View {
             if search.isEmpty && data != .null && timeline && data["chatVisible"].bool {
                 // 5.6.0: chat, whispers, actions, combat, items and PowerBot decisions in one history.
                 SuitePlayerTimelinePreview(suite: suite, player: data["player"].string, name: data["name"].string)
+            }
+            if search.isEmpty && !activeRestrictions.isEmpty {
+                SuitePlayerRestrictionsSection(suite: suite, player: player, rows: activeRestrictions) { await loadRestrictions() }
             }
             if search.isEmpty { SuiteSavedNBTSection(suite: suite, player: player) }
             if data["chatVisible"].bool && (!timeline || !search.isEmpty) {
@@ -901,9 +905,16 @@ struct SuitePlayerDossierView: View {
     }
 
     private func load() async {
-        do { data = try await suite.request("player/dossier", query: ["player": player]) }
+        do { data = try await suite.request("player/dossier", query: ["player": player]); await loadRestrictions() }
         catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } }
     }
+    private func loadRestrictions() async {
+        guard suite.features.contains("admin-delegation-v1"), suite.can("data.profile"), suite.can("data.access-locks") else { return }
+        if let profile = try? await suite.data("profile", query: ["player": player]) {
+            activeRestrictions = profile["restrictions"].array
+        }
+    }
+
 }
 
 struct SuiteDossierSection: View {

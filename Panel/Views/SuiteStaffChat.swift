@@ -104,6 +104,7 @@ struct SuiteStaffChatView: View {
     @State private var photos: [PhotosPickerItem] = []
     @State private var importing = false
     @State private var settings = false
+    @State private var notifications = false
     @State private var showAssistant = false
     @State private var atBottom = true
     init(suite: SuiteAPI) { self.suite = suite; _model = StateObject(wrappedValue: SuiteStaffChatModel(suite)) }
@@ -121,6 +122,9 @@ struct SuiteStaffChatView: View {
                 ToolbarItem(placement: .topBarTrailing) { Button("Privaten KI-Chat öffnen", systemImage: "sparkles") { showAssistant = true } }
             }
             if suite.features.contains("history-management-v1") { ToolbarItem(placement: .topBarTrailing) { SuiteHistoryLink(suite: suite, kind: "staff-chat", title: "Staff-Chat") } }
+            if suite.features.contains("admin-delegation-v1"), suite.account["kind"].string == "user" {
+                ToolbarItem(placement: .topBarTrailing) { Button("Minecraft-Hinweise", systemImage: "bell") { notifications = true } }
+            }
             ToolbarItem(placement: .topBarTrailing) { Button("Staff-Chat einstellen", systemImage: "gearshape") { settings = true }.disabled(suite.scope != "full") } }
         .sheet(isPresented: $showAssistant) {
             NavigationStack { SuiteAIAssistantView(suite: suite).toolbar {
@@ -128,6 +132,7 @@ struct SuiteStaffChatView: View {
             } }
         }
         .sheet(isPresented: $settings, onDismiss: { Task { await model.load(reset: true) } }) { NavigationStack { SuiteStaffChatSettingsView(suite: suite) } }
+        .sheet(isPresented: $notifications) { NavigationStack { SuiteStaffNotificationView(suite: suite) } }
         .sheet(isPresented: $importing) { filePicker }
         .onChange(of: photos) { _, items in Task { await sendPhotos(items) } }
     }

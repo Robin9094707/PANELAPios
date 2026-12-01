@@ -18,7 +18,8 @@ import org.bukkit.entity.Player;
 final class StaffChat {
     static final int LIMIT = 400, MAX_FILE = 8 * 1024 * 1024, MAX_TEXT = 1800;
     private final SimplexAdminSuite plugin;
-    private final Path folder, file, files, secrets;
+    private final Path folder, file, files, secrets, notificationFile;
+    private final Properties notificationSettings = new Properties();
     private final ArrayDeque<Map<String, Object>> rows = new ArrayDeque<>();
     private final Map<String, String> members = new LinkedHashMap<>();
     private final Properties hook = new Properties();
@@ -30,6 +31,7 @@ final class StaffChat {
         this.plugin = plugin;
         folder = plugin.getDataFolder().toPath().resolve("staff-chat");
         file = folder.resolve("messages.properties"); files = folder.resolve("files"); secrets = folder.resolve("webhook.properties");
+        notificationFile = folder.resolve("minecraft-notifications.properties");
         load();
     }
 
@@ -37,6 +39,7 @@ final class StaffChat {
         try {
             Files.createDirectories(files); AppApiSecurity.protect(folder);
             if (Files.exists(secrets)) try (Reader in = Files.newBufferedReader(secrets)) { hook.load(in); }
+            if (Files.exists(notificationFile)) try (Reader in = Files.newBufferedReader(notificationFile)) { notificationSettings.load(in); }
             if (!Files.exists(file)) return;
             Properties p = new Properties(); try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) { p.load(in); }
             sequence = AdminActivityLog.number(p.getProperty("sequence", "0"));
@@ -67,6 +70,87 @@ final class StaffChat {
 
     String channel() { return plugin.getConfig().getString("staff-chat.channel-id", "").trim(); }
     boolean discordEnabled() { return channel().matches("[0-9]{15,22}"); }
+
+    synchronized Map<String, Object> notifications(UUID player) {
+        if (player == null) return SimplexAdminSuite.appMap("linked", false);
+        String id = player.toString();
+        boolean permanent = !"false".equals(notificationSettings.getProperty(id));
+        long until = AdminActivityLog.number(notificationSettings.getProperty(id + ".until", "0"));
+        if (until <= System.currentTimeMillis()) until = 0L;
+        boolean enabled = until == 0 ? permanent : Boolean.parseBoolean(notificationSettings.getProperty(id + ".temporary"));
+        return SimplexAdminSuite.appMap("linked", true, "enabled", enabled, "permanent", permanent, "until", until);
+    }
+
+    synchronized Map<String, Object> notifications(UUID player, boolean enabled, String duration) throws IOException {
+        var time = SimplexAdminSuite.DurationValue.parse(duration);
+        if (!duration.isBlank() && (time == null || time.toMillis() > 30L * 86400_000)) {
+            throw new IllegalArgumentException("Dauer zwischen 1s und 30d angeben, z. B. 30m oder 2h.");
+        }
+        String id = player.toString();
+        Properties next = new Properties();
+        next.putAll(notificationSettings);
+        if (time == null) {
+            if (enabled) next.remove(id); else next.setProperty(id, "false");
+            next.remove(id + ".until");
+            next.remove(id + ".temporary");
+        } else {
+            next.setProperty(id + ".until", Long.toString(System.currentTimeMillis() + time.toMillis()));
+            next.setProperty(id + ".temporary", Boolean.toString(enabled));
+        }
+        AtomicState.save(notificationFile, next, "In-game staff chat notification preferences by Minecraft UUID");
+        AppApiSecurity.protect(notificationFile);
+        notificationSettings.clear();
+        notificationSettings.putAll(next);
+        return notifications(player);
+    }
+
+    void notifyInGame(String message) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (plugin.has(player, "simplexadminsuite.staffchat") && Boolean.TRUE.equals(notifications(player.getUniqueId()).get("enabled"))) {
+                player.sendMessage(plugin.playerUiText(player, message));
+            }
+        }
+    }
+
+    static String notificationLabel(Map<String, Object> settings) {
+        long until = AdminActivityLog.number(settings.get("until"));
+        return (Boolean.TRUE.equals(settings.get("enabled")) ? "an" : "aus")
+            + (until == 0 ? " · dauerhaft" : " · noch " + SimplexAdminSuite.DurationValue.remaining(until, System.currentTimeMillis()));
+    }
+
+    boolean notificationCommand(org.bukkit.command.CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player) || !plugin.has(player, "simplexadminsuite.staffchat")) {
+            sender.sendMessage(plugin.prefix() + "Staff-Chat-Recht und ein Minecraft-Spieler sind erforderlich.");
+            return true;
+        }
+        try {
+            var current = notifications(player.getUniqueId());
+            if (args.length == 0 || args.length == 1 && args[0].equalsIgnoreCase("status")) {
+                sender.sendMessage(plugin.prefix() + "Staff-Chat-Hinweise: " + notificationLabel(current) + ". /staffnotifications <an|aus|toggle> [Dauer]");
+            } else if (args.length <= 2 && Set.of("an", "aus", "toggle").contains(args[0].toLowerCase(Locale.ROOT))) {
+                boolean enabled = args[0].equalsIgnoreCase("an") || args[0].equalsIgnoreCase("toggle") && !Boolean.TRUE.equals(current.get("enabled"));
+                var saved = notifications(player.getUniqueId(), enabled, args.length == 2 ? args[1] : "");
+                sender.sendMessage(plugin.prefix() + "Staff-Chat-Hinweise: " + notificationLabel(saved));
+            } else sender.sendMessage(plugin.prefix() + "Nutze /staffnotifications <an|aus|toggle> [Dauer]");
+        } catch (IOException | IllegalArgumentException e) {
+            sender.sendMessage(plugin.prefix() + "Einstellung konnte nicht gespeichert werden. " + (e instanceof IllegalArgumentException ? e.getMessage() : "Speicherfehler."));
+        }
+        return true;
+    }
+
+    void notificationMenu(Player player) {
+        if (!plugin.has(player, "simplexadminsuite.staffchat")) return;
+        var current = notifications(player.getUniqueId());
+        boolean changeTo = !Boolean.TRUE.equals(current.get("enabled"));
+        String action = changeTo ? "Einschalten" : "Ausschalten";
+        var entries = List.of(
+            new AdminUpdateMenu.Button(action + " · 1 Stunde", notificationLabel(current), org.bukkit.Material.CLOCK,
+                () -> notificationCommand(player, new String[]{ changeTo ? "an" : "aus", "1h" })),
+            new AdminUpdateMenu.Button(action + " · dauerhaft", notificationLabel(current), org.bukkit.Material.REDSTONE,
+                () -> notificationCommand(player, new String[]{ changeTo ? "an" : "aus" })),
+            new AdminUpdateMenu.Button("Zurück", "Team", org.bukkit.Material.ARROW, () -> plugin.unifiedMenu.category(player, "Team")));
+        plugin.adminUpdate.show(player, "Staff-Chat-Hinweise im Spiel", entries, 0);
+    }
 
     private synchronized Map<String, Object> add(String author, String authorId, String source, String text, List<Map<String, Object>> attachments, List<String> mentions) {
         Map<String, Object> row = SimplexAdminSuite.appMap("id", ++sequence, "at", System.currentTimeMillis(), "author", clip(author, 64), "authorId", authorId == null ? "" : authorId, "source", source, "text", clip(text, MAX_TEXT), "attachments", attachments == null ? List.of() : attachments, "mentions", mentions == null ? List.of() : mentions);
@@ -182,7 +266,7 @@ final class StaffChat {
         StringBuilder line = new StringBuilder(text == null ? "" : SimplexAdminSuite.stripFormatting(text));
         for (Map<String, Object> a : attachments) line.append(line.length() == 0 ? "" : " ").append(Boolean.TRUE.equals(a.get("audio")) ? "[Sprachnachricht]" : Boolean.TRUE.equals(a.get("image")) ? "[Bild]" : "[Datei " + a.get("name") + "]");
         String formatted = plugin.prefix() + plugin.color("&6[Staff] &e" + author + " &8(" + via + ")&7: &f") + line;
-        for (Player player : Bukkit.getOnlinePlayers()) if (plugin.has(player, "simplexadminsuite.admin")) player.sendMessage(plugin.playerUiText(player, formatted));
+        notifyInGame(formatted);
         plugin.staffMirror(author, line.toString());
     }
 

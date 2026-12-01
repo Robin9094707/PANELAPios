@@ -522,3 +522,61 @@ struct SuitePlayerBanSection: View {
         catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } }
     }
 }
+
+struct SuitePlayerRestrictionsSection: View {
+    let suite: SuiteAPI
+    let player: String
+    let rows: [JSON]
+    let reload: () async -> Void
+    @State private var selected: JSON?
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        Section("Aktive Einschränkungsvorlagen") {
+            ForEach(rows, id: \.["id"].string) { row in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title(row["preset"].string)).font(.headline)
+                    if !row["reason"].string.isEmpty { Text(row["reason"].string).font(.subheadline) }
+                    Text("Von " + row["actor"].string + " · " + SuiteBanText.until(permanent: row["until"].double == 0, until: row["until"].double))
+                        .font(.caption).foregroundStyle(.secondary)
+                    if row["inherited"].bool { Text("Vererbt von " + row["source"].string).font(.caption).foregroundStyle(.secondary) }
+                    if suite.scope != "read" && suite.can("action.moderation.restrict") {
+                        Button("Vorlage aufheben", systemImage: "lock.open") { selected = row }.disabled(busy)
+                    }
+                }
+            }
+        }
+        .confirmationDialog("Einschränkung aufheben?", isPresented: Binding(
+            get: { selected != nil }, set: { if !$0 { selected = nil } }
+        ), titleVisibility: .visible, presenting: selected) { row in
+            Button("Vorlage aufheben") { Task { await lift(row) } }
+        } message: { row in
+            Text("Die Vorlage von " + row["source"].string + " wird für alle \(row["accounts"].int) zugehörigen Konten aufgehoben.")
+        }
+        .errorAlert($error)
+    }
+
+    private func title(_ preset: String) -> String {
+        switch preset {
+        case "text": return "Text gesperrt"
+        case "peaceful": return "PvP und friedliche Ziele gesperrt"
+        case "text-peaceful": return "Text, PvP und friedliche Ziele gesperrt"
+        case "interactions": return "Interaktionen gesperrt"
+        case "building": return "Bauen und Abbauen gesperrt"
+        case "inventory": return "Inventar und Items gesperrt"
+        default: return preset
+        }
+    }
+
+    private func lift(_ row: JSON) async {
+        busy = true
+        defer { busy = false }
+        do {
+            _ = try await suite.request("player-restrictions/lift", method: "POST",
+                body: .object(["player": .string(player), "id": row["id"], "revision": row["revision"], "confirmed": .bool(true)]))
+            Feedback.success()
+            await reload()
+        } catch { self.error = error.localizedDescription }
+    }
+}

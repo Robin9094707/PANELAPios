@@ -186,6 +186,31 @@
     var cards = [head];
     // 10.20.0: main ban or blocked alt account, whole case and lift options right in the profile.
     if (S.has("ban-center-v1") && S.can("data.ban-center") && S.banStatusCard) cards.push(S.banStatusCard(p.id));
+    if ((p.restrictions || []).length) {
+      var restrictions = h("div", { class: "stack" });
+      function showRestrictions(rows) {
+        S.clear(restrictions);
+        if (!rows.length) S.add(restrictions, S.notice("Keine aktive Einschränkungsvorlage."));
+        var labels = { text: "Text", peaceful: "PvP und friedliche Ziele", "text-peaceful": "Text, PvP und friedliche Ziele",
+          interactions: "Interaktionen", building: "Bauen und Abbauen", inventory: "Inventar und Items" };
+        rows.forEach(function (row) {
+          S.add(restrictions, h("div", { class: "item row wrap" },
+            h("div", { class: "grow" }, h("strong", { text: (labels[row.preset] || row.preset) + " gesperrt" }),
+              h("p", { class: "muted", text: (row.reason ? row.reason + " · " : "") + "von " + row.actor + " · "
+                + (row.until ? S.date(row.until) : "dauerhaft") + (row.inherited ? " · vererbt von " + row.source : "") })),
+            S.can("action.moderation.restrict") ? S.btn("Aufheben", { icon: "unlock", onClick: async function () {
+              if (!await S.confirm("Vorlage aufheben?", "Die Vorlage von " + row.source + " wird für alle " + row.accounts + " zugehörigen Konten aufgehoben.")) return;
+              var r = await S.api("player-restrictions/lift", { body: { player: p.id, id: row.id, revision: row.revision, confirmed: true } });
+              showRestrictions(r.items || []);
+              S.toast(r.title, "ok");
+            } }) : null));
+        });
+      }
+      showRestrictions(p.restrictions);
+      cards.push(S.card("Aktive Einschränkungsvorlagen", { icon: "lock" }, restrictions));
+    }
+    // 10.24.0: lands of this player (owner, member with role, banned) with add/remove/role right here.
+    if (S.has("lands-center-v1") && S.can("data.lands") && S.landsCard) cards.push(S.landsCard(p.id));
     // 10.0.0: quick access to rank (LuckPerms) and access locks of this player.
     var quick = h("div", { class: "row wrap" },
       S.has("community-tools-v1") && S.can("data.community-tools")
@@ -467,8 +492,13 @@
     canSend: function () { return S.can("staff-chat.send"); }, mine: function (m, me) { return me && m.author === me; },
     send: function (text) { return S.api("staff-chat", { body: { text: text, pings: [] } }); },
     emptyText: "Nachrichten aus dem Spiel (/staffmsg), Discord und der App erscheinen hier.",
-    headerActions: function () { return S.has("admin-assistant-chat-v1") && S.can("ai.assistant.use")
-      ? h("a", { class: "btn", href: "#/assistant?from=staff" }, icon("sparkles"), "Privater KI-Chat") : null; },
+    headerActions: function () {
+      return [
+        S.has("admin-delegation-v1") ? S.btn("Minecraft-Hinweise", { icon: "bell", onClick: S.staffNotificationSettings }) : null,
+        S.has("admin-assistant-chat-v1") && S.can("ai.assistant.use")
+          ? h("a", { class: "btn", href: "#/assistant?from=staff" }, icon("sparkles"), "Privater KI-Chat") : null
+      ];
+    },
     statusRender: function (r) { return [r.discord ? S.badge("Discord verbunden", "ok", "link") : S.badge("Nur App & Spiel", "", "info"), r.lastError ? S.badge("Discord-Fehler", "danger", "alert") : null]; } });
   // Public server chat: the sender name is public in Minecraft – never the login name. Default: public name or "Server".
   function chatSender() { var stored = null; try { stored = sessionStorage.getItem("simplex-chat-name"); } catch (e) { stored = null; } return stored || (S.account && S.account.publicName) || "Server"; }

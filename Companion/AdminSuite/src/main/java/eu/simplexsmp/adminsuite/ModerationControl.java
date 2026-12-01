@@ -429,6 +429,38 @@ final class ModerationControl implements Listener {
     List<DiscordAdminController.Choice> modelChoices(String query) {
         return knownModels.values().stream().filter(m -> m.length() <= 100 && modelKey(m).contains(modelKey(query))).sorted().limit(25).map(m -> new DiscordAdminController.Choice(m,m)).toList();
     }
+    List<Map<String, Object>> appRestrictions(UUID player) {
+        long now = System.currentTimeMillis();
+        return rules.values().stream().filter(rule -> rule.until > now && rule.accounts.contains(player))
+            .sorted(Comparator.comparing(rule -> rule.source)).map(rule -> SimplexAdminSuite.appMap(
+                "id", rule.source.toString(), "source", plugin.discordAdminPlayerName(rule.source),
+                "preset", rule.preset, "reason", rule.reason, "actor", rule.actor,
+                "until", rule.until == Long.MAX_VALUE ? 0L : rule.until, "inherited", !rule.source.equals(player),
+                "accounts", rule.accounts.size(), "revision", restrictionRevision(rule))).toList();
+    }
+
+    private static String restrictionRevision(Rule rule) {
+        return AppApiSecurity.hash(rule.source + "|" + rule.preset + "|" + rule.reason + "|" + rule.actor + "|" + rule.until
+            + "|" + rule.inherit + "|" + new TreeSet<>(rule.accounts));
+    }
+
+    Map<String, Object> liftRestriction(String actor, UUID player, UUID source, String expected) {
+        Rule rule = rules.get(source);
+        if (rule == null || rule.until <= System.currentTimeMillis() || !rule.accounts.contains(player) || !restrictionRevision(rule).equals(expected)) {
+            throw new AppApiManager.ApiError(409, "Die Einschränkung wurde geändert. Lade das Spielerprofil neu.");
+        }
+        rules.remove(source);
+        dirty = true;
+        save();
+        if (dirty) {
+            rules.put(source, rule);
+            throw new AppApiManager.ApiError(503, "Einschränkung konnte nicht gespeichert werden.");
+        }
+        refreshOnline();
+        plugin.expansionAudit(actor, source, "Einschränkungsvorlage aufgehoben", rule.preset + " · " + rule.accounts.size() + " Konto/Konten");
+        return SimplexAdminSuite.appMap("ok", true, "title", "Einschränkung aufgehoben", "items", appRestrictions(player));
+    }
+
     List<String> restrictionSummary() {
         return rules.values().stream().map(r -> plugin.discordAdminPlayerName(r.source)+" • Vorlage "+r.preset+" • Konten "+r.accounts.size()+" • "+(r.until==Long.MAX_VALUE?"dauerhaft":"<t:"+(r.until/1000)+":R>")).toList();
     }

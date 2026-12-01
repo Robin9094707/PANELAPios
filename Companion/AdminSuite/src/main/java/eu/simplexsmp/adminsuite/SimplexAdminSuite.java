@@ -270,6 +270,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     PlayerMutes playerMutes;
     ServerUpdater serverUpdater;
     SmartAntiLag antiLag;
+    IdentitySignals identitySignals;
     Automations automations;
     PublicChatAssistant publicChatAssistant;
     OpenAiIntegration openAiIntegration() { return openAi; }
@@ -462,6 +463,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         register("reports");
         register("staff");
         register("staffmsg");
+        register("staffnotifications");
+        register("panellink");
         register("warps");
         register("rules");
         register("vote");
@@ -538,6 +541,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             catch (Exception error) { playerMutes = null; getLogger().warning("Spieler-Stummschaltung konnte nicht geladen werden; vorhandene Datei bleibt erhalten: " + error.getMessage()); }
         }
         try { serverUpdater = new ServerUpdater(this); } catch (Exception error) { getLogger().warning("Server-Updater konnte nicht geladen werden: " + error.getMessage()); }
+        try { identitySignals = new IdentitySignals(this); Bukkit.getPluginManager().registerEvents(identitySignals, this); identitySignals.start(); }
+        catch (Exception error) { identitySignals = null; getLogger().warning("Experimentelle Identitätssignale bleiben aus: " + error.getMessage()); }
         try { antiLag = new SmartAntiLag(this); Bukkit.getPluginManager().registerEvents(antiLag, this); antiLag.start(); }
         catch (Exception error) { antiLag = null; getLogger().warning("Smart Anti-Lag konnte nicht geladen werden: " + error.getMessage()); }
         try { smartRestart = new SmartRestart(this); } catch (Exception error) { getLogger().warning("Smart-Neustart konnte nicht geladen werden: " + error.getMessage()); }
@@ -568,6 +573,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (powerBot != null) powerBot.close();
         if (chatSilence != null) chatSilence.stop();
         if (antiLag != null) antiLag.stop();
+        if (identitySignals != null) identitySignals.stop();
         if (serverUpdater != null) serverUpdater.stop();
         if (liteBansMigration != null) liteBansMigration.stop();
         if (liveInventory != null) liveInventory.close();
@@ -821,6 +827,10 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (rootCommand.equals("simplexchat")) { if (chatSilence == null) sender.sendMessage(prefix() + "Chat-Ruhe nicht verfügbar."); else chatSilence.command(sender, args); return true; }
         if (rootCommand.equals("ticket")) { if (tickets == null) sender.sendMessage(prefix() + "Ticketsystem nicht verfügbar."); else tickets.command(sender, args); return true; }
         if (rootCommand.equals("discord")) return args.length == 0 ? discordInvite.show(sender) : discordInvite.set(sender, args);
+        if (rootCommand.equals("panellink")) {
+            if (appApi == null) { sender.sendMessage(prefix() + "Panel ist nicht verfügbar."); return true; }
+            return appApi.delegation.linkCommand(sender, args);
+        }
         if (sender instanceof Player && adminSecurity != null && adminSecurity.isLocked((Player) sender)) {
             sender.sendMessage(prefix() + "Admin authentication is required before commands can be used.");
             return true;
@@ -908,6 +918,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (rootCommand.equals("reports")) return handleReportsCommand(sender);
         if (rootCommand.equals("staff")) return handleStaffCommand(sender);
         if (rootCommand.equals("staffmsg")) return handleStaffMessageCommand(sender, args);
+        if (rootCommand.equals("staffnotifications")) return staffChat == null || staffChat.notificationCommand(sender, args);
         if (rootCommand.equals("warps")) return handleWarpsCommand(sender, args);
         if (rootCommand.equals("rules") || rootCommand.equals("vote") || rootCommand.equals("points")) {
             return expansion.handlePublicCommand(rootCommand, sender, args);
@@ -1679,6 +1690,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             sender.sendMessage(prefix() + "Nutze: /sas " + sub + " <Spieler> [Dauer] [Grund]");
             return;
         }
+        if (sub.equals("ban") && args.length >= 3 && DurationValue.isValid(args[2])) sub = "tempban";
         PlayerProfile target = database.find(args[1]);
         if (target == null && !(sub.equals("unban") || sub.equals("unmute"))) {
             menuNotice(sender,prefix() + "Abgebrochen: Dieser Spieler wurde noch nie protokolliert.");
@@ -1687,7 +1699,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         String name = target != null ? target.name : args[1];
         String reason = sanitizeText(join(args, sub.equals("tempban") || sub.equals("tempmute") ? 3 : 2), getConfig().getInt("punishments.max-reason-length", 240));
         if (reason.trim().isEmpty()) reason = "No reason provided";
-        String duration = args.length >= 3 ? args[2] : "";
+        String duration = (sub.equals("tempban") || sub.equals("tempmute")) && args.length >= 3 ? args[2] : "";
         if ((sub.equals("tempban") || sub.equals("tempmute")) && duration.trim().isEmpty()) duration = getConfig().getString("punishments.default-temp-duration", "1d");
         if ((sub.equals("tempban") || sub.equals("tempmute")) && !DurationValue.isValid(duration)) {
             menuNotice(sender,prefix() + "Ungültige Dauer. Beispiele: 30m, 6h, 7d, 2w oder 1d12h.");
@@ -1935,6 +1947,11 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (root.equals("simplexvpn")) return vpnProtection == null ? Collections.emptyList() : vpnProtection.tabComplete(args);
         if (root.equals("rules") || root.equals("vote") || root.equals("points")) return expansion.tabCompletePublic(root, args);
         if (root.equals("warps")) return args.length == 1 ? filter(warps.enabledSorted().stream().map(point -> point.id).collect(Collectors.toList()), args[0]) : Collections.emptyList();
+        if (root.equals("staffnotifications") && has(sender, "simplexadminsuite.staffchat")) {
+            if (args.length == 1) return filter(List.of("an", "aus", "toggle", "status"), args[0]);
+            if (args.length == 2 && !args[0].equalsIgnoreCase("status")) return filter(List.of("15m", "30m", "1h", "1d"), args[1]);
+            return List.of();
+        }
         if (root.equals("staffmsg") || root.equals("staff") || root.equals("reports")) return Collections.emptyList();
         if (root.equals("aiadmin")) {
             if (!has(sender, "simplexadminsuite.ai.admin")) return Collections.emptyList();
@@ -1993,7 +2010,18 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (Arrays.asList("notes", "note", "notizen", "notiz").contains(sub) && args.length == 3) return filter(Arrays.asList("list", "add", "clear"), args[2]);
         if (sub.equals("suche") && args.length == 3) return filter(Arrays.asList("chat", "aktionen", "warnungen"), args[2]);
         if ((sub.equals("cleardata") || sub.equals("datenloeschen")) && args.length == 3) return filter(Arrays.asList("chat", "aktionen", "logs", "warnungen", "all"), args[2]);
-        if ((sub.equals("tempban") || sub.equals("tempmute")) && args.length == 3) return filter(Arrays.asList("30m", "1h", "6h", "1d", "7d", "30d"), args[2]);
+        if ((sub.equals("tempban") || sub.equals("tempmute")) && args.length == 3) return filter(Arrays.asList("1m", "3m", "5m", "15m", "30m", "1h", "6h", "1d", "7d", "30d"), args[2]);
+        if (Set.of("ban", "tempban", "mute", "tempmute", "kick").contains(sub) && args.length <= 4) {
+            String actual = sub.equals("ban") && args.length >= 3 && DurationValue.isValid(args[2]) ? "tempban" : sub;
+            if (!has(sender, "simplexadminsuite.action." + actual)) return List.of();
+            boolean timed = actual.startsWith("temp");
+            if (args.length == 3 && !timed) {
+                List<String> suggestions = new ArrayList<>(List.of("Griefing", "Cheating", "Spam", "Ban evasion", "Abusive language"));
+                if (sub.equals("ban") && has(sender, "simplexadminsuite.action.tempban")) suggestions.addAll(List.of("1m", "3m", "5m", "30m", "1h", "1d"));
+                return filter(suggestions, args[2]);
+            }
+            if (args.length == 4 && timed) return filter(List.of("Griefing", "Cheating", "Spam", "Ban evasion", "Abusive language"), args[3]);
+        }
         if ((sub.equals("wartung") || sub.equals("maintenance") || sub.equals("chat") || sub.equals("globalchat")) && args.length == 2) return filter(Arrays.asList("an", "aus"), args[1]);
         if ((sub.equals("discordstatus") || sub.equals("discord-status")) && args.length == 2) return filter(Arrays.asList("an", "aus", "setzen", "reset", "aktualisieren", "reconnect", "sync", "relay-an", "relay-aus"), args[1]);
         if (sub.equals("password") && args.length == 2) {
@@ -9233,7 +9261,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         PlayerProfile p=database.find(id);if(p==null)throw new IllegalArgumentException("Spieler fehlt");
         String revision=AppApiSecurity.hash(p.uuid+":"+p.internalBanUntil+":"+p.internalBanReason+":"+p.internalBanBy);
         if(!revision.equals(expected))throw new IllegalArgumentException("Sperre hat sich geändert. Bitte neu laden.");
-        if(banCenter!=null)banCenter.recordLift(p,actor,"single","App");p.internalBanUntil=0L;p.internalBanReason="";p.internalBanBy="";BanCenterCore.clearCase(p);database.save(p);expansionAudit(actor,p.uuid,"Interner Bann aufgehoben","App");
+        if(banCenter!=null)banCenter.recordLift(p,actor,"single","App");p.internalBanUntil=0L;p.internalBanReason="";p.internalBanBy="";BanCenterCore.clearCase(p);database.save(p);if(altDetection!=null)altDetection.removeIdentityBansSourcedBy(p.uuid);expansionAudit(actor,p.uuid,"Interner Bann aufgehoben","App");
     }
     private void appInventory(List<Object> rows,String container,List<?> contents){
         for(int i=0;i<contents.size();i++)if(contents.get(i) instanceof ItemStack item && !item.getType().isAir()){
@@ -13137,7 +13165,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             return new DurationValue(total);
         }
         private long until(long now) { return millis > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + millis; }
-        private static String remaining(long until, long now) {
+        static String remaining(long until, long now) {
             if (until == Long.MAX_VALUE) return "Permanent";
             long seconds = Math.max(1L, (until - now + 999L) / 1000L);
             long days = seconds / 86400L; seconds %= 86400L;
@@ -16461,7 +16489,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             while (messages.size() > max) messages.remove(0);
             save();
             String formatted = plugin.prefix() + plugin.color("&6[Staff] &e" + author + "&7: &f" + clean);
-            for (Player player : Bukkit.getOnlinePlayers()) if (plugin.has(player, "simplexadminsuite.admin")) player.sendMessage(plugin.playerUiText(player, formatted));
+            if (plugin.staffChat != null) plugin.staffChat.notifyInGame(formatted);
             plugin.audit.log(author, null, "Staff-Nachricht", clean);
             if (plugin.staffChat != null) plugin.staffChat.fromIngame(author, authorUuid, clean);
         }
@@ -16792,11 +16820,31 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         private List<AltMatchCacheEngine.Profile> snapshotProfilesForCache(){return snapshotProfilesForCache(false);}
         private List<AltMatchCacheEngine.Profile> snapshotProfilesForCache(boolean rawIps) {
             List<AltMatchCacheEngine.Profile> snapshots = new ArrayList<>();
-            for (PlayerProfile profile : plugin.database.sortedProfiles()) {
+            List<PlayerProfile> profiles = plugin.database.sortedProfiles();
+            // 10.24.0: experimental hints. Skins and Bedrock installation ids only count while rare (shared by few accounts).
+            IdentitySignals signals = plugin.identitySignals;
+            boolean experimental = signals != null && signals.enabled();
+            Map<String, Integer> skinUse = new HashMap<>(), randomUse = new HashMap<>();
+            if (experimental) for (PlayerProfile profile : profiles) {
+                for (String skin : signals.skins(profile.uuid).keySet()) skinUse.merge(skin, 1, Integer::sum);
+                if (signals.enabled("client-random-id")) for (String random : copyHistory(profile.altClientRandomHistory).keySet()) randomUse.merge(random, 1, Integer::sum);
+            }
+            int maxShared = experimental ? signals.maxShared() : 0;
+            for (PlayerProfile profile : profiles) {
+                Map<String, Long> ips = rawIps?copyHistory(profile.altIpHistory):ipExclusions.evidence(profile.altIpHistory);
+                AltMatchCacheEngine.Experimental extra = null;
+                if (experimental) {
+                    Map<String, Long> skins = new HashMap<>(signals.skins(profile.uuid));
+                    skins.keySet().removeIf(skin -> skinUse.getOrDefault(skin, 0) > maxShared);
+                    Map<String, Long> randoms = signals.enabled("client-random-id") ? copyHistory(profile.altClientRandomHistory) : new HashMap<>();
+                    randoms.keySet().removeIf(random -> random.isBlank() || randomUse.getOrDefault(random, 0) > maxShared);
+                    Map<String, Long> networks = signals.enabled("network-prefix") ? AltMatchCacheEngine.networkPrefixes(ipExclusions.evidence(profile.altIpHistory)) : Map.of();
+                    extra = new AltMatchCacheEngine.Experimental(skins, networks, randoms, signals.switchPartners(profile.uuid));
+                }
                 snapshots.add(new AltMatchCacheEngine.Profile(profile.uuid, profile.name, profile.lastSeen,
-                        rawIps?copyHistory(profile.altIpHistory):ipExclusions.evidence(profile.altIpHistory), copyHistory(profile.altDeviceHistory),
+                        ips, copyHistory(profile.altDeviceHistory),
                         copyHistory(profile.altSelfSignedHistory), copyHistory(profile.altXuidHistory),
-                        copySet(profile.manualAltLinks), copySet(profile.ignoredAltLinks), plugin.verifiedLinks(profile.uuid)));
+                        copySet(profile.manualAltLinks), copySet(profile.ignoredAltLinks), plugin.verifiedLinks(profile.uuid), extra));
             }
             return snapshots;
         }
@@ -17525,7 +17573,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             long until = Long.MAX_VALUE;
             if (normalized.equals("tempban")) {
                 DurationValue parsed = DurationValue.parse(duration);
-                if (parsed != null) until = parsed.until(System.currentTimeMillis());
+                if (parsed == null) return;
+                until = plugin.punishments.provider.equals("internal") ? target.internalBanUntil : parsed.until(System.currentTimeMillis());
             }
             registerIdentityBans(target, until, reason, admin == null ? "Console" : admin.getName(),
                     plugin.getConfig().getBoolean("alt-detection.identity-bans.include-ip", false));
@@ -17783,7 +17832,11 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                 plugin.database.save(target);
                 if (action.equals("ban") || action.equals("tempban")) {
                     long until = Long.MAX_VALUE;
-                    if (action.equals("tempban")) { DurationValue parsed = DurationValue.parse(duration); if (parsed != null) until = parsed.until(System.currentTimeMillis()); }
+                    if (action.equals("tempban")) {
+                        DurationValue parsed = DurationValue.parse(duration);
+                        if (parsed == null) continue;
+                        until = plugin.punishments.provider.equals("internal") ? target.internalBanUntil : parsed.until(System.currentTimeMillis());
+                    }
                     registerIdentityBans(target, until, reason, actor.getName(), plugin.getConfig().getBoolean("alt-detection.identity-bans.include-ip", false));
                 }
             }
@@ -17934,6 +17987,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             profile.manualAltLinks.clear(); profile.ignoredAltLinks.clear();
             profile.altIpHistory.clear(); profile.altDeviceHistory.clear(); profile.altSelfSignedHistory.clear(); profile.altClientRandomHistory.clear(); profile.altXuidHistory.clear();
             profile.devices.clear();
+            if (plugin.identitySignals != null) plugin.identitySignals.forget(profile.uuid);
             profile.bedrockDiagnostics.clear(); profile.javaDiagnostics.clear(); profile.lastBedrockSnapshotAt = 0L;
             profile.lastIpHash = ""; profile.lastIpMasked = "";
             profile.bedrockXuidHash = ""; profile.bedrockDeviceIdHash = ""; profile.bedrockSelfSignedIdHash = ""; profile.bedrockClientRandomIdHash = ""; profile.bedrockPlayFabIdHash = "";

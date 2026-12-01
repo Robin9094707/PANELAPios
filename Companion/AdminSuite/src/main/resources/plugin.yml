@@ -1,6 +1,6 @@
 name: SimplexAdminSuite
 main: eu.simplexsmp.adminsuite.SimplexAdminSuite
-version: 10.23.1
+version: 10.25.0
 api-version: '26.2'
 author: RJ
 website: https://simplexsmp.eu
@@ -132,6 +132,13 @@ commands:
     description: Sendet eine interne Nachricht an das Staff-Team.
     usage: /staffmsg <Nachricht>
     aliases: [staffchat, sc]
+    permission: simplexadminsuite.staffchat
+  panellink:
+    description: Bestätigt die Verknüpfung mit einem Panel-Konto.
+    usage: /panellink <Einmalcode>
+  staffnotifications:
+    description: Verwaltet persönliche Staff-Chat-Hinweise in Minecraft.
+    usage: /staffnotifications <an|aus|toggle|status> [Dauer]
     permission: simplexadminsuite.staffchat
   warps:
     description: Opens the public server warp menu or teleports to a named warp.

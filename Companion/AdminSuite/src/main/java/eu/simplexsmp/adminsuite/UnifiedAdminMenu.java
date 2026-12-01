@@ -104,6 +104,10 @@ final class UnifiedAdminMenu {
         }
         if(group.equals("Community")&&plugin.has(p,"simplexadminsuite.shop.admin"))items.add(b("Simplex-Shop","Artikel, Preise, Bestand und Kauflimits",Material.CHEST,()->plugin.shop.adminHome(p)));
         if(group.equals("Moderation")&&plugin.has(p,"simplexadminsuite.delivery.admin"))items.add(b("Teamnachrichten","Offline vormerken • Vorschau • Sprache • Lesebestätigung",Material.WRITABLE_BOOK,()->plugin.deliveries.adminHome(p)));
+        if (group.equals("Team") && plugin.staffChat != null && plugin.has(p, "simplexadminsuite.staffchat"))
+            items.add(b("Staff-Chat-Hinweise", "Minecraft-Hinweise vorübergehend oder dauerhaft umschalten", Material.BELL, () -> plugin.staffChat.notificationMenu(p)));
+        if (group.equals("Team") && plugin.appApi != null && plugin.appApi.delegation.menuAllowed(p))
+            items.add(b("Admin-Zugänge", "Zugewiesene App- und Web-Zugänge verwalten", Material.TRIPWIRE_HOOK, () -> plugin.appApi.delegation.open(p)));
         if(group.equals("Team")&&plugin.adminAccess.master(p))items.add(b("Branding & Präfix","Öffentlichen Anzeigenamen und Nachrichtenpräfix ändern",Material.NAME_TAG,()->plugin.openBranding(p)));
         if(group.equals("Community")&&plugin.has(p,"simplexadminsuite.community.admin"))items.add(b("Spielerprofile, Feedback & Ankündigungen","Eigene Profile • Feedback beantworten • DE/EN-Nachrichten mit Ablauf",Material.WRITABLE_BOOK,()->plugin.community.adminHome(p)));
         if(group.equals("Community")&&plugin.has(p,"simplexadminsuite.discord.links"))items.add(b("Discord-Verknüpfungen","Konten mit Seiten verwalten und entknüpfen",Material.TRIPWIRE_HOOK,()->plugin.accountLinks.openAdmin(p)));

@@ -12,7 +12,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
     case locker, smartRestart, automations, quickCenter
     case chatSilence
     case banCenter, communityTools, accountTransfer
-    case serverUpdater, antiLag
+    case serverUpdater, antiLag, adminAccess
     var id: String { rawValue }
     var title: String { metadata.0 }
     var symbol: String { metadata.1 }
@@ -45,13 +45,14 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .scoreboard: return ("Scoreboard", "list.bullet.rectangle.fill", "Kommunikation & Studio", "data.scoreboard", "scoreboard-designer-v1")
         case .discord: return ("Discord-Kanäle", "bubble.left.and.bubble.right.fill", "Kommunikation & Studio", "data.discord-channels", "")
         case .luckperms: return ("Ränge & Rechte", "crown.fill", "Spieler & Rechte", "data.luckperms", "luckperms-v1")
-        case .lands: return ("Lands", "map.fill", "Spieler & Rechte", "data.lands", "lands-v1")
+        case .lands: return ("Länder", "map.fill", "Spieler & Rechte", "data.lands", "lands-v1")
         case .locks: return ("Rechte & Sperren", "lock.shield.fill", "Spieler & Rechte", "data.access-locks", "access-locks-v1")
         case .commands: return ("Befehle", "terminal.fill", "Spieler & Rechte", "data.commands", "command-rights-v1")
         case .management: return ("Suite-Verwaltung", "wrench.and.screwdriver.fill", "Einstellungen & Zugänge", "data.management", "")
         case .team: return ("Admin-Team", "person.badge.shield.checkmark.fill", "Einstellungen & Zugänge", "data.management", "admin-roles-v3")
         case .appSettings: return ("App-Einstellungen", "switch.2", "Einstellungen & Zugänge", "data.app-settings", "app-settings-v1")
         case .settings: return ("Suite-Einstellungen", "slider.horizontal.3", "Einstellungen & Zugänge", "data.settings", "")
+        case .adminAccess: return ("Admin-Zugänge & Kontoverknüpfung", "person.badge.key.fill", "Einstellungen & Zugänge", "", "admin-delegation-v1")
         case .access: return ("Benutzer & Sitzungen", "person.badge.key.fill", "Einstellungen & Zugänge", "", "accounts-v1")
         case .account: return ("Konto & Sicherheit", "lock.shield.fill", "Einstellungen & Zugänge", "", "accounts-v2")
         case .bark: return ("Bark-Zentrale", "bell.badge.fill", "Einstellungen & Zugänge", "action.notifications.update", "events-v1")
@@ -100,6 +101,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .antiLag: extra = " Lag Lagmaschine Hotspot Mobs Redstone Trichter TPS MSPT Verursacher Teleport"
         case .banCenter: extra = " Bann Banns gesperrt entsperren aufheben Alt-Konto Alts IP LiteBans Migration Sperren Hauptbann"
         case .communityTools: extra = " Simplex Points Punkte Shop Angebot Bestand Quick Delivery Zustellung Discord Einladung Spieltag Scoreboard"
+        case .adminAccess: extra = " Minecraft Discord Admins Unteradmins deaktivieren pausieren delegieren verbinden"
         case .access: extra = " Zugänge Serverregeln App-Benutzer Geräte Sitzungen Staff-Chat Rechte"
         case .accountTransfer: extra = " Spieler Profil Daten umziehen Inventar transferieren tauschen Rechte LuckPerms Homes"
         default: extra = ""

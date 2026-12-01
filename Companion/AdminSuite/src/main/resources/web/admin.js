@@ -176,7 +176,7 @@
   // ============================================================ Users & rights
   P.users = async function (param, query, alive) {
     var d = await S.api("data/access"); if (!alive()) return;
-    var canEdit = S.can("action.accounts.update") && S.full(), isOwner = S.account && (S.account.owner || S.account.kind === "key");
+    var canEdit = (S.can("action.accounts.update") && (!S.has("admin-delegation-v1") || (S.account && S.account.owner))) && S.full(), isOwner = S.account && (S.account.owner || S.account.kind === "key");
     function editor(row) {
       var fresh = !row, name = S.input({ value: row ? row.username : "", disabled: !fresh, autocapitalize: "none", placeholder: "Minecraft-Name" });
       // 10.0.2: new accounts pick the Minecraft name from a live player search (partial names are enough).
@@ -412,5 +412,148 @@
             a.domain ? S.btn("Domain entfernen", { kind: "danger", icon: "trash", onClick: async function () { if (!(await S.confirm("Domain entfernen?", "Passkeys funktionieren danach nicht mehr, bis wieder eine Domain eingetragen ist.", "Entfernen", true))) return; await S.api("web/domain", { body: { domain: "" } }); S.reload(); } }) : null)))),
       S.card("So richtest du HTTPS mit Domain ein", { icon: "info" }, S.prose("Ohne Domain läuft das Webpanel direkt unter **https://Server-IP:Port** mit dem selbst erzeugten Zertifikat – der Browser zeigt dabei einmalig eine Warnung, die du bestätigen kannst (Fingerabdruck oben vergleichen).\n\nFür Passkeys und ein Zertifikat ohne Warnung:\n1. DNS-Eintrag (A/AAAA) für z. B. **admin.example.eu** auf die Server-IP setzen.\n2. Einen Reverse-Proxy mit Let's Encrypt davor betreiben (z. B. Caddy: `admin.example.eu { reverse_proxy 127.0.0.1:39093 }`) und in der config.yml `app-api.transport: proxy` sowie `app-api.bind: 127.0.0.1` setzen – oder den Port direkt freigeben.\n3. Domain hier eintragen. In der App unter Konto & Sicherheit die Adresse auf die Domain umstellen (Fingerabdruck leer lassen).")),
       S.notice("Gleicher Port wie die App-API: Webpanel und App nutzen dieselben Benutzer, Rechte, Sitzungen und Sperren.", "", "info")));
+  };
+
+  S.staffNotificationSettings = async function () {
+    var url = "staff-chat/notifications", data = await S.api(url);
+    if (!data.linked) {
+      S.modal("Minecraft-Hinweise", h("div", { class: "stack" },
+        h("p", { text: "Verknüpfe zuerst dein Minecraft-Konto, um die Hinweise im Spiel zu ändern." }),
+        h("a", { class: "btn", href: "#/admin-access" }, "Konto verknüpfen")));
+      return;
+    }
+    var mode = h("select", { class: "input", "aria-label": "Hinweise" },
+      h("option", { value: "on", text: "Einschalten" }), h("option", { value: "off", text: "Ausschalten" }));
+    mode.value = data.enabled ? "off" : "on";
+    var duration = h("select", { class: "input", "aria-label": "Dauer" },
+      [["", "Dauerhaft"], ["15m", "15 Minuten"], ["1h", "1 Stunde"], ["1d", "1 Tag"]]
+        .map(function (item) { return h("option", { value: item[0], text: item[1] }); }));
+    var status = h("p", { text: "Hinweise sind " + (data.enabled ? "an" : "aus") + (data.until ? " bis " + S.date(data.until) : " · dauerhaft") });
+    S.modal("Staff-Chat-Hinweise in Minecraft", h("div", { class: "stack" }, status, mode, duration,
+      S.btn("Speichern", { kind: "primary", onClick: async function () {
+        var result = await S.api(url, { body: { enabled: mode.value === "on", duration: duration.value } });
+        status.textContent = "Hinweise sind " + (result.enabled ? "an" : "aus") + (result.until ? " bis " + S.date(result.until) : " · dauerhaft");
+        S.toast("Minecraft-Hinweise gespeichert", "ok");
+      } })));
+  };
+
+  P["admin-access"] = async function (param, query, alive) {
+    var url = "admin-access";
+    function summary(row) {
+      return [
+        "Minecraft " + (row.minecraftName || row.minecraft || "offen"),
+        "Discord " + (row.discord || "offen"),
+        !row.enabled ? "Deaktiviert" : row.pausedUntil ? "Pausiert bis " + S.date(row.pausedUntil) : row.missing || "Aktiv"
+      ].join(" · ");
+    }
+    async function update(row, operation, fields) {
+      await S.api(url, { body: Object.assign({ username: row.username, operation: operation }, fields) });
+      S.toast("Admin-Zugang gespeichert", "ok");
+      await render();
+    }
+    async function render() {
+      var mine = await S.api(url + "/me");
+      var data = !mine.missing && !mine.pausedUntil ? await S.api(url) : { items: [] };
+      if (!alive()) return;
+      var code = h("div", { class: "stack" });
+      var own = [h("p", { text: summary(mine) })];
+      if (!mine.minecraft && !mine.pausedUntil) {
+        own.push(S.btn("Minecraft verknüpfen", { icon: "link", onClick: async function () {
+          var player = await S.prompt("Minecraft verknüpfen", "Dein Minecraft-Spielername", "");
+          if (!player || !player.trim()) return;
+          var link = await S.api(url + "/me", { body: { operation: "issue-link", player: player.trim() } });
+          S.clear(code);
+          S.add(code, h("p", { text: "Führe diesen Einmalbefehl innerhalb von fünf Minuten mit deinem Minecraft-Konto aus." }),
+            h("code", { text: link.command }), S.btn("Befehl kopieren", { onClick: function () { return S.copy(link.command, "Einmalbefehl"); } }));
+        } }));
+      } else if (mine.minecraft && !mine.discord) {
+        own.push(h("p", { text: "Für Discord: /link in Discord und danach /link mit dem Code in Minecraft ausführen." }));
+      }
+      own.push(S.btn("Status neu laden", { onClick: render }), code);
+      var cards = [S.card("Mein Panel-Konto · " + mine.username, {}, own)];
+      (data.items || []).forEach(function (row) {
+        var tools = [];
+        if (row.canPause) {
+          tools.push(S.btn(row.pausedUntil ? "Pause aufheben" : "Für 1 Stunde pausieren", {
+            onClick: async function () {
+              if (await S.confirm("Zugang ändern", row.username + (row.pausedUntil ? " wieder freigeben?" : " für eine Stunde in App und Web pausieren?"))) {
+                await update(row, row.pausedUntil ? "resume" : "pause", { duration: "1h" });
+              }
+            }
+          }));
+          if (data.owner) tools.push(S.btn(row.enabled ? "Deaktivieren" : "Aktivieren", { kind: row.enabled ? "danger" : "primary",
+            onClick: async function () {
+              if (await S.confirm("Zugang ändern", row.username + (row.enabled ? " deaktivieren und abmelden?" : " wieder aktivieren?"))) {
+                await update(row, row.enabled ? "disable" : "enable", {});
+              }
+            } }));
+        }
+        if (data.owner) {
+          tools.push(S.btn("Minecraft bearbeiten", { onClick: async function () {
+            var value = await S.prompt("Minecraft verknüpfen", "Spielername oder UUID eingeben. Ein leerer Wert trennt die Verknüpfung.", row.minecraft);
+            if (value !== null && value !== undefined) await update(row, "minecraft", { minecraft: value });
+          } }));
+          if (row.minecraft) tools.push(S.btn("Discord bearbeiten", { onClick: async function () {
+            var value = await S.prompt("Discord verknüpfen", "Discord-Benutzer-ID eingeben. Ein leerer Wert trennt Minecraft und Discord.", row.discord);
+            if (value !== null && value !== undefined) await update(row, "discord", { minecraft: row.minecraft, expected: row.discord, discord: value.trim() });
+          } }));
+          if (!row.owner) tools.push(S.btn("Vorgaben & Delegation", { onClick: function () { editPolicy(row, data); } }));
+        } else if ((row.editableRights || []).length) {
+          tools.push(S.btn("Freigegebene Rechte bearbeiten", { onClick: function () { editRights(row); } }));
+        }
+        cards.push(S.card(row.username + (row.owner ? " · Hauptadmin" : ""), {},
+          h("p", { text: summary(row) + (row.manager ? " · Verwaltet von " + row.manager : "") }),
+          h("div", { class: "row wrap" }, tools)));
+      });
+      S.title("Admin-Zugänge & Kontoverknüpfung");
+      S.mount(h("div", { class: "stack" }, cards));
+    }
+    function checks(label, ids, selected) {
+      var input = h("div", { class: "stack" });
+      var fields = ids.map(function (item) {
+        var box = h("input", { type: "checkbox", checked: selected.includes(item.id) });
+        S.add(input, h("label", { class: "check" }, box, item.title || item.id));
+        return { box: box, id: item.id };
+      });
+      return { node: h("details", {}, h("summary", { text: label }), input),
+        selected: function () { return fields.filter(function (item) { return item.box.checked; }).map(function (item) { return item.id; }); } };
+    }
+    function editRights(row) {
+      var rights = checks("Rechte", row.editableRights.map(function (id) { return { id: id }; }), row.permissions);
+      var modal = S.modal("Rechte · " + row.username, h("div", { class: "stack" }, rights.node,
+        S.btn("Speichern", { kind: "primary", onClick: async function () {
+          await update(row, "rights", { rights: rights.selected() }); modal.close();
+        } })));
+      rights.node.open = true;
+    }
+    function editPolicy(row, data) {
+      var manager = h("select", { class: "input", "aria-label": "Verwaltet von" }, h("option", { value: "", text: "Nur Hauptadmin" }),
+        data.items.filter(function (item) { return !item.owner && item.username !== row.username; })
+          .map(function (item) { return h("option", { value: item.username, text: item.username }); }));
+      manager.value = row.manager;
+      var pause = h("input", { type: "checkbox", checked: row.delegatePause });
+      var minecraft = h("input", { type: "checkbox", checked: row.requireMinecraft });
+      var discord = h("input", { type: "checkbox", checked: row.requireDiscord });
+      var rightsArea = h("div"), rights;
+      function showRights() {
+        var parent = data.items.find(function (item) { return item.username === manager.value; });
+        var allowed = parent ? data.catalog.filter(function (item) { return parent.permissions.includes("*") || parent.permissions.includes(item.id); }) : [];
+        rights = checks("Rechte zur Verwaltung freigeben", allowed, manager.value === row.manager ? row.grants : []);
+        S.clear(rightsArea); S.add(rightsArea, rights.node);
+        pause.disabled = !parent;
+      }
+      manager.addEventListener("change", showRights);
+      showRights();
+      var modal = S.modal("Vorgaben · " + row.username, h("div", { class: "stack" },
+        h("label", {}, h("span", { text: "Verwaltet von" }), manager),
+        h("label", { class: "check" }, pause, "Vorgesetzter darf vorübergehend pausieren"),
+        h("label", { class: "check" }, minecraft, "Minecraft-Verknüpfung erforderlich"),
+        h("label", { class: "check" }, discord, "Discord-Verknüpfung erforderlich"),
+        rightsArea, S.btn("Speichern", { kind: "primary", onClick: async function () {
+          await update(row, "policy", { manager: manager.value, grants: rights.selected(), canPause: !!manager.value && pause.checked,
+            requireMinecraft: minecraft.checked, requireDiscord: discord.checked }); modal.close();
+        } })));
+    }
+    await render();
   };
 })();
