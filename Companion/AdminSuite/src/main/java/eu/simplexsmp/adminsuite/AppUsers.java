@@ -51,6 +51,99 @@ final class AppUsers {
         dropSessions(next,name,null);
         persist(next);
     }
+    record AdminPolicy(String manager, Set<String> grants, boolean canPause, boolean requireMinecraft, boolean requireDiscord) { }
+
+    synchronized AdminPolicy adminPolicy(String name) {
+        String stem = "u." + name + ".";
+        Set<String> grants = new TreeSet<>(Arrays.asList(state.getProperty(stem + "delegated-grants", "").split(",")));
+        grants.remove("");
+        return new AdminPolicy(state.getProperty(stem + "manager", ""), Set.copyOf(grants),
+            Boolean.parseBoolean(state.getProperty(stem + "can-pause")), Boolean.parseBoolean(state.getProperty(stem + "require-minecraft")),
+            Boolean.parseBoolean(state.getProperty(stem + "require-discord")));
+    }
+
+    synchronized void setAdminPolicy(String target, AdminPolicy policy) throws IOException {
+        if (!exists(target)) throw new IllegalArgumentException("Panel-Konto nicht gefunden.");
+        if (owner(target)) throw new IllegalArgumentException("Der Hauptadmin bleibt immer erreichbar.");
+        if (!policy.manager().isEmpty()) {
+            if (!exists(policy.manager()) || owner(policy.manager())) throw new IllegalArgumentException("Wähle ein bestehendes Admin-Konto als Vorgesetzten.");
+            Set<String> visited = new HashSet<>();
+            for (String cursor = policy.manager(); !cursor.isEmpty(); cursor = adminPolicy(cursor).manager()) {
+                if (cursor.equals(target) || !visited.add(cursor)) throw new IllegalArgumentException("Diese Zuordnung würde einen Kreis bilden.");
+            }
+            Set<String> available = permissions(policy.manager());
+            if (!available.contains("*") && !available.containsAll(policy.grants())) throw new IllegalArgumentException("Der Vorgesetzte besitzt nicht alle ausgewählten Rechte.");
+        } else if (policy.canPause() || !policy.grants().isEmpty()) {
+            throw new IllegalArgumentException("Wähle zuerst einen Vorgesetzten.");
+        }
+        Properties next = copy();
+        String stem = "u." + target + ".";
+        next.setProperty(stem + "manager", policy.manager());
+        next.setProperty(stem + "delegated-grants", String.join(",", new TreeSet<>(policy.grants())));
+        next.setProperty(stem + "can-pause", Boolean.toString(policy.canPause()));
+        next.setProperty(stem + "require-minecraft", Boolean.toString(policy.requireMinecraft()));
+        next.setProperty(stem + "require-discord", Boolean.toString(policy.requireDiscord()));
+        persist(next);
+    }
+
+    synchronized UUID minecraft(String name) {
+        String value = state.getProperty("u." + name + ".minecraft", "");
+        return value.isEmpty() ? null : UUID.fromString(value);
+    }
+
+    synchronized String userForMinecraft(UUID uuid) {
+        if (uuid == null) return "";
+        String id = uuid.toString();
+        return state.stringPropertyNames().stream()
+            .filter(k -> k.startsWith("u.") && k.endsWith(".minecraft") && id.equals(state.getProperty(k)))
+            .map(k -> k.substring(2, k.length() - ".minecraft".length())).findFirst().orElse("");
+    }
+
+    synchronized void setMinecraft(String name, UUID uuid) throws IOException {
+        if (!exists(name)) throw new IllegalArgumentException("Panel-Konto nicht gefunden.");
+        String previous = userForMinecraft(uuid);
+        if (!previous.isEmpty() && !previous.equals(name)) throw new IllegalArgumentException("Dieser Minecraft-Account ist bereits mit einem anderen Panel-Konto verknüpft.");
+        Properties next = copy();
+        String key = "u." + name + ".minecraft";
+        if (uuid == null) next.remove(key); else next.setProperty(key, uuid.toString());
+        persist(next);
+    }
+
+    synchronized long pausedUntil(String name) {
+        long until = AdminActivityLog.number(state.getProperty("u." + name + ".paused-until", "0"));
+        return until > System.currentTimeMillis() ? until : 0L;
+    }
+
+    synchronized void setPausedUntil(String name, long until) throws IOException {
+        if (!exists(name) || owner(name)) throw new IllegalArgumentException("Der Zugang kann nicht pausiert werden.");
+        Properties next = copy();
+        String key = "u." + name + ".paused-until";
+        if (until == 0) next.remove(key); else next.setProperty(key, Long.toString(until));
+        persist(next);
+    }
+
+    synchronized Set<String> editableDelegatedRights(String actor, String target) {
+        AdminPolicy policy = adminPolicy(target);
+        if (!enabled(actor) || pausedUntil(actor) != 0 || !actor.equals(policy.manager()) || owner(target)) return Set.of();
+        Set<String> grants = new TreeSet<>(policy.grants());
+        Set<String> owned = permissions(actor);
+        if (!owned.contains("*")) grants.retainAll(owned);
+        return Set.copyOf(grants);
+    }
+
+    synchronized void setDelegatedRights(String actor, String target, Set<String> requested) throws IOException {
+        Set<String> allowed = editableDelegatedRights(actor, target);
+        if (allowed.isEmpty() || !allowed.containsAll(requested)) {
+            throw new AppApiManager.ApiError(403, "Diese Rechte sind dir nicht zur Verwaltung zugewiesen.");
+        }
+        Set<String> rights = new HashSet<>(permissions(target));
+        if (rights.contains("*")) throw new AppApiManager.ApiError(403, "Vollzugriff kann nur der Hauptadmin verwalten.");
+        rights.removeAll(allowed);
+        rights.remove("");
+        rights.addAll(requested);
+        save(target, "", rights, enabled(target));
+    }
+
     private void setPassword(Properties next,String name,String password){byte[] salt=new byte[24];random.nextBytes(salt);String s=Base64.getEncoder().encodeToString(salt);String stem="u."+name+".";next.setProperty(stem+"salt",s);next.setProperty(stem+"hash",derive(password,s));next.setProperty(stem+"algorithm","PBKDF2-HMAC-SHA256/"+ITERATIONS);}
     private void dropSessions(Properties next,String name,String keepDigest){
         for(String k:new ArrayList<>(next.stringPropertyNames()))if(k.startsWith("s.")&&next.getProperty(k).startsWith(name+"|")){String digest=k.substring(2);if(digest.equals(keepDigest))continue;next.remove(k);next.remove("m."+digest);seen.remove(digest);}
@@ -61,6 +154,9 @@ final class AppUsers {
         for(String k:new ArrayList<>(next.stringPropertyNames()))if(own(k,name)||(k.startsWith("s.")||k.startsWith("t."))&&next.getProperty(k).startsWith(name+"|"))next.remove(k);
         for(String k:new ArrayList<>(next.stringPropertyNames()))if(k.startsWith("m.")&&!next.containsKey("s."+k.substring(2)))next.remove(k);
         for(String k:new ArrayList<>(next.stringPropertyNames()))if(k.startsWith("p.")&&name.equals(String.valueOf(json(next.getProperty(k)).get("user"))))next.remove(k);
+        for (String key : next.stringPropertyNames()) {
+            if (key.startsWith("u.") && key.endsWith(".manager") && name.equals(next.getProperty(key))) next.remove(key);
+        }
         persist(next);
     }
     /** Password check only. Returns the canonical user name or null; always spends one PBKDF2 derivation. */
@@ -164,6 +260,7 @@ final class AppUsers {
             else if(k.startsWith("t.")&&v.startsWith(from+"|"))continue;
             else if(k.startsWith("s.")&&v.startsWith(from+"|"))v=to+v.substring(from.length());
             else if(k.startsWith("p.")){Map<String,Object> row=json(v);if(from.equals(row.get("user"))){row.put("user",to);v=DiscordBotManager.Json.stringify(row);}}
+            if (k.startsWith("u.") && k.endsWith(".manager") && from.equals(v)) v = to;
             next.setProperty(key,v);
         }
         next.setProperty("u."+to+".renamed",Long.toString(System.currentTimeMillis()));
@@ -282,6 +379,11 @@ final class AppUsers {
         out.sort(Comparator.comparingLong((Map<String,Object> r)->r.get("seen") instanceof Number n?n.longValue():0).reversed());return out;
     }
     synchronized String digestFor(String id){if(id==null||!id.matches("[a-f0-9]{24}"))return null;for(String k:state.stringPropertyNames())if(k.startsWith("s.")&&k.substring(2).startsWith(id))return k.substring(2);return null;}
+    synchronized boolean sessionActive(String digest, String name) {
+        String row = state.getProperty("s." + digest, "");
+        String[] parts = row.split("\\|");
+        return parts.length == 2 && parts[0].equals(name) && Long.parseLong(parts[1]) >= System.currentTimeMillis();
+    }
     synchronized String sessionUser(String digest){String row=state.getProperty("s."+digest);return row==null?null:row.split("\\|")[0];}
     synchronized void updateSession(String digest,String operation,String label)throws IOException{
         if(!state.containsKey("s."+digest))throw new IllegalArgumentException("Gerät nicht gefunden oder bereits abgemeldet");

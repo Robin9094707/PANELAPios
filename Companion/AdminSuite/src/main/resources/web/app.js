@@ -60,6 +60,7 @@
       { id: "changelog", label: "Neuigkeiten", icon: "sparkles", perm: null, feature: "changelog-v1" }
     ] },
     { group: "Zugänge", items: [
+      { id: "admin-access", label: "Admin-Zugänge & Kontoverknüpfung", icon: "key", perm: null, feature: "admin-delegation-v1", keywords: "Minecraft Discord verknüpfen Unteradmins deaktivieren pausieren" },
       { id: "users", label: "Benutzer & Rechte", icon: "key", perm: "data.access", full: true },
       { id: "sessions", label: "Geräte & Sitzungen", icon: "devices", perm: null },
       { id: "security", label: "Konto & Sicherheit", icon: "shieldCheck", perm: null },

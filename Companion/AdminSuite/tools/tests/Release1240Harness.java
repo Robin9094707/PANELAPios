@@ -116,7 +116,7 @@ public final class Release1240Harness {
         check(lands.contains("P.lands = async") && lands.contains("P.land = async") && lands.contains("P[\"land-area\"]") && lands.contains("S.landsCard = function"), "new web pages");
         check(pages.contains("S.landsCard(p.id)"), "lands card in the web profile");
         check(config.contains("experimental:") && config.contains("max-shared-accounts: 3"), "experimental signals configurable");
-        check(plugin.contains("version: 10.24.0"), "version 10.24.0");
+        check(plugin.contains("main: eu.simplexsmp.adminsuite.SimplexAdminSuite"), "plugin entry point retained");
     }
 
     static String read(String path) throws Exception { return Files.readString(Path.of(path), StandardCharsets.UTF_8); }

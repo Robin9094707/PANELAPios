@@ -240,6 +240,9 @@ struct SuitePlayerView: View {
             if suite.features.contains(SuiteBanText.feature) && suite.can(SuiteBanText.viewPermission) {
                 SuitePlayerBanSection(suite: suite, player: player)
             }
+            if !current["restrictions"].array.isEmpty {
+                SuitePlayerRestrictionsSection(suite: suite, player: player, rows: current["restrictions"].array) { await load() }
+            }
             if suite.features.contains(SuiteLands.feature) && suite.can(SuiteLands.viewPermission) {
                 SuitePlayerLandsSection(suite: suite, player: player)
             }

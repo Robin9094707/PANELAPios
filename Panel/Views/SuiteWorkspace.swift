@@ -21,6 +21,7 @@ struct SuiteToolDirectoryView: View {
     }
     func allowed(_ tool: SuiteTool) -> Bool {
         if tool == .accountTransfer { return suite.canTransferAccounts }
+        if tool == .adminAccess { return suite.account["kind"].string == "user" }
         return tool.permission.isEmpty || suite.can(tool.permission)
     }
     var groups: [String] { var result: [String] = []; for tool in tools where !result.contains(tool.group) { result.append(tool.group) }; return result }
@@ -173,6 +174,7 @@ struct SuiteToolDestination: View {
             case .appSettings: SuiteAppSettingsView(suite: suite)
             case .settings: SuiteSettingsView(suite: suite)
             case .access: SuiteUpgradeView(suite: suite)
+            case .adminAccess: SuiteAdminAccessView(suite: suite)
             case .account: SuiteAccountView(suite: suite)
             case .bark: SuiteBarkSettingsView(suite: suite)
             case .quiet: SuiteQuietHoursView(suite: suite)

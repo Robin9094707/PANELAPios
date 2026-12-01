@@ -18,6 +18,13 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.18.0", title: "Staff-Chat, Admin-Zugänge und Moderation", summary: "Staff-Chat-Hinweise im Spiel einstellen, Admin-Zugänge gezielt verwalten und aktive Sperren im Spielerprofil aufheben.", items: [
+            .init(symbol: "bell.badge", title: "Staff-Chat-Hinweise", detail: "Schalte die Hinweise in Minecraft dauerhaft oder für eine begrenzte Zeit ein und aus."),
+            .init(symbol: "person.badge.key.fill", title: "Admin-Zugänge", detail: "Weise Unteradmins zu, gib ausgewählte Rechte zur Verwaltung frei und pausiere App- und Web-Zugänge."),
+            .init(symbol: "link", title: "Kontoverknüpfung", detail: "Verknüpfe Panel, Minecraft und Discord. Der Hauptadmin legt fest, welche Verknüpfungen ein Zugang braucht."),
+            .init(symbol: "lock.open", title: "Einschränkungen im Spielerprofil", detail: "Sieh aktive Vorlagen aus Minecraft und hebe eine konkrete Vorlage direkt im Profil auf."),
+            .init(symbol: "arrow.down.app", title: "Update-Status", detail: "Sieh neue Paper-Builds, Plugin-Updates und bereits vorgemerkte Dateien im Plugin-Bereich.")
+        ]),
         WhatsNewRelease(version: "5.17.0", title: "Länder-Zentrale & neue Identitätssignale", summary: "Alle Länder des Lands-Plugins direkt in der App verwalten – und im Spielerprofil sehen, wem welches Land gehört und wo jemand Mitglied ist. Dazu neue, experimentelle Signale für die Alt-Erkennung. Alle Daten bleiben erhalten.", items: [
             .init(symbol: "map.fill", title: "Länder-Dashboard", detail: "Alle Länder mit Besitzer, Mitgliedern, Chunks, Landbank, Level und Nation – sortierbar nach Größe, Mitgliedern, Online, Bank oder Alter."),
             .init(symbol: "person.2.fill", title: "Mitglieder verwalten", detail: "Spieler zu einem Land oder Gebiet hinzufügen – direkt mit Rolle –, Rolle ändern, entfernen, bannen und entbannen."),

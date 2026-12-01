@@ -62,7 +62,7 @@ import XCTest
     }
 
     func testReleaseMetadata() {
-        XCTAssertEqual(WhatsNew.releases.first?.version, "5.17.0")
+        XCTAssertNotNil(WhatsNew.releases.first { $0.version == "5.17.0" })
         XCTAssertEqual(SuiteTool.lands.title, "Länder")
         XCTAssertEqual(SuiteLands.Tab.allCases.count, 6)
     }

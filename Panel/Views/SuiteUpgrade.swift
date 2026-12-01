@@ -56,6 +56,9 @@ struct SuiteUsersView: View {
     @State private var selected: JSON?
     @State private var adding = false
     init(suite: SuiteAPI) { self.suite = suite; _model = StateObject(wrappedValue: SuiteUpgradeModel(suite)) }
+    private var canEdit: Bool {
+        suite.can("action.accounts.update") && (!suite.features.contains("admin-delegation-v1") || suite.account["kind"].string == "key" || suite.account["owner"].bool)
+    }
     var body: some View {
         List {
             Section { Text("Passwörter: mindestens 12 Zeichen. Änderungen an Passwort oder Rechten melden alle Sitzungen dieses Benutzers ab. Alte API-Schlüssel bleiben bestehen." + (suite.features.contains("setup-links-v1") ? " Tippe auf einen Benutzer, um einen einmaligen Setup-Link zu erstellen." : "")).font(.footnote).foregroundStyle(.secondary) }
@@ -71,11 +74,11 @@ struct SuiteUsersView: View {
                                 if row["mfa"].bool { Text("· 2FA").foregroundStyle(.green) }
                             }.font(.caption).foregroundStyle(.secondary)
                         }
-                    }.disabled(!suite.can("action.accounts.update"))
+                    }.disabled(!canEdit)
                 }
             }
             if !model.notice.isEmpty { Text(model.notice).foregroundStyle(.green) }
-        }.panelScreen().navigationTitle("App-Benutzer").toolbar { Button("Neu", systemImage: "plus") { adding = true }.disabled(!suite.can("action.accounts.update")) }.task { await model.load("access") }.refreshable { await model.load("access") }.errorAlert($model.error)
+        }.panelScreen().navigationTitle("App-Benutzer").toolbar { Button("Neu", systemImage: "plus") { adding = true }.disabled(!canEdit) }.task { await model.load("access") }.refreshable { await model.load("access") }.errorAlert($model.error)
             .sheet(isPresented: Binding(get: { adding || selected != nil }, set: { if !$0 { adding = false; selected = nil } })) { SuiteUserEditor(suite: suite, row: selected ?? .null, catalog: model.data["catalog"].array, presets: model.data["presets"].array) { await model.load("access") } }
     }
 }
