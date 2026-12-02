@@ -830,6 +830,11 @@ struct SuitePlayerDossierView: View {
                             Label("Geräteverlauf", systemImage: "desktopcomputer.and.iphone")
                         }
                     }
+                    if suite.features.contains("simplex-homes-admin-v1") && suite.can("data.homes") {
+                        NavigationLink { SuitePlayerHomesView(suite: suite, player: player) } label: {
+                            Label("Homes", systemImage: "house.fill")
+                        }
+                    }
                     if suite.can("data.access-locks") {
                         NavigationLink { SuiteAccessLockPlayerView(suite: suite, player: player) } label: {
                             Label("Rechte & Sperren", systemImage: "lock.shield")

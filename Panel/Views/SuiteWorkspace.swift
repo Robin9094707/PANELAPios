@@ -167,6 +167,8 @@ struct SuiteToolDestination: View {
             case .discord: SuiteDiscordView(suite: suite)
             case .luckperms: SuiteLuckPermsView(suite: suite)
             case .lands: SuiteLandsCenterView(suite: suite)
+            case .homes: SuiteHomesView(suite: suite)
+            case .structures: SuiteStructuresView(suite: suite)
             case .locks: SuiteAccessLocksView(suite: suite)
             case .commands: SuiteCommandsView(suite: suite)
             case .management: SuiteManagementView(suite: suite, actions: actions)

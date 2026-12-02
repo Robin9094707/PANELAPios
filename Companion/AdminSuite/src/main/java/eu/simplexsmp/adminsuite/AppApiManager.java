@@ -102,7 +102,8 @@ final class AppApiManager {
             bound("player", true), field("titleDE", "Titel (Deutsch)", 3, true), field("messageDE", "Nachricht (Deutsch)", 3, true),
             field("titleEN", "Titel (Englisch)", 3, true), field("messageEN", "Nachricht (Englisch)", 3, true),
             select("priority", "Priorität", "0", "Normal", "1", "Wichtig", "2", "Hoch"),
-            select("menu", "Zustellung", "true", "Im Spielmenü", "false", "Im Chat")));
+            select("menu", "Zustellung", "true", "Im Spielmenü", "false", "Im Chat"),
+            field("delay", "Mindest-Onlinezeit in Sekunden (leer = Standard)", 3, false)));
         extra(CommunityTools.SHOP, "Shop-Angebot bearbeiten", "Community", List.of(
             bound("offer", true), bound("expected", true), bound("expectedStock", true),
             field("titleDE", "Name (Deutsch)", 3, true), field("titleEN", "Name (Englisch)", 3, true),
@@ -273,6 +274,8 @@ final class AppApiManager {
                 return;
             }
             if(BanCenterApi.route(plugin,this,x,key,requestPath,requestMethod,rev))return;
+            if(plugin.homesAdmin!=null&&plugin.homesAdmin.route(this,x,key,requestPath,requestMethod,rev))return;
+            if(plugin.structures!=null&&plugin.structures.route(this,x,key,requestPath,requestMethod,rev))return;
             if(LandsApi.route(plugin,this,hub.landsAdmin,x,key,requestPath,requestMethod,rev))return;
             if(plugin.automations!=null&&plugin.automations.route(this,x,key,requestPath,requestMethod,rev))return;
             if(plugin.powerBot!=null&&plugin.powerBot.route(this,x,key,requestPath,requestMethod,rev))return;
@@ -316,7 +319,7 @@ final class AppApiManager {
                     case "/v1/data/community-tools" -> onMain(rev, () -> communityTools.data(query.getOrDefault("player", "")));
                     case "/v1/data/staff-tasks"->onMain(rev,()->plugin.appStaffTasks());
                     case "/v1/data/setup-info"->onMain(rev,()->SimplexAdminSuite.appMap("fingerprint",fingerprint,"publicAddress",plugin.getConfig().getString("app-api.public-address",""),"port",plugin.getConfig().getInt("app-api.port",39093),"name",serverName));
-                    case "/v1/health"->SimplexAdminSuite.appMap("serverId",security.serverId(),"name",serverName,"version",plugin.getDescription().getVersion(),"features",List.of("overview","statistics","worlds","plugins","log-status","database-inspector","plugin-files-v1","moderation-center-v1","events-v1","offline-player-nbt-v1","management-v2","players-paged-v2","profile-v2","discord-settings-v1","admin-roles-v3",AdminDelegation.FEATURE,"public-chat-v1","restart-v1","admin-dashboard-v1","players-filters-v3","profile-v3","public-chat-v2","crossplay-v1","tickets-v1","tickets-v2","statistics-v2","player-warnings-v1","accounts-v1","links-v1","online-notifications-v1","memory-restart-v1","admin-log-v1","staff-chat-v1","setup-links-v1","quiet-hours-v1","nameplates-v1","app-settings-v1","staff-tasks-v1","accounts-v2","sessions-v1","mfa-v1","passkeys-v1","web-panel-v1","admin-log-v2","web-push-v1","web-prefs-v1","account-rename-v1","public-name-v1","luckperms-v1","lands-v1","nameplates-v2","access-locks-v1","player-rights-v1","luckperms-v2","changelog-v1","bans-sources-v2","permission-catalog-v2","command-rights-v1","luckperms-v3","live-switches-v1","diagnostics-v1","lag-map-v1","spark-v1","crash-manager-v1","player-connection-v1","command-rights-v2","world-trim-v1","discord-status-designer-v1","scoreboard-designer-v1","player-dossier-v1","bridge-v3","bark-test-v1","ad-hub-v1","history-management-v1","player-nbt-summary-v1","shortcut-preferences-v1","plugin-stage-v2",AiAdmin.FEATURE,AiAdmin.CHAT_FEATURE,"diagnostics-v3","visual-inventory-v1","console-archive-v1","server-events-v1",PowerBot.FEATURE,PowerBot.KEYWORDS_FEATURE,PowerBot.HOME_FEATURE,"moderation-qol-v1",PowerBot.CASES_FEATURE,PowerBot.BRIEFING_FEATURE,PowerBot.TIMELINE_FEATURE,"item-locker-v1",SmartRestart.FEATURE,Automations.FEATURE,"ai-chat-v2","invsee-move-v1","item-icons-v2","quick-center-v1","ai-context-v2",PowerBot.ESCALATION_FEATURE,DisconnectForensics.FEATURE,ChatSilence.FEATURE,PlayerMutes.FEATURE,"chat-sounds-v1",ServerUpdater.FEATURE,SmartAntiLag.FEATURE,"plugin-versioned-files-v1","profile-v4","visibility-fix-v1",SimplexAdminSuite.BanCenterCore.FEATURE,LiteBansMigration.FEATURE,CommunityTools.FEATURE,AccountTransfer.FEATURE,LandsAdmin.FEATURE,IdentitySignals.FEATURE),"apiVersion",1,"scope",key.scope(),"keyLabel",key.label(),"limited",key.id().startsWith("user:"),"permissions",key.id().startsWith("user:")?security.users.permissions(key.label()):List.of("*"),"time",System.currentTimeMillis(),
+                    case "/v1/health"->SimplexAdminSuite.appMap("serverId",security.serverId(),"name",serverName,"version",plugin.getDescription().getVersion(),"features",List.of("overview","statistics","worlds","plugins","log-status","database-inspector","plugin-files-v1","moderation-center-v1","events-v1","offline-player-nbt-v1","management-v2","players-paged-v2","profile-v2","discord-settings-v1","admin-roles-v3",AdminDelegation.FEATURE,"public-chat-v1","restart-v1","admin-dashboard-v1","players-filters-v3","profile-v3","public-chat-v2","crossplay-v1","tickets-v1","tickets-v2","statistics-v2","player-warnings-v1","accounts-v1","links-v1","online-notifications-v1","memory-restart-v1","admin-log-v1","staff-chat-v1","setup-links-v1","quiet-hours-v1","nameplates-v1","app-settings-v1","staff-tasks-v1","accounts-v2","sessions-v1","mfa-v1","passkeys-v1","web-panel-v1","admin-log-v2","web-push-v1","web-prefs-v1","account-rename-v1","public-name-v1","luckperms-v1","lands-v1","nameplates-v2","access-locks-v1","player-rights-v1","luckperms-v2","changelog-v1","bans-sources-v2","permission-catalog-v2","command-rights-v1","luckperms-v3","live-switches-v1","diagnostics-v1","lag-map-v1","spark-v1","crash-manager-v1","player-connection-v1","command-rights-v2","world-trim-v1","discord-status-designer-v1","scoreboard-designer-v1","player-dossier-v1","bridge-v3","bark-test-v1","ad-hub-v1","history-management-v1","player-nbt-summary-v1","shortcut-preferences-v1","plugin-stage-v2",AiAdmin.FEATURE,AiAdmin.CHAT_FEATURE,"diagnostics-v3","visual-inventory-v1","console-archive-v1","server-events-v1",PowerBot.FEATURE,PowerBot.KEYWORDS_FEATURE,PowerBot.HOME_FEATURE,"moderation-qol-v1",PowerBot.CASES_FEATURE,PowerBot.BRIEFING_FEATURE,PowerBot.TIMELINE_FEATURE,"item-locker-v1",SmartRestart.FEATURE,Automations.FEATURE,"ai-chat-v2","invsee-move-v1","item-icons-v2","quick-center-v1","ai-context-v2",PowerBot.ESCALATION_FEATURE,DisconnectForensics.FEATURE,ChatSilence.FEATURE,PlayerMutes.FEATURE,"chat-sounds-v1",ServerUpdater.FEATURE,SmartAntiLag.FEATURE,"plugin-versioned-files-v1","profile-v4","visibility-fix-v1",SimplexAdminSuite.BanCenterCore.FEATURE,LiteBansMigration.FEATURE,CommunityTools.FEATURE,AccountTransfer.FEATURE,LandsAdmin.FEATURE,IdentitySignals.FEATURE,HomesAdmin.FEATURE,StructuresAdmin.FEATURE,"delivery-delay-v1").stream().filter(feature -> !feature.equals(HomesAdmin.FEATURE) || plugin.homesAdmin != null && plugin.homesAdmin.available()).toList(),"apiVersion",1,"scope",key.scope(),"keyLabel",key.label(),"limited",key.id().startsWith("user:"),"permissions",key.id().startsWith("user:")?security.users.permissions(key.label()):List.of("*"),"time",System.currentTimeMillis(),
                         "account",SimplexAdminSuite.appMap("kind",key.id().startsWith("user:")?"user":"key","username",key.id().startsWith("user:")?key.label():"","owner",key.id().startsWith("user:")&&security.users.owner(key.label()),"manager",accounts.manager(key),"mfa",key.id().startsWith("user:")&&security.users.mfa(key.label()),"canMigrate",!key.id().startsWith("user:")&&key.scope().equals("full")&&security.users.ownerName().isEmpty()),"web",SimplexAdminSuite.appMap("domain",accounts.domain(),"url",accounts.webUrl(),"passkeys",!accounts.rpId().isEmpty()));
                     case "/v1/data/access"->{if(!key.scope().equals("full"))throw new ApiError(403,"Benutzerverwaltung benötigt full-Zugriff");yield SimplexAdminSuite.appMap("items",security.users.list(),"catalog",permissionCatalog(),"presets",rolePresets());}
                     case "/v1/data/links"->SimplexAdminSuite.appMap("items",plugin.accountLinks.store.all().stream().map(l->SimplexAdminSuite.appMap("player",l.minecraft().toString(),"name",l.name(),"discord",l.discord(),"linkedAt",l.linkedAt())).toList());
@@ -347,12 +350,14 @@ final class AppApiManager {
                     case "/v1/plugin-files/inspect"->pluginFiles().inspect(query.getOrDefault("filename",""),Boolean.parseBoolean(query.getOrDefault("pending","false")));
                     case "/v1/plugin-files/status"->pluginFiles().status(query.getOrDefault("filename",""),query.getOrDefault("sha256",""));
                     case "/v1/menu"->onMain(rev,()->{if(!key.scope().equals("full"))throw new ApiError(403,"Suite-Menüs benötigen einen full-Schlüssel.");return menus.current(key);});
-                    case "/v1/schema"->SimplexAdminSuite.appMap("actions",actions.values().stream().filter(row->!Set.of("plugins.stage","ai.ask","ai.propose","ai.inbox").contains(row.get("id"))
+                    case "/v1/schema"->SimplexAdminSuite.appMap("actions",actions.values().stream().filter(row->!Set.of("plugins.stage","ai.ask","ai.propose","ai.inbox","player.homes","server.structures").contains(row.get("id"))
                         && (!Boolean.TRUE.equals(row.get("dedicated")) || security.users.allows(key, CommunityTools.READ))).map(row->{Map<String,Object> copy=new LinkedHashMap<>(row);copy.put("allowed",security.users.allows(key,"action."+row.get("id"))&&AppApiSecurity.permitted(key,scope(String.valueOf(row.get("id")))));return copy;}).toList());
                     case "/v1/view"->onMain(rev,()->{
                         String requested = query.getOrDefault("path", "dashboard");
                         if (CommunityTools.ACTIONS.contains(requested)) throw new ApiError(405,"Diese Aktion benötigt Vorschau und Bestätigung.");
                         DiscordAdminController.Request request=request(requested,new LinkedHashMap<>(query));
+                        if (request.path.equals("player.homes")) requirePermission(key, HomesAdmin.VIEW);
+                        if (request.path.equals("server.structures")) requirePermission(key, StructuresAdmin.VIEW);
                         if(isCenterAction(request.path)||controller.mutation(request)||Set.of("plugins.stage","ai.ask","ai.propose","server.suite","world.update","logs.retry").contains(request.path))throw new ApiError(405,"Diese Aktion benötigt Vorschau und Bestätigung.");
                         return reply(controller.execute(request,actor(key)));
                     });
@@ -360,6 +365,10 @@ final class AppApiManager {
                     case "/v1/data/alt-dashboard","/v1/data/alt-ips","/v1/data/events","/v1/data/vpn-whitelist","/v1/data/vpn-kicks","/v1/data/bans","/v1/data/reports","/v1/data/overview","/v1/data/statistics","/v1/data/statistics-rows","/v1/data/worlds","/v1/data/plugins","/v1/data/log-status","/v1/data/players","/v1/data/profile","/v1/data/alts","/v1/data/devices","/v1/data/ultrabans","/v1/data/snapshots","/v1/data/nbt-paths","/v1/data/settings","/v1/data/inventory","/v1/data/snapshot-content"->onMain(rev,()->{Object data=plugin.appApiData(path.substring("/v1/data/".length()),query);if(path.endsWith("/profile")){
                         Map<String,Object> profile=object(data);
                         if(!allows(key,"data.inventory"))profile.remove("inventoryPreview");
+                        if (plugin.pointsEconomy != null && allows(key, CommunityTools.READ)) {
+                            UUID id = plugin.controlResolve(query.getOrDefault("player",""));
+                            if (id != null) profile.put("pendingDeliveryCount", plugin.pointsEconomy.store.pendingNoteCount(id));
+                        }
                         if(plugin.moderationControl!=null&&AppApiSecurity.permitted(key,"manage")&&allows(key,"data.access-locks")){
                             UUID id=plugin.controlResolve(query.getOrDefault("player",""));
                             if(id!=null)profile.put("restrictions",plugin.moderationControl.appRestrictions(id));
@@ -642,6 +651,15 @@ final class AppApiManager {
             String[] meta=DATA_RIGHTS.getOrDefault(id,new String[]{id,"Weitere"});
             out.add(SimplexAdminSuite.appMap("id","data."+id,"title",meta[0]+" ansehen","group",meta[1],"explain","Nur lesen – ändert nichts.","level","read"));}
         for(var e:OTHER_RIGHTS.entrySet())out.add(SimplexAdminSuite.appMap("id",e.getKey(),"title",e.getValue()[0],"group",e.getValue()[1],"explain",e.getValue()[2],"level",e.getKey().equals("world-trim.run")||e.getKey().equals(ServerUpdater.MANAGE)?"critical":e.getKey().startsWith("action.")?"read":"change"));
+        out.add(SimplexAdminSuite.appMap("id",HomesAdmin.VIEW,"title","SimplexHomes ansehen","group","Spieler-Homes","explain","Homes, Koordinaten und Limits anzeigen.","level","read"));
+        out.add(SimplexAdminSuite.appMap("id",HomesAdmin.EDIT,"title","Homes verschieben und favorisieren","group","Spieler-Homes","explain","Vorhandene Positionen und Favoriten ändern.","level","change"));
+        out.add(SimplexAdminSuite.appMap("id",HomesAdmin.DELETE,"title","Homes löschen","group","Spieler-Homes","explain","Einzelne Homes nach Bestätigung löschen.","level","critical"));
+        out.add(SimplexAdminSuite.appMap("id",HomesAdmin.LIMIT,"title","Home-Limits ändern","group","Spieler-Homes","explain","Individuelle Limits setzen oder zurücksetzen.","level","change"));
+        out.add(SimplexAdminSuite.appMap("id",StructuresAdmin.VIEW,"title","Bauwerkzeuge und Platzierungen ansehen","group","Bauwerkzeuge","explain","Dateien, Platzierungen und Schutzstatus einsehen.","level","read"));
+        out.add(SimplexAdminSuite.appMap("id",StructuresAdmin.UPLOAD,"title","Strukturdateien hochladen","group","Bauwerkzeuge","explain","Dateien in die Bibliothek aufnehmen.","level","change"));
+        out.add(SimplexAdminSuite.appMap("id",StructuresAdmin.PLACE,"title","Strukturen platzieren","group","Bauwerkzeuge","explain","Eine Vorschau starten und im Spiel bestätigen.","level","critical"));
+        out.add(SimplexAdminSuite.appMap("id",StructuresAdmin.UNDO,"title","Platzierungen aufheben","group","Bauwerkzeuge","explain","Frühere Blöcke nach Prüfung wiederherstellen.","level","critical"));
+        out.add(SimplexAdminSuite.appMap("id",StructuresAdmin.PROTECT,"title","Strukturschutz ändern","group","Bauwerkzeuge","explain","Schutz für einzelne Platzierungen aktivieren oder deaktivieren.","level","change"));
         out.add(SimplexAdminSuite.appMap("id","devices.manage","title","Alle Geräte & Sitzungen sehen, umbenennen, sperren und abmelden","group","Zugänge","explain","Kann andere Admins abmelden oder Geräte sperren.","level","critical"));
         return out;
     }
@@ -734,6 +752,8 @@ final class AppApiManager {
     String actorName(AppApiSecurity.Key key){return actor(key).auditName();}
     private DiscordAdminController.Actor actor(AppApiSecurity.Key key){return new DiscordAdminController.Actor("app:"+key.id(),"Simplex Panel/"+key.label(),key.scope().equals("full"),"");}
     private void authorize(AppApiSecurity.Key key,DiscordAdminController.Request request){
+        if(request.path.equals("player.homes")) requirePermission(key,HomesAdmin.VIEW);
+        if(request.path.equals("server.structures")) requirePermission(key,StructuresAdmin.VIEW);
         if(!security.valid(key))throw new ApiError(401,"API-Schlüssel wurde widerrufen.");
         requirePermission(key,"action."+request.path);
         if (CommunityTools.ACTIONS.contains(request.path)) requirePermission(key, CommunityTools.READ);

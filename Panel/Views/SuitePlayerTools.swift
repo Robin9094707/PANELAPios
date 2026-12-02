@@ -4,7 +4,7 @@ import SwiftUI
 /// `navigationDestination`. Several NavigationLinks inside one List row made iOS push every link of the row
 /// after one tap (all screens opened at once), so tiles are plain buttons now.
 enum SuitePlayerTool: String, Hashable, Identifiable, CaseIterable {
-    case inventory, legacyInventory, snapshots, nbt, dossier, timeline, community, devices
+    case inventory, legacyInventory, snapshots, nbt, dossier, timeline, community, devices, homes
     case rights, legacyRights, commands, alts, powerBot, punish, chatSilence, antiLag, probe
     var id: String { rawValue }
 }
@@ -58,7 +58,10 @@ struct SuitePlayerToolGrid: View {
             list.append(Tile(tool: .timeline, title: "Verlauf", detail: "Chat, Aktionen, Kämpfe und Items", symbol: "clock.arrow.circlepath", tint: .blue, enabled: suite.can("data.profile")))
         }
         if features.contains("community-tools-v1") && UUID(uuidString: player) != nil {
-            list.append(Tile(tool: .community, title: "Punkte & Delivery", detail: "Simplex Points und Zustellungen", symbol: "storefront.fill", tint: .yellow, enabled: suite.can("data.community-tools")))
+            list.append(Tile(tool: .community, title: "Punkte & Delivery", detail: current["pendingDeliveryCount"] == .null ? "Simplex Points und Zustellungen" : "\(current["pendingDeliveryCount"].int) offene Zustellungen", symbol: "storefront.fill", tint: .yellow, enabled: suite.can("data.community-tools")))
+        }
+        if features.contains("simplex-homes-admin-v1") && suite.can("data.homes") {
+            list.append(Tile(tool: .homes, title: "Homes", detail: "Koordinaten, Favoriten und Limits", symbol: "house.fill", tint: .teal, enabled: true))
         }
         list.append(Tile(tool: .devices, title: "Geräte", detail: "Clients und Sitzungen", symbol: "iphone.and.arrow.right.inward", tint: .gray, enabled: suite.can("data.devices")))
         if features.contains("player-rights-v1") {
@@ -125,6 +128,7 @@ struct SuitePlayerToolDestination: View {
         case .dossier: SuitePlayerDossierView(suite: suite, player: player)
         case .timeline: SuitePlayerTimelineView(suite: suite, player: player, name: name)
         case .community: SuiteCommunityToolsView(suite: suite, initialPlayer: player)
+        case .homes: SuitePlayerHomesView(suite: suite, player: profileID)
         case .devices: SuiteDataListView(suite: suite, kind: "devices", player: player, actions: actions, panel: panel, server: server)
         case .rights: SuiteAccessLockPlayerView(suite: suite, player: player)
         case .legacyRights: SuitePermissionView(suite: suite, player: player)

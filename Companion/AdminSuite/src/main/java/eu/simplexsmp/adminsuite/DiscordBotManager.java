@@ -188,6 +188,7 @@ final class DiscordBotManager {
                 mapOf("type",3,"name","message","description","Eine Nachricht: bei deutscher Client-Locale Deutsch, sonst Englisch","required",true,"max_length",2000),
                 mapOf("type",3,"name","title","description","Titel in derselben Empfängersprache","required",false,"max_length",100),
                 mapOf("type",3,"name","mode","description","Zustellmodus","required",false,"choices",List.of(mapOf("name","Menü mit OK","value","menu"),mapOf("name","Chat mit Bestätigung","value","chat"))),
+                mapOf("type",4,"name","onlinezeit","description","Mindestzeit am Stück online · Sekunden","required",false,"min_value",0,"max_value",3600),
                 mapOf("type",4,"name","priority","description","0 Normal / 1 Wichtig / 2 Dringend","required",false,"min_value",0,"max_value",2))),
             mapOf("type",1,"name","status","description","Zustellung und Bestätigung eines Spielers anzeigen","options",List.of(mapOf("type",3,"name","minecraft","description","Spielername oder UUID (auch offline)","required",true,"autocomplete",true),mapOf("type",4,"name","page","description","Seite","required",false,"min_value",1,"max_value",1000))),
             mapOf("type",1,"name","delete","description","Eine noch unbestätigte Nachricht löschen","options",List.of(mapOf("type",3,"name","id","description","Nachrichten-ID","required",true))))));
@@ -284,7 +285,7 @@ final class DiscordBotManager {
                     else {UUID uuid=plugin.discordAdminResolvePlayer(optionText(data.get("options"),"minecraft"));if(uuid==null)throw new IllegalArgumentException("Spieler nicht eindeutig gefunden");
                         boolean german=plugin.deliveries.germanRecipient(uuid);
                         if(action.equals("create")){String title=optionText(data.get("options"),"title"),pr=optionText(data.get("options"),"priority");
-                            answer="Nachricht gespeichert: "+plugin.deliveries.create("Discord/"+userId,uuid,title.isBlank()?(german?"Nachricht vom Serverteam":"Message from staff"):title,optionText(data.get("options"),"message"),pr.isBlank()?0:Integer.parseInt(pr),!optionText(data.get("options"),"mode").equals("chat"))+"\nSpielersprache: "+(german?"Deutsch":"Englisch");
+                            answer="Nachricht gespeichert: "+plugin.deliveries.create("Discord/"+userId,uuid,title.isBlank()?(german?"Nachricht vom Serverteam":"Message from staff"):title,optionText(data.get("options"),"message"),pr.isBlank()?0:Integer.parseInt(pr),!optionText(data.get("options"),"mode").equals("chat"),QuickDelivery.parseDelay(optionText(data.get("options"),"onlinezeit")))+"\nSpielersprache: "+(german?"Deutsch":"Englisch");
                         }else answer="Spielersprache: "+(german?"Deutsch":"Englisch")+"\n"+plugin.deliveries.discordStatus(uuid,featurePage(data));
                     }
                     editOriginal(token,DiscordAdminController.Reply.ok("Quick Delivery",truncate(answer,3900),"Bestätigt bedeutet: Spieler hat OK oder /delivery ack verwendet."));

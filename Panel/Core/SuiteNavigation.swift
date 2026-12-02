@@ -12,7 +12,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
     case locker, smartRestart, automations, quickCenter
     case chatSilence
     case banCenter, communityTools, accountTransfer
-    case serverUpdater, antiLag, adminAccess
+    case serverUpdater, antiLag, adminAccess, homes, structures
     var id: String { rawValue }
     var title: String { metadata.0 }
     var symbol: String { metadata.1 }
@@ -45,6 +45,8 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .scoreboard: return ("Scoreboard", "list.bullet.rectangle.fill", "Kommunikation & Studio", "data.scoreboard", "scoreboard-designer-v1")
         case .discord: return ("Discord-Kanäle", "bubble.left.and.bubble.right.fill", "Kommunikation & Studio", "data.discord-channels", "")
         case .luckperms: return ("Ränge & Rechte", "crown.fill", "Spieler & Rechte", "data.luckperms", "luckperms-v1")
+        case .homes: return ("Spieler-Homes", "house.fill", "Spieler & Rechte", "data.homes", "simplex-homes-admin-v1")
+        case .structures: return ("Bauwerkzeuge", "cube.fill", "Server & Diagnose", "data.structures", "build-structures-v1")
         case .lands: return ("Länder", "map.fill", "Spieler & Rechte", "data.lands", "lands-v1")
         case .locks: return ("Rechte & Sperren", "lock.shield.fill", "Spieler & Rechte", "data.access-locks", "access-locks-v1")
         case .commands: return ("Befehle", "terminal.fill", "Spieler & Rechte", "data.commands", "command-rights-v1")
@@ -100,6 +102,8 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .serverUpdater: extra = " Paper Build Version Update aktualisieren server.jar Changelog Neuerungen"
         case .antiLag: extra = " Lag Lagmaschine Hotspot Mobs Redstone Trichter TPS MSPT Verursacher Teleport"
         case .banCenter: extra = " Bann Banns gesperrt entsperren aufheben Alt-Konto Alts IP LiteBans Migration Sperren Hauptbann"
+        case .homes: extra = " SimplexHomes Koordinaten Favoriten Limit"
+        case .structures: extra = " Struktur Schematic Kopieren Plattform Bauen Platzierungen Rückgängig"
         case .communityTools: extra = " Simplex Points Punkte Shop Angebot Bestand Quick Delivery Zustellung Discord Einladung Spieltag Scoreboard"
         case .adminAccess: extra = " Minecraft Discord Admins Unteradmins deaktivieren pausieren delegieren verbinden"
         case .access: extra = " Zugänge Serverregeln App-Benutzer Geräte Sitzungen Staff-Chat Rechte"

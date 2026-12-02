@@ -15,7 +15,8 @@ final class EconomyStore implements AutoCloseable {
         Receipt(String id,UUID owner,String offer,byte[] item,long price,String state,long created){this(id,owner,offer,item,price,state,created,new byte[0]);}
         boolean itemPayment(){return currency!=null&&currency.length>0;}
     }
-    record Note(String id,UUID owner,String actor,String titleDe,String titleEn,String de,String en,int priority,boolean menu,long created,long sent,long ack,String language) {
+    record Note(String id,UUID owner,String actor,String titleDe,String titleEn,String de,String en,int priority,boolean menu,long created,long sent,long ack,String language,int delaySeconds) {
+        Note(String id,UUID owner,String actor,String titleDe,String titleEn,String de,String en,int priority,boolean menu,long created,long sent,long ack,String language){this(id,owner,actor,titleDe,titleEn,de,en,priority,menu,created,sent,ack,language,-1);}
         Note(String id,UUID owner,String actor,String titleDe,String titleEn,String de,String en,int priority,boolean menu,long created,long sent,long ack){this(id,owner,actor,titleDe,titleEn,de,en,priority,menu,created,sent,ack,"auto");}
     }
     private final Connection db;
@@ -34,7 +35,8 @@ final class EconomyStore implements AutoCloseable {
             addColumn("offers","currency","BLOB NOT NULL DEFAULT X''");
             addColumn("receipts","currency","BLOB NOT NULL DEFAULT X''");
             addColumn("notes","language","TEXT NOT NULL DEFAULT 'auto'");
-            s.execute("PRAGMA user_version=2");
+            addColumn("notes","delay_seconds","INTEGER NOT NULL DEFAULT -1");
+            s.execute("PRAGMA user_version=3");
         }
     }
     private void addColumn(String table,String column,String definition)throws SQLException {
@@ -142,10 +144,26 @@ final class EconomyStore implements AutoCloseable {
         }catch(SQLException|RuntimeException e){db.rollback();throw e;}finally{db.setAutoCommit(true);}
     }
     synchronized void note(Note n)throws SQLException {
-        exec("INSERT INTO notes(id,uuid,actor,title_de,title_en,de,en,priority,menu,created,sent,ack,language) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",n.id,n.owner,n.actor,n.titleDe,n.titleEn,n.de,n.en,n.priority,n.menu?1:0,n.created,n.sent,n.ack,n.language);
+        exec("INSERT INTO notes(id,uuid,actor,title_de,title_en,de,en,priority,menu,created,sent,ack,language,delay_seconds) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",n.id,n.owner,n.actor,n.titleDe,n.titleEn,n.de,n.en,n.priority,n.menu?1:0,n.created,n.sent,n.ack,n.language,n.delaySeconds);
     }
-    private static Note note(ResultSet r)throws SQLException {return new Note(r.getString("id"),UUID.fromString(r.getString("uuid")),r.getString("actor"),r.getString("title_de"),r.getString("title_en"),r.getString("de"),r.getString("en"),r.getInt("priority"),r.getBoolean("menu"),r.getLong("created"),r.getLong("sent"),r.getLong("ack"),r.getString("language"));}
+    private static Note note(ResultSet r)throws SQLException {return new Note(r.getString("id"),UUID.fromString(r.getString("uuid")),r.getString("actor"),r.getString("title_de"),r.getString("title_en"),r.getString("de"),r.getString("en"),r.getInt("priority"),r.getBoolean("menu"),r.getLong("created"),r.getLong("sent"),r.getLong("ack"),r.getString("language"),r.getInt("delay_seconds"));}
     synchronized List<Note> notes(UUID id,boolean unread)throws SQLException {List<Note> out=new ArrayList<>();try(PreparedStatement s=db.prepareStatement("SELECT * FROM notes WHERE uuid=?"+(unread?" AND ack=0":"")+" ORDER BY priority DESC,created")){bind(s,id);try(ResultSet r=s.executeQuery()){while(r.next())out.add(note(r));}}return out;}
+    synchronized int pendingNoteCount(UUID player) throws SQLException {
+        try (PreparedStatement query = db.prepareStatement("SELECT count(*) FROM notes WHERE uuid=? AND ack=0")) {
+            bind(query, player);
+            try (ResultSet result = query.executeQuery()) { return result.next() ? result.getInt(1) : 0; }
+        }
+    }
+
+    synchronized List<Note> pendingNotes(int limit) throws SQLException {
+        List<Note> result = new ArrayList<>();
+        try (PreparedStatement query = db.prepareStatement("SELECT * FROM notes WHERE ack=0 ORDER BY priority DESC,created DESC LIMIT ?")) {
+            bind(query, limit);
+            try (ResultSet rows = query.executeQuery()) { while (rows.next()) result.add(note(rows)); }
+        }
+        return result;
+    }
+
     synchronized List<Note> recentNotes(UUID owner, int limit) throws SQLException {
         List<Note> out = new ArrayList<>();
         try (PreparedStatement statement = db.prepareStatement("SELECT * FROM notes WHERE uuid=? ORDER BY created DESC,id LIMIT ?")) {

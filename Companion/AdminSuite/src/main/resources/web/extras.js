@@ -197,7 +197,11 @@
     } });
     return S.card("Bark-Zentrale", { icon: "bell", sub: "Abonnements, Töne und Wiederholungen für dein Suite-Konto" },
       h("div", { class: "stack" }, h("label", { class: "check" }, enabled, "Bark aktiv"),
-        S.field("Gerät koppeln", key), count,
+        S.badge(config.configured ? (config.enabled ? "Verbunden und aktiv" : "Verbunden · pausiert") : "Noch nicht gekoppelt", config.enabled ? "ok" : ""),
+        h("details", { open: !config.configured }, h("summary", { text: config.configured ? "Bark-Gerät neu verbinden" : "Bark-Gerät verbinden" }),
+          h("div", { class: "stack" }, S.field("Bark-Schlüssel oder Push-Adresse", key),
+            h("small", { class: "muted", text: "Eine neue Adresse kann vor dem Speichern getestet werden. Ein leeres Feld behält die gespeicherte Verbindung." }))),
+        count,
         h("div", { class: "row wrap" }, S.searchBox("Bark-Ereignis suchen …", function (value) { term = value.toLowerCase(); draw(); }),
           h("label", { class: "check" }, only, "Nur abonnierte Ereignisse")),
         list,
