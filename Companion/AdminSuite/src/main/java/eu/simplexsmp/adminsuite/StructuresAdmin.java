@@ -20,6 +20,9 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
 
 import static eu.simplexsmp.adminsuite.SimplexAdminSuite.appMap;
@@ -29,12 +32,28 @@ final class StructuresAdmin implements Listener {
         PLACE = "structures.place", UNDO = "structures.undo", PROTECT = "structures.protect";
     private static final String GAME = "simplexadminsuite.structures";
     private static final int MAX_PLACEMENTS = 128;
+    private static final int MAX_HISTORY_BLOCKS = 1_048_576;
+    private static final int MAX_JOURNAL_BYTES = 64 * 1024 * 1024;
+    private static final int BLOCKS_PER_TICK = 256;
+    private static final long EDIT_NANOS_PER_TICK = 3_000_000L;
     private static final long PREVIEW_MILLIS = 120_000L;
     private final SimplexAdminSuite plugin;
     private final Map<UUID, Preview> previews = new HashMap<>();
     private final Map<UUID, Selection> selections = new HashMap<>();
     private final Map<String, Placement> placements = new LinkedHashMap<>();
     private final Map<Point, Integer> protectedBlocks = new HashMap<>();
+
+    private final ExecutorService journalWriter = Executors.newSingleThreadExecutor(action -> {
+        Thread thread = new Thread(action, "Simplex-Strukturjournal");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private Edit edit;
+    private Map<String, Object> lastEdit = Map.of();
+
+    private record ChunkPosition(int x, int z) {
+        static ChunkPosition at(Point p) { return new ChunkPosition(p.x() >> 4, p.z() >> 4); }
+    }
 
     private record Point(UUID world, int x, int y, int z) {
         static Point at(Block block) { return new Point(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ()); }
@@ -71,9 +90,18 @@ final class StructuresAdmin implements Listener {
             }
         } catch (IOException failure) { plugin.getLogger().warning("Strukturordner nicht verfügbar: " + failure.getMessage()); }
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tickEdit, 1L, 1L);
     }
 
-    void stop() { List.copyOf(previews.keySet()).forEach(this::cancel); selections.clear(); }
+    void stop() {
+        List.copyOf(previews.keySet()).forEach(this::cancel);
+        selections.clear();
+        if (edit != null) {
+            edit.releaseChunks();
+            edit = null;
+        }
+        journalWriter.shutdown();
+    }
 
     private static String filename(String raw) {
         if (!raw.matches("[A-Za-z0-9][A-Za-z0-9_. -]{0,95}") || raw.contains("..") || !StructureFiles.EXTENSIONS.contains(StructureFiles.extension(raw))) {
@@ -185,16 +213,26 @@ final class StructuresAdmin implements Listener {
         World world = p.getWorld();
         List<Point> fake = new ArrayList<>();
         Set<String> states = new HashSet<>();
+        Set<ChunkPosition> chunks = new HashSet<>();
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (var c : blocks) {
-            Point pos = origin.add(c);
-            checkPoint(world, pos);
+            int x = origin.x() + c.x(), y = origin.y() + c.y(), z = origin.z() + c.z();
+            minX = Math.min(minX, x); minY = Math.min(minY, y); minZ = Math.min(minZ, z);
+            maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); maxZ = Math.max(maxZ, z);
+            var chunk = new ChunkPosition(x >> 4, z >> 4);
+            if (chunks.add(chunk) && !world.isChunkLoaded(chunk.x(), chunk.z())) {
+                throw new IllegalArgumentException("Der Zielbereich enthält ungeladene Chunks.");
+            }
             if (states.add(c.state())) Bukkit.createBlockData(c.state());
         }
+        checkBounds(world, new Point(origin.world(), minX, minY, minZ));
+        checkBounds(world, new Point(origin.world(), maxX, maxY, maxZ));
         if (!plugin.isBedrockClient(p) && blocks.size() <= 512) {
             try {
                 for (var c : blocks) {
                     Point pos = origin.add(c);
-                    if (pos.loaded(world) && pos.block(world).getState() instanceof TileState) continue;
+                    if (pos.loaded(world) && pos.block(world).getState(false) instanceof TileState) continue;
                     p.sendBlockChange(new Location(world, pos.x(), pos.y(), pos.z()), Bukkit.createBlockData(c.state()));
                     fake.add(pos);
                 }
@@ -210,9 +248,14 @@ final class StructuresAdmin implements Listener {
     }
 
     private static void checkPoint(World world, Point point) {
-        if (point.y() < world.getMinHeight() || point.y() >= world.getMaxHeight() || !point.loaded(world) ||
+        if (!point.loaded(world)) throw new IllegalArgumentException("Der Zielbereich enthält ungeladene Chunks.");
+        checkBounds(world, point);
+    }
+
+    private static void checkBounds(World world, Point point) {
+        if (point.y() < world.getMinHeight() || point.y() >= world.getMaxHeight() ||
             !world.getWorldBorder().isInside(new Location(world, point.x(), point.y(), point.z()))) {
-            throw new IllegalArgumentException("Ziel liegt außerhalb geladener Chunks, Weltgrenze oder Bauhöhe.");
+            throw new IllegalArgumentException("Ziel liegt außerhalb der Weltgrenze oder Bauhöhe.");
         }
     }
 
@@ -251,73 +294,287 @@ final class StructuresAdmin implements Listener {
     @EventHandler public void quit(PlayerQuitEvent event) { previews.remove(event.getPlayer().getUniqueId()); selections.remove(event.getPlayer().getUniqueId()); }
     @EventHandler public void changedWorld(PlayerChangedWorldEvent event) { cancel(event.getPlayer().getUniqueId()); }
 
-    private void confirm(Player who) throws Exception {
+    private void confirm(Player who) {
         Preview preview = previews.get(who.getUniqueId());
         if (preview == null || preview.player() != who || preview.expires() < System.currentTimeMillis() || !preview.valid().getAsBoolean()) {
             cancel(who.getUniqueId());
             throw new IllegalArgumentException("Keine gültige Strukturvorschau vorhanden.");
         }
-        if (placements.size() >= MAX_PLACEMENTS) throw new IllegalArgumentException("128 Platzierungen gespeichert. Hebe eine Platzierung auf oder entferne sie aus der Verwaltung.");
-        var changes = new ArrayList<Change>();
+        requireIdle();
+        int historyBlocks = placements.values().stream().mapToInt(p -> p.changes().size()).sum();
+        if (placements.size() >= MAX_PLACEMENTS || historyBlocks + preview.blocks().size() > MAX_HISTORY_BLOCKS) {
+            throw new IllegalArgumentException("Strukturverlauf ist voll. Mache eine Platzierung rückgängig oder entferne sie aus der Verwaltung.");
+        }
         World world = who.getWorld();
         if (!world.getUID().equals(preview.origin().world())) throw new IllegalArgumentException("Vorschau gehört zu einer anderen Welt.");
-        var states = new HashMap<String, BlockData>();
-        for (var c : preview.blocks()) {
-            Point point = preview.origin().add(c);
-            checkPoint(world, point);
-            Block b = point.block(world);
-            if (isProtected(b) || b.getState() instanceof TileState) throw new IllegalArgumentException("Ziel enthält eine geschützte Struktur oder einen Block mit gespeicherten Daten.");
-            String after = states.computeIfAbsent(c.state(), Bukkit::createBlockData).getAsString();
-            changes.add(new Change(point, b.getBlockData().getAsString(), after));
-        }
         cancel(who.getUniqueId());
         String id = UUID.randomUUID().toString();
-        Placement staged = new Placement(id, preview.name(), preview.actor(), world.getName(), System.currentTimeMillis(), preview.shield(), false, List.copyOf(changes));
-        save(staged);
-        placements.put(id, staged);
-        var applied = new ArrayList<Change>();
-        try {
-            var byState = new HashMap<String, BlockData>();
-            for (Change c : changes) {
-                if (c.before().equals(c.after())) continue;
-                c.point().block(world).setBlockData(byState.computeIfAbsent(c.after(), Bukkit::createBlockData), false);
-                applied.add(c);
-            }
-            Placement complete = new Placement(id, staged.name(), staged.actor(), staged.worldName(), staged.time(), staged.shield(), true, staged.changes());
-            save(complete);
-            placements.put(id, complete);
-            if (complete.shield()) addProtection(complete, 1);
-        } catch (Exception failure) {
-            for (Change c : applied) c.point().block(world).setBlockData(Bukkit.createBlockData(c.before()), false);
-            Files.deleteIfExists(journal(id));
-            placements.remove(id);
-            throw failure;
-        }
-        who.playSound(who.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, .9f, .8f);
-        plugin.suiteAudit(preview.actor(), "Struktur platziert", preview.name() + " · " + id + " · " + changes.size() + " Blöcke");
-        who.sendMessage(plugin.prefix() + "Struktur platziert · " + id);
+        var staged = new Placement(id, preview.name(), preview.actor(), world.getName(), System.currentTimeMillis(),
+            preview.shield(), false, new ArrayList<>(preview.blocks().size()));
+        edit = new Edit(staged, world, preview.blocks(), preview.origin(), who, preview.actor(),
+            () -> who.isOnline() && who.getWorld().equals(world) && preview.valid().getAsBoolean());
+        who.sendMessage(plugin.prefix() + "Platzierung gestartet · " + preview.blocks().size() + " Blöcke.");
     }
 
-    private void undo(String actor, String id) throws IOException {
+    private void undo(String actor, String id, Player player, BooleanSupplier valid) {
+        requireIdle();
         Placement placement = placements.get(id);
         if (placement == null) throw new IllegalArgumentException("Platzierung nicht gefunden.");
         World world = Bukkit.getWorld(placement.changes().get(0).point().world());
         if (world == null) throw new IllegalArgumentException("Welt ist nicht geladen.");
-        for (var change : placement.changes()) {
-            checkPoint(world, change.point());
-            Block block = change.point().block(world);
-            String current = block.getBlockData().getAsString();
-            if (current.equals(change.before())) continue;
-            if (!current.equals(change.after()) || block.getState() instanceof TileState) {
-                throw new IllegalArgumentException("Platzierung wurde seitdem verändert oder enthält Blockdaten. Rückgängig wurde abgebrochen.");
+        edit = new Edit(placement, world, null, null, player, actor, valid);
+    }
+
+    private void requireIdle() {
+        if (edit != null) throw new IllegalArgumentException("Eine Struktur wird gerade bearbeitet. Warte, bis der Vorgang abgeschlossen ist.");
+    }
+
+    private enum Phase { CHECKING, SAVING, APPLYING, FINISHING, ROLLING_BACK, CLEANUP }
+
+    private final class Edit {
+        private Placement placement;
+        private final World world;
+        private final List<StructureFiles.Cell> source;
+        private final Point origin;
+        private final Player player;
+        private final String actor;
+        private final BooleanSupplier valid;
+        private final Set<ChunkPosition> checkedChunks = new HashSet<>();
+        private final Set<ChunkPosition> tickets = new HashSet<>();
+        private final Map<String, BlockData> blockStates = new HashMap<>();
+        private final BitSet changed = new BitSet();
+        private Phase phase = Phase.CHECKING;
+        private int index;
+        private CompletableFuture<Void> io;
+        private boolean rollbackConflict;
+        private String error = "";
+
+        Edit(Placement placement, World world, List<StructureFiles.Cell> source, Point origin, Player player, String actor, BooleanSupplier valid) {
+            this.placement = placement;
+            this.world = world;
+            this.source = source;
+            this.origin = origin;
+            this.player = player;
+            this.actor = actor;
+            this.valid = valid;
+        }
+
+        boolean placing() { return source != null; }
+        int total() { return placing() ? source.size() : placement.changes().size(); }
+        String id() { return placement.id(); }
+
+        Map<String, Object> status(String stage, String message) {
+            return appMap("id", id(), "name", placement.name(), "operation", placing() ? "place" : "undo",
+                "stage", stage, "processed", Math.max(0, Math.min(total(), index)), "total", total(), "message", message);
+        }
+
+        String caption() {
+            return placement.name() + " · " + switch (phase) {
+                case CHECKING -> "Ziel wird geprüft";
+                case SAVING -> "Rückgängig-Daten werden gespeichert";
+                case APPLYING -> placing() ? "Blöcke werden gesetzt" : "Blöcke werden wiederhergestellt";
+                case FINISHING -> "Vorgang wird abgeschlossen";
+                case ROLLING_BACK, CLEANUP -> "Vorgang wird zurückgesetzt";
+            } + " · " + Math.max(0, Math.min(total(), index)) + " / " + total();
+        }
+
+        BlockData state(String key) { return blockStates.computeIfAbsent(key, Bukkit::createBlockData); }
+
+        void pin(Point point) {
+            checkBounds(world, point);
+            var chunk = ChunkPosition.at(point);
+            if (!checkedChunks.add(chunk)) return;
+            if (!point.loaded(world)) throw new IllegalArgumentException("Der Zielbereich enthält ungeladene Chunks.");
+            if (world.addPluginChunkTicket(chunk.x(), chunk.z(), plugin)) tickets.add(chunk);
+        }
+
+        void releaseChunks() {
+            for (var chunk : tickets) world.removePluginChunkTicket(chunk.x(), chunk.z(), plugin);
+            tickets.clear();
+        }
+
+        void check(int entry) {
+            if (placing()) {
+                var cell = source.get(entry);
+                Point point = origin.add(cell);
+                pin(point);
+                Block block = point.block(world);
+                if (isProtected(block) || block.getState(false) instanceof TileState) throw blockedTarget();
+                placement.changes().add(new Change(point, block.getBlockData().getAsString(), state(cell.state()).getAsString()));
+            } else {
+                Change change = placement.changes().get(entry);
+                pin(change.point());
+                validateChange(change, change.point().block(world));
+                state(change.before());
             }
         }
-        Map<String, BlockData> before = new HashMap<>();
-        for (Change c : placement.changes()) {
-            Block block = c.point().block(world);
-            if (!block.getBlockData().getAsString().equals(c.before())) block.setBlockData(before.computeIfAbsent(c.before(), Bukkit::createBlockData), false);
+
+        String expected(Change change) { return placing() ? change.before() : change.after(); }
+        String target(Change change) { return placing() ? change.after() : change.before(); }
+
+        boolean validateChange(Change change, Block block) {
+            String current = block.getBlockData().getAsString();
+            if (placing() && isProtected(block)) throw blockedTarget();
+            if (!placing() && current.equals(target(change))) return false;
+            if (!current.equals(expected(change)) || block.getState(false) instanceof TileState) throw blockedTarget();
+            return !current.equals(target(change));
         }
-        forget(actor, placement, "Struktur rückgängig");
+
+        void apply(int entry) {
+            Change change = placement.changes().get(entry);
+            checkBounds(world, change.point());
+            Block block = change.point().block(world);
+            if (!validateChange(change, block)) return;
+            block.setBlockData(state(target(change)), false);
+            changed.set(entry);
+        }
+
+        void rollback(int entry) {
+            Change change = placement.changes().get(entry);
+            Block block = change.point().block(world);
+            String current = block.getBlockData().getAsString();
+            if (current.equals(expected(change))) return;
+            if (!current.equals(target(change)) || block.getState(false) instanceof TileState) {
+                rollbackConflict = true;
+                return;
+            }
+            block.setBlockData(state(expected(change)), false);
+        }
+
+        void write(Placement snapshot) {
+            io = CompletableFuture.runAsync(() -> {
+                try { save(snapshot); }
+                catch (IOException failure) { throw new java.io.UncheckedIOException(failure); }
+            }, journalWriter);
+        }
+
+        void deleteJournal() {
+            String fileId = id();
+            io = CompletableFuture.runAsync(() -> {
+                try { Files.deleteIfExists(journal(fileId)); }
+                catch (IOException failure) { throw new java.io.UncheckedIOException(failure); }
+            }, journalWriter);
+        }
+
+        void progress() {
+            if (io != null) {
+                if (!io.isDone()) return;
+                CompletableFuture<Void> finished = io;
+                io = null;
+                finished.join();
+                if (phase == Phase.SAVING) {
+                    placements.put(id(), placement);
+                    phase = Phase.APPLYING;
+                } else if (phase == Phase.FINISHING) {
+                    success();
+                    return;
+                } else if (phase == Phase.CLEANUP) {
+                    placements.remove(id());
+                    finishEdit(false);
+                    return;
+                }
+            }
+
+            if (phase == Phase.CHECKING || phase == Phase.APPLYING) {
+                if (!valid.getAsBoolean()) throw new IllegalArgumentException("Sitzung oder Berechtigung ist nicht mehr gültig.");
+                long deadline = System.nanoTime() + EDIT_NANOS_PER_TICK;
+                int end = Math.min(total(), index + BLOCKS_PER_TICK);
+                do {
+                    if (phase == Phase.CHECKING) check(index);
+                    else apply(index);
+                    index++;
+                } while (index < end && System.nanoTime() < deadline);
+                if (index != total()) return;
+                if (phase == Phase.CHECKING) {
+                    index = 0;
+                    if (placing()) {
+                        phase = Phase.SAVING;
+                        write(placement);
+                    } else phase = Phase.APPLYING;
+                } else {
+                    phase = Phase.FINISHING;
+                    if (placing()) write(completed());
+                    else deleteJournal();
+                }
+            } else if (phase == Phase.ROLLING_BACK) {
+                long deadline = System.nanoTime() + EDIT_NANOS_PER_TICK;
+                for (int count = 0; index >= 0 && count < BLOCKS_PER_TICK && System.nanoTime() < deadline; count++) {
+                    try { rollback(index); }
+                    catch (RuntimeException failure) { rollbackConflict = true; }
+                    index = changed.previousSetBit(index - 1);
+                }
+                if (index < 0) cleanupAfterFailure();
+            }
+        }
+
+        Placement completed() {
+            return new Placement(id(), placement.name(), placement.actor(), placement.worldName(), placement.time(),
+                placement.shield(), true, placement.changes());
+        }
+
+        void success() {
+            if (placing()) {
+                placement = completed();
+                placements.put(id(), placement);
+                if (placement.shield()) addProtection(placement, 1);
+            } else {
+                placements.remove(id());
+                if (placement.shield()) addProtection(placement, -1);
+            }
+            finishEdit(true);
+        }
+
+        void fail(RuntimeException failure) {
+            if (phase == Phase.CLEANUP) {
+                error += " Das Journal konnte nicht entfernt werden.";
+                finishEdit(false);
+                return;
+            }
+            if (failure instanceof IllegalArgumentException) error = failure.getMessage();
+            else {
+                error = "Die Strukturaktion konnte nicht abgeschlossen werden.";
+                plugin.getLogger().warning("Struktur " + id() + ": " + failure);
+            }
+            index = changed.length() - 1;
+            phase = Phase.ROLLING_BACK;
+        }
+
+        void cleanupAfterFailure() {
+            if (rollbackConflict) {
+                if (placing() && placement.shield()) addProtection(placement, 1);
+                error += " Konflikt beim Zurücksetzen. Das Journal bleibt verfügbar.";
+                finishEdit(false);
+            } else if (placing() && placements.containsKey(id())) {
+                phase = Phase.CLEANUP;
+                deleteJournal();
+            } else finishEdit(false);
+        }
+
+        void finishEdit(boolean success) {
+            releaseChunks();
+            String message = success ? (placing() ? "Struktur platziert" : "Platzierung rückgängig gemacht") : error;
+            lastEdit = status(success ? "done" : "failed", message);
+            edit = null;
+            plugin.suiteAudit(actor, message, placement.name() + " · " + id() + " · " + total() + " Blöcke");
+            if (player != null && player.isOnline()) {
+                if (success && placing()) player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, .9f, .8f);
+                player.sendMessage(plugin.prefix() + message + " · " + id());
+            }
+        }
+    }
+
+    private static IllegalArgumentException blockedTarget() {
+        return new IllegalArgumentException("Ziel enthält geänderte Blöcke, gespeicherte Blockdaten oder eine geschützte Struktur.");
+    }
+
+    private void tickEdit() {
+        Edit current = edit;
+        if (current == null) return;
+        try { current.progress(); }
+        catch (RuntimeException failure) {
+            if (edit == current) current.fail(failure);
+            else plugin.getLogger().warning("Strukturabschluss: " + failure);
+        }
     }
 
     private void forget(String actor, Placement placement, String action) throws IOException {
@@ -328,6 +585,7 @@ final class StructuresAdmin implements Listener {
     }
 
     private void protection(String actor, Placement placement, boolean enabled) throws IOException {
+        requireIdle();
         if (placement.shield() == enabled) return;
         Placement next = new Placement(placement.id(), placement.name(), placement.actor(), placement.worldName(), placement.time(), enabled, placement.completed(), placement.changes());
         save(next);
@@ -378,7 +636,7 @@ final class StructuresAdmin implements Listener {
     }
 
     private Placement readPlacement(Path path) throws IOException {
-        if (Files.size(path) > StructureFiles.MAX_BYTES || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Journal zu groß.");
+        if (Files.size(path) > MAX_JOURNAL_BYTES || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Journal zu groß.");
         var data = AppApiManager.object(DiscordBotManager.Json.parse(Files.readString(path)));
         String id = text(data, "id");
         if (!path.equals(journal(id)) || !id.matches("[a-f0-9-]{36}")) throw new IOException("Journal-ID ungültig.");
@@ -439,7 +697,7 @@ final class StructuresAdmin implements Listener {
                 return appMap("files", names, "placements", placements.values().stream().sorted(Comparator.comparingLong(Placement::time).reversed()).map(StructuresAdmin::summary).toList(),
                     "mayUpload", may(api, key, UPLOAD), "mayPlace", may(api, key, PLACE), "mayUndo", may(api, key, UNDO),
                     "mayProtect", may(api, key, PROTECT), "online", p != null && plugin.adminSessionUsable(p), "legacy", worldEditPlugin() != null,
-                    "maxBlocks", StructureFiles.MAX_BLOCKS);
+                    "maxBlocks", StructureFiles.MAX_BLOCKS, "job", edit == null ? lastEdit : edit.status(edit.phase.name().toLowerCase(Locale.ROOT), edit.caption()));
             });
         } else if (method.equals("POST") && path.endsWith("/upload")) {
             if (!may(api, key, UPLOAD)) throw new AppApiManager.ApiError(403, "Struktur-Upload ist gesperrt.");
@@ -489,9 +747,12 @@ final class StructuresAdmin implements Listener {
                             protection(actor, placement, Boolean.TRUE.equals(input.get("protected")));
                         } else {
                             if (!may(api, key, UNDO)) throw new AppApiManager.ApiError(403, "Rückgängig ist gesperrt.");
-                            if (op.equals("undo")) undo(actor, id); else forget(actor, placement, "Struktur aus Verwaltung entfernt");
+                            requireIdle();
+                            if (op.equals("undo")) {
+                                undo(actor, id, null, () -> api.security.valid(key) && !api.security.locked(key) && api.delegation.usable(key) && may(api, key, UNDO));
+                            } else forget(actor, placement, "Struktur aus Verwaltung entfernt");
                         }
-                        return appMap("ok", true, "title", op.equals("undo") ? "Platzierung rückgängig" : "Gespeichert");
+                        return appMap("ok", true, "title", op.equals("undo") ? "Rückgängig gestartet" : "Gespeichert");
                     }
                     default -> throw new IllegalArgumentException("Unbekannte Strukturaktion.");
                 }
@@ -512,7 +773,7 @@ final class StructuresAdmin implements Listener {
         if (!(sender instanceof Player p)) return List.of();
         List<String> values = List.of();
         if (args.length == 1) {
-            if (menuAllowed(p)) values = List.of("vorschau", "bestätigen", "abbrechen", "ecke1", "ecke2", "kopieren", "plattform", "rückgängig");
+            if (menuAllowed(p)) values = List.of("vorschau", "bestätigen", "abbrechen", "ecke1", "ecke2", "kopieren", "plattform", "rückgängig", "status");
             else if (previews.containsKey(p.getUniqueId())) values = List.of("bestätigen", "abbrechen");
         } else if (args.length == 2 && args[0].equalsIgnoreCase("vorschau") && menuAllowed(p)) {
             try { values = fileNames(); } catch (IOException ignored) { }
@@ -530,6 +791,10 @@ final class StructuresAdmin implements Listener {
                 case "bestätigen", "confirm" -> confirm(p);
                 case "abbrechen", "cancel" -> { cancel(p.getUniqueId()); p.sendMessage(plugin.prefix() + "Vorschau beendet."); }
                 case "menü" -> open(p);
+                case "status" -> {
+                    requireGame(p, "view");
+                    p.sendMessage(plugin.prefix() + (edit != null ? edit.caption() : lastEdit.getOrDefault("message", "Keine laufende Strukturaktion.")));
+                }
                 case "vorschau", "preview" -> {
                     requireGame(p, "place");
                     String name = filename(arg(args, 1));
@@ -622,6 +887,7 @@ final class StructuresAdmin implements Listener {
         if (!menuAllowed(p)) return;
         try {
             var menu = new ArrayList<AdminUpdateMenu.Button>();
+            if (edit != null) menu.add(new AdminUpdateMenu.Button("Laufende Strukturaktion", edit.caption(), Material.CLOCK, () -> open(p)));
             if (previews.containsKey(p.getUniqueId())) {
                 menu.add(new AdminUpdateMenu.Button("Vorschau bestätigen", "Blöcke jetzt platzieren", Material.LIME_DYE, () -> command(p,new String[]{"bestätigen"})));
                 menu.add(new AdminUpdateMenu.Button("Vorschau abbrechen", "Vorschau entfernen", Material.BARRIER, () -> {cancel(p.getUniqueId()); open(p);}));
@@ -670,7 +936,8 @@ final class StructuresAdmin implements Listener {
         if (!menuAllowed(p)) return;
         var menu = new ArrayList<AdminUpdateMenu.Button>();
         for (Placement entry : placements.values()) {
-            menu.add(new AdminUpdateMenu.Button(entry.name(), entry.worldName() + " · " + entry.changes().size() + " Blöcke" + (entry.shield() ? " · geschützt" : ""),
+            menu.add(new AdminUpdateMenu.Button(entry.name(), entry.worldName() + " · " + entry.changes().size() + " Blöcke" +
+                (edit != null && edit.id().equals(entry.id()) ? " · in Arbeit" : entry.shield() ? " · geschützt" : ""),
                 Material.BRICKS, () -> placementMenu(p, entry)));
         }
         menu.add(new AdminUpdateMenu.Button("Zurück", "Bauwerkzeuge", Material.ARROW, () -> open(p)));
@@ -683,7 +950,7 @@ final class StructuresAdmin implements Listener {
         if (gameAllowed(p, "undo")) menu.add(new AdminUpdateMenu.Button("Rückgängig machen", "Vorherige Blöcke wiederherstellen", Material.BARRIER, () -> askUndo(p,entry)));
         if (gameAllowed(p, "protect")) menu.add(new AdminUpdateMenu.Button(entry.shield() ? "Schutz deaktivieren" : "Schutz aktivieren", entry.name(), Material.SHIELD, () -> {
             if (!gameAllowed(p,"protect") || placements.get(entry.id()) != entry) return;
-            try { protection(p.getName(),entry,!entry.shield()); placed(p); } catch (IOException error) { plugin.menuError(p,error.getMessage()); }
+            try { protection(p.getName(),entry,!entry.shield()); placed(p); } catch (Exception error) { plugin.menuError(p,error.getMessage()); }
         }));
         menu.add(new AdminUpdateMenu.Button("Zurück", "Platzierungen", Material.ARROW, () -> placed(p)));
         plugin.adminUpdate.show(p, entry.name(), menu, 0);
@@ -692,7 +959,10 @@ final class StructuresAdmin implements Listener {
     private void askUndo(Player p, Placement entry) {
         Runnable action = () -> {
             if (!gameAllowed(p,"undo") || placements.get(entry.id()) != entry) return;
-            try { undo(p.getName(),entry.id()); plugin.menuNotice(p,"Platzierung rückgängig gemacht."); }
+            try {
+                undo(p.getName(), entry.id(), p, () -> gameAllowed(p, "undo"));
+                plugin.menuNotice(p, "Rückgängig gestartet.");
+            }
             catch (Exception error) { plugin.menuError(p,error.getMessage()); }
         };
         String title = "Platzierung rückgängig machen?";

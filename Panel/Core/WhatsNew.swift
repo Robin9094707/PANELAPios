@@ -18,6 +18,10 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.20.0", title: "Größere Strukturen bauen", summary: "Die Admin Suite verarbeitet bis zu 65.536 Nicht-Luft-Blöcke pro Struktur.", items: [
+            .init(symbol: "cube.fill", title: "Größere Vorlagen", detail: "Importiere und platziere größere Bauwerke. Luftblöcke der Vorlage lassen die Welt stehen."),
+            .init(symbol: "clock", title: "Fortschritt im Blick", detail: "Platzieren und Rückgängig laufen in kleinen Schritten. App und Web zeigen den Status.")
+        ]),
         WhatsNewRelease(version: "5.19.0", title: "Homes, Bauwerkzeuge und Quick Delivery", summary: "Spieler-Homes und gespeicherte Strukturen zentral verwalten. Quick Delivery kann pro Nachricht auf zusammenhängende Online-Zeit warten.", items: [
             .init(symbol: "house.fill", title: "Spieler-Homes", detail: "Suche nach Spielern, Homes oder Welten. Passe Positionen, Favoriten und Limits an, wenn SimplexHomes aktiv ist."),
             .init(symbol: "cube.fill", title: "Bauwerkzeuge", detail: "Lade Strukturen hoch, kopiere Bereiche und platziere sie erst nach einer Vorschau im Spiel."),

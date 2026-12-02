@@ -7,11 +7,12 @@ import java.util.*;
 
 /** Decodes block states only. Entities, commands and block-entity payloads are never imported. */
 final class StructureFiles {
-    static final int MAX_BYTES = 8 * 1024 * 1024, MAX_BLOCKS = 8192, MAX_VOLUME = 262_144, MAX_AXIS = 192;
+    static final int MAX_BYTES = 8 * 1024 * 1024, MAX_BLOCKS = 65_536, MAX_VOLUME = 262_144, MAX_AXIS = 192;
     static final Set<String> EXTENSIONS = Set.of("nbt", "schem", "schematic", "litematic", "mcstructure", "sasbuild");
     private static final Set<String> AIR = Set.of("minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:structure_void");
     private static final Set<String> UNSUPPORTED = Set.of("minecraft:command_block", "minecraft:chain_command_block", "minecraft:repeating_command_block",
         "minecraft:structure_block", "minecraft:jigsaw", "minecraft:spawner", "minecraft:trial_spawner");
+    private static final java.util.regex.Pattern BLOCK_STATE = java.util.regex.Pattern.compile("[a-z0-9_:./,=\\[\\]-]{1,512}");
     record Cell(int x, int y, int z, String state) { }
     private record Pos(int x, int y, int z) { }
 
@@ -179,6 +180,7 @@ final class StructureFiles {
             if (line.isBlank()) continue;
             String[] fields = line.split(" ", 4);
             if (fields.length != 4) throw new IOException("Ungültige Suite-Struktur.");
+            if (air(fields[3])) continue;
             result.add(new Cell(Integer.parseInt(fields[0]), Integer.parseInt(fields[1]), Integer.parseInt(fields[2]), fields[3]));
             if (result.size() > MAX_BLOCKS) throw new IOException("Zu viele Blöcke.");
         }
@@ -196,7 +198,7 @@ final class StructureFiles {
         for (Cell block : blocks) {
             if (air(block.state())) continue;
             if (block.x() < 0 || block.y() < 0 || block.z() < 0 || block.x() >= MAX_AXIS || block.y() >= MAX_AXIS || block.z() >= MAX_AXIS
-                || !block.state().matches("[a-z0-9_:./,=\\[\\]-]{1,512}") || dangerous(block.state())) {
+                || !BLOCK_STATE.matcher(block.state()).matches() || dangerous(block.state())) {
                 throw new IOException("Ungültiger oder nicht zulässiger Blockzustand: " + block.state());
             }
             unique.put(new Pos(block.x(), block.y(), block.z()), block);

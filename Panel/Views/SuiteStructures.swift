@@ -12,6 +12,12 @@ struct SuiteStructuresView: View {
     @State private var notice = ""
     @State private var pending: StructureAction?
 
+    private var job: JSON { response["job"] }
+    private var editing: Bool {
+        let stage = job["stage"].string
+        return !stage.isEmpty && stage != "done" && stage != "failed"
+    }
+
     private struct StructureAction {
         let operation: String
         let row: JSON
@@ -39,6 +45,7 @@ struct SuiteStructuresView: View {
                     if response["mayProtect"].bool { Toggle("Mit Strukturschutz platzieren", isOn: $shield) }
                     if !notice.isEmpty { Text(notice).font(.footnote).foregroundStyle(.secondary) }
                 }
+                progress
                 files
                 placements
             }
@@ -53,7 +60,7 @@ struct SuiteStructuresView: View {
                 }
             }
         }
-        .task { await load() }
+        .task { await load(); await watchProgress() }
         .refreshable { await load() }
         .errorAlert($error)
         .fileImporter(isPresented: $uploadOpen, allowedContentTypes: [.data]) { result in
@@ -69,6 +76,21 @@ struct SuiteStructuresView: View {
         } message: { action in Text(action.detail) }
     }
 
+    @ViewBuilder private var progress: some View {
+        if !job["stage"].string.isEmpty {
+            Section(editing ? "Laufende Strukturaktion" : "Letzte Strukturaktion") {
+                if editing {
+                    ProgressView(value: job["processed"].double, total: max(1, job["total"].double)) {
+                        Text(job["message"].string)
+                    }.tint(.accentColor)
+                } else {
+                    Label(job["message"].string + " · " + job["name"].string,
+                          systemImage: job["stage"].string == "done" ? "checkmark.circle" : "exclamationmark.triangle")
+                }
+            }
+        }
+    }
+
     private var files: some View {
         Section {
             let names = response["files"].array.map(\.string).filter { matches($0) }
@@ -79,6 +101,9 @@ struct SuiteStructuresView: View {
                 }.disabled(busy || !response["online"].bool || !response["mayPlace"].bool)
             }
         } header: { Text("Dateien") } footer: {
+            if response["maxBlocks"].int > 0 {
+                Text("Bis zu \(response["maxBlocks"].int.formatted()) Nicht-Luft-Blöcke pro Struktur.")
+            }
             Text("Java-NBT, Sponge .schem, Litematica und Bedrock .mcstructure (Grundblöcke). Alte .schematic erfordern WorldEdit oder FAWE. Vorschauen laufen zwei Minuten.")
         }
     }
@@ -90,15 +115,18 @@ struct SuiteStructuresView: View {
                     LabeledContent("Welt", value: row["world"].string)
                     LabeledContent("Position", value: ["x", "y", "z"].map { row[$0].string }.joined(separator: " / "))
                     LabeledContent("Erstellt von", value: row["actor"].string)
-                    if !row["complete"].bool { Label("Unterbrochene Platzierung", systemImage: "exclamationmark.triangle") }
+                    if !row["complete"].bool {
+                        Label(editing && job["id"] == row["id"] ? "Platzierung läuft" : "Unterbrochene Platzierung",
+                              systemImage: editing && job["id"] == row["id"] ? "clock" : "exclamationmark.triangle")
+                    }
                     if response["mayProtect"].bool {
                         Button(row["protected"].bool ? "Schutz deaktivieren" : "Schutz aktivieren") {
                             pending = StructureAction(operation: "protect", row: row)
-                        }.disabled(busy)
+                        }.disabled(busy || editing)
                     }
                     if response["mayUndo"].bool {
-                        Button("Rückgängig machen", role: .destructive) { pending = StructureAction(operation: "undo", row: row) }.disabled(busy)
-                        Button("Aus der Liste entfernen", role: .destructive) { pending = StructureAction(operation: "forget", row: row) }.disabled(busy)
+                        Button("Rückgängig machen", role: .destructive) { pending = StructureAction(operation: "undo", row: row) }.disabled(busy || editing)
+                        Button("Aus der Liste entfernen", role: .destructive) { pending = StructureAction(operation: "forget", row: row) }.disabled(busy || editing)
                     }
                 } label: {
                     VStack(alignment: .leading) {
@@ -117,6 +145,19 @@ struct SuiteStructuresView: View {
         defer { busy = false }
         do { response = try await suite.request("structures") }
         catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } }
+    }
+
+    private func watchProgress() async {
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .seconds(editing ? 2 : 5))
+                if !busy && response["job"] != .null {
+                    response = try await suite.request("structures")
+                }
+            } catch {
+                if Task.isCancelled || RequestFailure.isCancellation(error) { return }
+            }
+        }
     }
 
     private func preview(_ file: String) async {
