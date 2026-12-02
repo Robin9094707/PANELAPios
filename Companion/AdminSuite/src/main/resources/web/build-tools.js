@@ -111,6 +111,35 @@
     var fileList = h("div", { class: "list" }), placed = h("div", { class: "stack" });
     var status = h("p", { class: "muted", "aria-live": "polite",
       text: data.online ? "Verknüpftes Minecraft-Konto online." : "Minecraft-Konto verbinden und dem Server beitreten." });
+    var progress = h("div", { class: "stack", "aria-live": "polite" });
+    var limit = h("p", { class: "muted", text: data.maxBlocks ? S.num(data.maxBlocks) + " Nicht-Luft-Blöcke pro Struktur" : "" });
+    var term = "";
+    function editing(job) {
+      return !!job && !!job.stage && job.stage !== "done" && job.stage !== "failed";
+    }
+    function drawProgress() {
+      S.clear(progress);
+      var job = data.job;
+      if (!job || !job.stage) return;
+      var active = editing(job);
+      S.add(progress, h("p", { text: active ? job.message : job.message + " · " + job.name }));
+      if (active) S.add(progress, h("progress", { "aria-label": "Strukturfortschritt", max: job.total, value: job.processed }));
+    }
+    async function refreshProgress() {
+      if (!alive()) return;
+      try {
+        var next = await S.api("structures", { quiet: true });
+        if (!alive()) return;
+        var before = data.job || {}, after = next.job || {};
+        var changed = before.id !== after.id || editing(before) !== editing(after);
+        data = next;
+        drawProgress();
+        if (changed) draw(term);
+      } catch (error) {
+        if (!alive()) return;
+      }
+      setTimeout(refreshProgress, editing(data.job) ? 2000 : 5000);
+    }
     var upload = data.mayUpload ? h("div", { class: "row wrap" }, S.field("Strukturdatei auswählen", file),
       S.btn("Hochladen", { icon: "up", onClick: async function () {
         var chosen = file.files[0];
@@ -124,6 +153,7 @@
       S.toast(reply.title, "ok"); S.reload();
     }
     function draw(text) {
+      term = text;
       S.clear(fileList); S.clear(placed);
       for (var name of data.files.filter(function (entry) { return S.workspaceMatches(text, entry); })) S.add(fileList,
         h("div", { class: "item row wrap" }, h("b", { class: "grow", text: name }),
@@ -134,26 +164,28 @@
       for (var row of data.placements.filter(function (entry) { return S.workspaceMatches(text, entry.name + " " + entry.world); })) S.add(placed,
         details(row.name, row.count + " Blöcke · " + row.world + (row.protected ? " · geschützt" : ""), h("div", { class: "stack" },
           S.kv([["Position", row.x + " / " + row.y + " / " + row.z], ["Von", row.actor], ["Zeit", S.date(row.time)],
-            ["Status", row.complete ? "Platziert" : "Unterbrochene Platzierung"]]),
+            ["Status", row.complete ? "Platziert" : editing(data.job) && data.job.id === row.id ? "Platzierung läuft" : "Unterbrochene Platzierung"]]),
           h("div", { class: "row wrap" },
-            data.mayProtect ? S.btn(row.protected ? "Schutz deaktivieren" : "Schutz aktivieren", { icon: "lock", onClick: function () {
+            data.mayProtect ? S.btn(row.protected ? "Schutz deaktivieren" : "Schutz aktivieren", { icon: "lock", disabled: editing(data.job), onClick: function () {
               return mutate(row, "protect", "Schutz ändern", row.name);
             } }) : null,
-            data.mayUndo ? S.btn("Rückgängig", { kind: "danger", icon: "trash", onClick: function () {
+            data.mayUndo ? S.btn("Rückgängig", { kind: "danger", icon: "trash", disabled: editing(data.job), onClick: function () {
               return mutate(row, "undo", "Rückgängig machen", "Vorherige Blöcke wiederherstellen, sofern die Platzierung unverändert ist.");
             } }) : null,
-            data.mayUndo ? S.btn("Aus Liste entfernen", { onClick: function () {
+            data.mayUndo ? S.btn("Aus Liste entfernen", { disabled: editing(data.job), onClick: function () {
               return mutate(row, "forget", "Aus der Liste entfernen", "Schutz und Rückgängig-Daten werden entfernt. Die Blöcke bleiben in der Welt.");
             } }) : null))));
       if (!fileList.children.length) S.add(fileList, S.empty("box", "Keine Dateien gefunden"));
       if (!placed.children.length) S.add(placed, S.empty("box", "Keine Platzierungen gefunden"));
     }
     draw("");
+    drawProgress();
     S.mount(h("div", { class: "stack" },
-      S.card("Vorschau", { icon: "eye" }, status, upload,
+      S.card("Vorschau", { icon: "eye" }, status, limit, progress, upload,
         data.mayProtect ? h("label", { class: "check" }, shield, "Mit Strukturschutz platzieren") : null,
         S.searchBox("Datei oder Platzierung suchen", draw)),
       S.card("Dateien", { icon: "box" }, fileList),
       S.card("Platzierungen", { icon: "map" }, placed)));
+    if (data.job) setTimeout(refreshProgress, editing(data.job) ? 2000 : 5000);
   };
 })();

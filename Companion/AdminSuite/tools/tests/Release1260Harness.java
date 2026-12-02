@@ -6,6 +6,7 @@ import java.util.*;
 final class Release1260Harness {
     public static void main(String[] args) throws Exception {
         fixtureFormats();
+        largeLocalStructure();
         discordLimits(new DiscordAdminController(null,null).guildCommands());
         try (var store = new EconomyStore(Files.createTempDirectory("suite-1260").resolve("existing.sqlite"))) {
             UUID owner = UUID.randomUUID();
@@ -55,6 +56,21 @@ final class Release1260Harness {
             throw new AssertionError("command block accepted");
         } catch (java.io.IOException expected) { }
         check(StructureFiles.read("local.sasbuild",StructureFiles.encode(cells)).equals(cells), "suite round trip");
+    }
+
+    private static void largeLocalStructure() throws Exception {
+        var cells = new ArrayList<StructureFiles.Cell>();
+        for (int index = 0; index < 65_536; index++) {
+            cells.add(new StructureFiles.Cell(index % 128, index / 16_384, index / 128 % 128, "minecraft:stone"));
+        }
+        cells.add(new StructureFiles.Cell(0, 4, 0, "minecraft:air"));
+        check(StructureFiles.read("large.sasbuild", StructureFiles.encode(cells)).size() == 65_536,
+            "full new limit, with air excluded");
+        cells.add(new StructureFiles.Cell(1, 4, 0, "minecraft:stone"));
+        try {
+            StructureFiles.read("large.sasbuild", StructureFiles.encode(cells));
+            throw new AssertionError("structure above hard limit was accepted");
+        } catch (java.io.IOException expected) { }
     }
 
     private static NbtTree.Tag block(int x, int id) { return NbtTree.Tag.compound(Map.of("pos",vector(x,0,0),"state",NbtTree.Tag.of(id))); }
