@@ -289,7 +289,7 @@ struct SuiteBarkSettingsView: View {
     }
     var body: some View {
         Form {
-            Section("Bark-Verbindung") {
+            Section {
                 Label(configured ? (enabled ? "Verbunden und aktiv" : "Verbunden · pausiert") : "Noch kein Bark-Gerät verbunden",
                     systemImage: configured ? "checkmark.shield" : "bell.slash")
                 Toggle("Benachrichtigungen aktiv", isOn: $enabled)
@@ -307,6 +307,8 @@ struct SuiteBarkSettingsView: View {
                     if configured { Button("Gespeicherte Verbindung behalten") { key = ""; replacingKey = false; testResult = .null } }
                 }
                 if suite.features.contains("bark-test-v1") { barkTestRow }
+            } header: {
+                Text("Bark-Verbindung")
             } footer: {
                 Text(configured ? "Du kannst die neue Push-Adresse vor dem Speichern testen. Bis dahin bleibt die gespeicherte Verbindung aktiv."
                     : "Kopiere deine Push-Adresse aus Bark, sende eine Testnachricht und speichere die Verbindung hier. Benachrichtigungsinhalte werden über Bark und Apple übertragen.")
