@@ -36,7 +36,7 @@ final class QuickDelivery implements Listener {
                 var n = store.notes(p.getUniqueId(), true).stream().filter(note -> now - since >= effectiveDelay(note) * 1000L).findFirst().orElse(null);
                 if (n == null) continue;
                 // Never replace verification, another inventory, or a currently shown native form.
-                if(n.menu()&&(p.getOpenInventory().getTopInventory().getType()!=org.bukkit.event.inventory.InventoryType.CRAFTING||plugin.nativeFormOpen(p.getUniqueId())))continue;
+                if(n.menu()&&(p.getOpenInventory().getTopInventory().getType()!=org.bukkit.event.inventory.InventoryType.CRAFTING||plugin.nativeFormOpen(p.getUniqueId())||NativeTextDialogs.active(p.getUniqueId())))continue;
                 if(show(p,n))nextOffer.put(p.getUniqueId(),now+60000);
             }catch(Exception e){plugin.getLogger().warning("Quick Delivery: "+e.getMessage());}
         }
@@ -163,7 +163,7 @@ final class QuickDelivery implements Listener {
         if(!admin(p))return;try{
             List<AdminUpdateMenu.Button> rows=new ArrayList<>();rows.add(new AdminUpdateMenu.Button("Neue Nachricht","Offline vormerken • Vorschau vor dem Speichern • Deutsch/Englisch",Material.WRITABLE_BOOK,()->compose(p,id)));
             rows.add(AdminUpdateMenu.info("Zustellung", "Nach "+delaySeconds()+" Sekunden freier Online-Zeit; offene Menüs werden abgewartet. Erinnerung bis zur Bestätigung.",Material.CLOCK));
-            for(var n:store.notes(id,false))rows.add(new AdminUpdateMenu.Button(noteTitle(n,germanRecipient(id)),"Priorität "+n.priority()+" • "+effectiveDelay(n)+" s online • "+status(n,true),Material.PAPER,()->{
+            for(var n:store.notes(id,false))rows.add(new AdminUpdateMenu.Button(noteTitle(n,germanRecipient(id)),"Priorität "+n.priority()+" • "+status(n,true),Material.PAPER,()->{
                 List<AdminUpdateMenu.Button> detail=new ArrayList<>();detail.add(AdminUpdateMenu.info(noteTitle(n,germanRecipient(id)),noteBody(n,germanRecipient(id)),Material.PAPER));
                 if(n.ack()==0)detail.add(new AdminUpdateMenu.Button("Offene Nachricht löschen","Löschbestätigung öffnen",Material.BARRIER,()->{
                     if(!admin(p))return;plugin.adminUpdate.show(p,"Nachricht wirklich löschen?",List.of(
@@ -225,6 +225,6 @@ final class QuickDelivery implements Listener {
         rows.add(new AdminUpdateMenu.Button("Entwurf verwerfen","Nachricht wird nicht gespeichert",Material.BARRIER,()->{if(current(p,d)){drafts.remove(p.getUniqueId());adminPlayer(p,d.owner);}}));
         plugin.adminUpdate.show(p,"Teamnachricht • Vorschau",rows,0);
     }
-    private String status(EconomyStore.Note n,boolean de){return n.ack()>0?(de?"Bestätigt ":"Acknowledged ")+plugin.profileDate(n.ack()):n.sent()>0?(de?"Zugestellt, unbestätigt ":"Delivered, unacknowledged ")+plugin.profileDate(n.sent()):(de?"Wartet auf freie Online-Zeit (":"Waiting for admitted online time (")+delaySeconds()+" s)";}
+    private String status(EconomyStore.Note n,boolean de){return n.ack()>0?(de?"Bestätigt ":"Acknowledged ")+plugin.profileDate(n.ack()):n.sent()>0?(de?"Zugestellt, unbestätigt ":"Delivered, unacknowledged ")+plugin.profileDate(n.sent()):(de?"Wartet auf freie Online-Zeit (":"Waiting for admitted online time (")+effectiveDelay(n)+" s)";}
     String discordStatus(UUID id,int page)throws Exception {var notes=store.notes(id,false);int start=Math.min(notes.size(),Math.max(0,page-1)*10);StringBuilder s=new StringBuilder();for(var n:notes.subList(start,Math.min(notes.size(),start+10)))s.append(n.id()).append(" • ").append(ServerStatistics.label(noteTitle(n,true))).append(" • ").append(status(n,true)).append('\n');return s.isEmpty()?"Keine Nachrichten.":s.toString();}
 }

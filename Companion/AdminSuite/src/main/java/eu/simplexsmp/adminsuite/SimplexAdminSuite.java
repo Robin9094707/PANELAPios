@@ -5945,7 +5945,25 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     }
 
     private void confirm(Player player, PendingAction action, String title, String target, String question) {
-        pendingActions.put(player.getUniqueId(), action);
+        UUID id = player.getUniqueId();
+        pendingActions.put(id, action);
+        if (Bukkit.getPlayer(id) == player && !isBedrockClient(player)) {
+            runAdminTask(() -> {
+                if (!adminSessionUsable(player) || pendingActions.get(id) != action) return;
+                if (NativeTextDialogs.confirm(this, player, title, "Ziel " + target + "\n" + question,
+                    playerText(player, "Bestätigen", "Confirm"),
+                    () -> adminSessionUsable(player) && pendingActions.get(id) == action,
+                    () -> asAdmin(player.getName(), () -> handleConfirmClick(player, 11)),
+                    () -> asAdmin(player.getName(), () -> handleConfirmClick(player, 15)))) {
+                    Bukkit.getScheduler().runTaskLater(this, () -> pendingActions.remove(id, action), 2400);
+                } else openConfirmInventory(player, action, title, target, question);
+            });
+            return;
+        }
+        openConfirmInventory(player, action, title, target, question);
+    }
+
+    private void openConfirmInventory(Player player, PendingAction action, String title, String target, String question) {
         Inventory inv = LiveMenus.create(new SuiteMenu("confirm", action.target, 0, null, null), 36, color("&8Bestätigung"));
         fill(inv);
         inv.setItem(11, item(Material.LIME_DYE, "&aBestätigen", "&7" + title, "&7Ziel: &f" + target, "&7" + question));
