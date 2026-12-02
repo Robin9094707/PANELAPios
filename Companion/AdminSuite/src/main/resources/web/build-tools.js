@@ -36,12 +36,36 @@
     var data = await S.api("homes/player", { query: { player: player } });
     if (!alive()) return;
     S.title(data.name + " · Homes", "", h("a", { href: "#/homes", class: "btn" }, "Spieler-Homes"));
+    S.mount(homeControls(data, S.reload));
+  };
+
+  S.playerHomesCard = function (player, alive) {
+    var body = h("div", { class: "stack" }), loaded = false;
+    var group = details("Homes", "Positionen, Favoriten und Limits", body);
+    async function refresh() {
+      loaded = true;
+      try {
+        var data = await S.api("homes/player", { query: { player: player }, quiet: true });
+        if (alive()) S.clear(body).appendChild(homeControls(data, refresh));
+      } catch (e) {
+        if (alive()) S.clear(body).append(S.notice(e.message, "warn"), S.btn("Erneut laden", { onClick: refresh }));
+      }
+    }
+    group.addEventListener("toggle", function () {
+      if (!group.open || loaded) return;
+      body.appendChild(S.skeleton(1));
+      refresh();
+    });
+    return S.card(null, {}, group);
+  };
+
+  function homeControls(data, refresh) {
     var rows = h("div", { class: "stack" });
     async function apply(operation, row, fields) {
       await S.api("homes", { body: Object.assign({ player: data.uuid, home: row ? row.name : "",
         expected: row ? row.revision : data.limitRevision, operation: operation, confirmed: true }, fields || {}) });
       S.toast("Homes gespeichert", "ok");
-      S.reload();
+      await refresh();
     }
     function edit(row) {
       var inputs = {};
@@ -70,13 +94,13 @@
           } }) : null))));
     }
     draw("");
-    S.mount(S.card(data.count + " Homes · Limit " + data.limit, { icon: "map" }, h("div", { class: "stack" },
+    return S.card(data.count + " Homes · Limit " + data.limit, { icon: "map" }, h("div", { class: "stack" },
       data.mayLimit ? S.btn("Limit ändern", { icon: "edit", onClick: async function () {
         var value = await S.prompt("Persönliches Home-Limit", "0 bis " + data.limitCap + " · leer = Standard", data.customLimit == null ? "" : String(data.customLimit));
         if (value !== null) await apply("limit", null, { limit: value });
       } }) : null,
-      S.searchBox("Home oder Welt suchen", draw), rows)));
-  };
+      S.searchBox("Home oder Welt suchen", draw), rows));
+  }
 
   P.structures = async function (param, query, alive) {
     var data = await S.api("structures");
