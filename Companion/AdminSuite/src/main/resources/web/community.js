@@ -66,7 +66,7 @@
         edit("community.delivery", "Quick Delivery erstellen", { player: player.player }),
         h("div", { class: "list" }, (player.deliveries || []).map(function (note) {
           var state = note.ack ? "Bestätigt" : note.sent ? "Zugestellt" : "Wartet auf Zustellung";
-          return row(note.titleDE, state + " · " + S.date(note.created));
+          return row(note.titleDE, state + " · " + S.date(note.created) + (note.delay == null ? "" : " · ab " + note.delay + " s online") + (note.menu ? " · Spielmenü" : ""));
         })));
       return S.card("Punktekonto & Quick Delivery", { icon: "users" },
         h("div", { class: "stack" }, form, error ? S.notice(error.message, "warn") : null, account));
@@ -95,8 +95,17 @@
         h("div", { class: "stack" }, offers.length > 5 ? S.searchBox("Angebote filtern", render) : null, list));
     }
 
+    function pending() {
+      if (!S.has("delivery-delay-v1")) return null;
+      var deliveries = data.pendingDeliveries || [];
+      return S.card("Offene Quick Deliveries", { icon: "users" }, deliveries.length ? h("div", { class: "list" }, deliveries.map(function (note) {
+        return row(note.titleDE, note.playerName + " · " + (note.sent ? "Bestätigung offen" : "Wartet auf Zustellung") + " · ab " + note.delay + " s online",
+          h("a", { class: "btn", href: "#/community-tools?player=" + encodeURIComponent(note.player) }, "Zum Spieler"));
+      })) : S.notice("Keine offenen Zustellungen."));
+    }
+
     S.title("Community-Verwaltung");
     S.mount(h("div", { class: "stack" }, settings(), data.economy ? playerTools() : null,
-      data.economy ? shop() : S.notice("Punkte, Shop und Quick Delivery sind auf diesem Server nicht verfügbar.")));
+      data.economy ? pending() : null, data.economy ? shop() : S.notice("Punkte, Shop und Quick Delivery sind auf diesem Server nicht verfügbar.")));
   };
 })();

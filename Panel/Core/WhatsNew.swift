@@ -18,6 +18,12 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.19.0", title: "Homes, Bauwerkzeuge und Quick Delivery", summary: "Spieler-Homes und gespeicherte Strukturen zentral verwalten. Quick Delivery kann pro Nachricht auf zusammenhängende Online-Zeit warten.", items: [
+            .init(symbol: "house.fill", title: "Spieler-Homes", detail: "Suche nach Spielern, Homes oder Welten. Passe Positionen, Favoriten und Limits an, wenn SimplexHomes aktiv ist."),
+            .init(symbol: "cube.fill", title: "Bauwerkzeuge", detail: "Lade Strukturen hoch, kopiere Bereiche und platziere sie erst nach einer Vorschau im Spiel."),
+            .init(symbol: "envelope.badge.fill", title: "Quick Delivery", detail: "Stelle die Mindest-Onlinezeit pro Nachricht ein und sieh offene Zustellungen in der Community-Verwaltung."),
+            .init(symbol: "bell.badge", title: "Bark neu verbinden", detail: "Prüfe die gespeicherte Verbindung oder teste eine neue Push-Adresse vor dem Speichern.")
+        ]),
         WhatsNewRelease(version: "5.18.0", title: "Staff-Chat, Admin-Zugänge und Moderation", summary: "Staff-Chat-Hinweise im Spiel einstellen, Admin-Zugänge gezielt verwalten und aktive Sperren im Spielerprofil aufheben.", items: [
             .init(symbol: "bell.badge", title: "Staff-Chat-Hinweise", detail: "Schalte die Hinweise in Minecraft dauerhaft oder für eine begrenzte Zeit ein und aus."),
             .init(symbol: "person.badge.key.fill", title: "Admin-Zugänge", detail: "Weise Unteradmins zu, gib ausgewählte Rechte zur Verwaltung frei und pausiere App- und Web-Zugänge."),

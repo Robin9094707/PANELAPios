@@ -324,6 +324,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     private void maintenanceChanged(boolean enabled){
         Bukkit.getScheduler().runTask(this,()->{if(discordBot!=null){discordBot.relayMaintenance(enabled);discordBot.updateNow();}if(discordStatus!=null)discordStatus.updateNow();});
     }
+    final HomesAdmin homesAdmin = new HomesAdmin(this);
+    final StructuresAdmin structures = new StructuresAdmin(this);
     AppApiManager appApi;
     AiAdmin aiAdmin;
     SuiteEventCenter appEvents;
@@ -548,6 +550,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         try { smartRestart = new SmartRestart(this); } catch (Exception error) { getLogger().warning("Smart-Neustart konnte nicht geladen werden: " + error.getMessage()); }
         try { automations = new Automations(this); } catch (Exception error) { getLogger().warning("Automationen konnten nicht geladen werden: " + error.getMessage()); }
         try { startBanCenter(); } catch (Exception error) { getLogger().warning("Bann-Zentrale konnte nicht geladen werden: " + error.getMessage()); }
+        Bukkit.getPluginManager().registerEvents(structures, this);
+        structures.start();
         try { appApi = new AppApiManager(this); appApi.reload(); } catch (Exception error) { getLogger().warning("Optionale App-API bleibt aus: " + error.getClass().getSimpleName()); }
         if (getConfig().getBoolean("ad-hub.enabled", getConfig().getBoolean("discord-ads.enabled", true))) startAdHub();
         getLogger().info("Simplex Admin Suite v" + getDescription().getVersion() + " wurde geladen. Bedrock-Forms: " + bedrockMenus.status());
@@ -560,6 +564,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     public void onDisable() {
         if (adHub != null) { try { adHub.stop(); } catch (Throwable error) { getLogger().warning("Werbe-Zentrale konnte nicht sauber beendet werden: " + error.getClass().getSimpleName()); } }
         if (appApi != null) appApi.stop();
+        structures.stop();
         if (adminLog != null) adminLog.stop();
         EmergencyRestartNotice.stopped(this);
         appChat.stop();
@@ -835,6 +840,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             sender.sendMessage(prefix() + "Admin authentication is required before commands can be used.");
             return true;
         }
+        if (Set.of("sas", "simplexadmin").contains(rootCommand) && args.length > 0 && is(args[0], "struktur", "structures"))
+            return structures.command(sender, Arrays.copyOfRange(args, 1, args.length));
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && args[0].equalsIgnoreCase("powerbot") && powerBot != null)
             return powerBot.command(sender, args);
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && args[0].equalsIgnoreCase("event") && serverEvents != null)
@@ -1424,16 +1431,9 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             return true;
         }
         if (sub.equals("homeadmin") || sub.equals("homes")) {
-            if (!(sender instanceof Player)) return onlyPlayer(sender);
-            if (!has(sender, "simplexadminsuite.homes")) return deny(sender, "simplexadminsuite.homes");
-            if (args.length < 2) return usage(sender, "/" + label + " homes <Name>");
-            PlayerProfile target = database.find(args[1]);
-            if (target == null) {
-                menuNotice(sender,prefix() + "Spieler nicht gefunden.");
-                return true;
-            }
-            bridge.homeAdmin((Player) sender, target.name);
-            audit.log(sender.getName(), target.uuid, "Homes geöffnet", "/homeadmin " + target.name);
+            if (!(sender instanceof Player p)) return onlyPlayer(sender);
+            if (args.length < 2) homesAdmin.menu(p, "", 0);
+            else homesAdmin.playerMenu(p, args[1], "");
             return true;
         }
         if (sub.equals("freeze") || sub.equals("unfreeze") || sub.equals("einfrieren") || sub.equals("freigeben")) {
@@ -1959,10 +1959,12 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (args.length == 2 && args[0].equalsIgnoreCase("limit")) return filter(database.names(), args[1]);
             return Collections.emptyList();
         }
+        if (args.length > 1 && is(args[0], "struktur", "structures"))
+            return structures.complete(sender, Arrays.copyOfRange(args, 1, args.length));
         if (!has(sender, "simplexadminsuite.admin")) return Collections.emptyList();
         if (moderationControl != null) { List<String> suggestions = moderationControl.complete(sender, args); if (suggestions != null) return suggestions; }
         if (args.length >= 1 && args[0].equalsIgnoreCase("app")) return args.length == 2 ? filter(Arrays.asList("status", "enable", "disable", "reload", "create", "user", "users", "setup", "keys", "revoke", "domain", "address", "fingerprint", "owner-reset", "user-reset", "owner-transfer", "unlock", "recovery", "rename", "user-enable", "user-disable", "user-logout", "public-name"), args[1]) : Collections.emptyList();
-        if (args.length == 1) return filter(Arrays.asList("powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
+        if (args.length == 1) return filter(Arrays.asList("struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2 && Set.of("adminrights","checkban","checkmute","xraybait").contains(sub)) return filter(database.names(), args[1]);
         if (args.length == 2 && sub.equals("watch")) {
@@ -3830,7 +3832,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         else if (slot == 22) openHistory(admin, target.uuid, "actions", 0, null);
         else if (slot == 23) ask(admin, target.uuid, "searchchat", "Schreibe den Suchtext für Chatnachrichten. Schreibe 'abbrechen' zum Abbrechen.");
         else if (slot == 24) ask(admin, target.uuid, "searchactions", "Schreibe den Suchtext für Aktionen/Logs. Schreibe 'abbrechen' zum Abbrechen.");
-        else if (slot == 25) { if (!require(admin, "simplexadminsuite.homes")) return; bridge.homeAdmin(admin, target.name); audit.log(admin.getName(), target.uuid, "Homes geöffnet", "/homeadmin " + target.name); }
+        else if (slot == 25) { homesAdmin.playerMenu(admin, target.uuid.toString(), ""); }
         else if (slot == 26) openNotes(admin, target.uuid);
         else if (slot == 28) { if (!require(admin, "simplexadminsuite.data")) return; confirm(admin, new PendingAction("clear-chat", target.uuid, "", ""), "Chatdaten löschen", target.name, "Alle gespeicherten Chatzeilen löschen?"); }
         else if (slot == 29) { if (!require(admin, "simplexadminsuite.data")) return; confirm(admin, new PendingAction("clear-actions", target.uuid, "", ""), "Aktionslogs löschen", target.name, "Alle gespeicherten Aktionslogs löschen?"); }
@@ -5531,7 +5533,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         inv.setItem(22, item(Material.MAP, "&bAktionsverlauf", "&7Commands, Logins und Admin-Aktionen."));
         inv.setItem(23, item(Material.SPYGLASS, "&bChat durchsuchen", "&7Suchtext per Chat eingeben."));
         inv.setItem(24, item(Material.RECOVERY_COMPASS, "&bLogs durchsuchen", "&7Aktionen per Chat durchsuchen."));
-        inv.setItem(25, item(Material.OAK_DOOR, "&aHomes öffnen", "&7Führt als Admin aus:", "&f/homeadmin " + target.name, "&7Das Admin-Menü wird geschlossen."));
+        if (homesAdmin.gameAllowed(admin)) inv.setItem(25, item(Material.OAK_DOOR, "&aHomes verwalten", "&7SimplexHomes · Übersicht und einzelne Rechte"));
         inv.setItem(26, item(Material.NAME_TAG, "&6Teamnotizen", "&7Interne Notizen verwalten.", "&7Gespeichert: &f" + target.notes.size()));
         inv.setItem(28, item(Material.PAPER, "&eChatdaten löschen", "&7Löscht nur gespeicherte Chatzeilen", "&7dieses Spielers."));
         inv.setItem(29, item(Material.MAP, "&eAktionslogs löschen", "&7Löscht gespeicherte Wegwerf-Logs", "&7dieses Spielers."));
@@ -12664,7 +12666,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (plugin.has(admin, "simplexadminsuite.utilities")) form.button("§aHeilen & sättigen", response -> sync(() -> { plugin.healOrFeed(admin, target, true, true); openPlayer(admin, target.uuid); }));
             if (plugin.has(admin, "simplexadminsuite.gamemode")) form.button("§dSpielmodus ändern", response -> sync(() -> openGameModes(admin, target.uuid)));
             if (plugin.has(admin, "simplexadminsuite.invsee") && plugin.bridge.invseeAvailable()) form.button("§eInventar ansehen\n§7Öffnet InvSee", response -> sync(() -> plugin.bridge.invsee(admin, target.name)));
-            if (plugin.has(admin, "simplexadminsuite.homes")) form.button("§aHomes verwalten\n§7Optionale Integration", response -> sync(() -> plugin.bridge.homeAdmin(admin, target.name)));
+            if (plugin.homesAdmin.gameAllowed(admin)) form.button("§aHomes verwalten\n§7SimplexHomes", response -> sync(() -> plugin.homesAdmin.playerMenu(admin, target.uuid.toString(), "")));
             if (plugin.has(admin, "simplexadminsuite.alts")) form.button("§dMögliche Alt-Accounts\n§f" + plugin.altDetection.matchCount(target) + " gewichtete Treffer", response -> sync(() -> openAltPlayer(admin, target.uuid)));
             if (plugin.has(admin, "simplexadminsuite.ultraban.view")) {
                 AdvancedAltDetection.UltraBanStatus ultra = plugin.altDetection.ultraStatus(target);
@@ -13124,7 +13126,6 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         }
         private void toggleVanish(Player player) { plugin.adminRuntime.toggle(player); }
         private void invsee(Player admin, String player) { if (!invseeAvailable()) { admin.sendMessage(plugin.prefix() + "Kein InvSee-Plugin erkannt."); return; } Bukkit.dispatchCommand(admin, "invsee " + safe(player)); }
-        private void homeAdmin(Player admin, String player) { admin.closeInventory(); String name = safe(player); Bukkit.dispatchCommand(admin, "homeadmin " + name); plugin.menuNotice(admin,plugin.prefix() + "HomeAdmin-Menü wurde geöffnet: /homeadmin " + name); }
         private boolean console(String command) { return Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command); }
         private String safe(String value) { if (value == null) return ""; return value.replace(" ", "_").replace(";", "").replace("\n", "").replace("\r", ""); }
     }

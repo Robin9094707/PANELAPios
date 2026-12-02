@@ -21,6 +21,7 @@ struct SuiteCommunityToolsView: View {
                 settings
                 if overview["economy"].bool {
                     playerTools
+                    pendingDeliveries
                     shop
                 } else {
                     Section { Label("Punkte, Shop und Quick Delivery sind auf diesem Server nicht verfügbar.", systemImage: "info.circle") }
@@ -37,6 +38,19 @@ struct SuiteCommunityToolsView: View {
         .refreshable {
             await reload()
             if player != .null { await loadPlayer(player["player"].string) }
+        }
+    }
+
+    @ViewBuilder private var pendingDeliveries: some View {
+        if suite.features.contains("delivery-delay-v1") {
+            Section("Offene Quick Deliveries") {
+                if overview["pendingDeliveries"].array.isEmpty { Text("Keine offenen Zustellungen").foregroundStyle(.secondary) }
+                ForEach(overview["pendingDeliveries"].array, id: \.["id"].string) { note in
+                    Button { Task { await loadPlayer(note["player"].string) } } label: {
+                        labeled(note["titleDE"].string, value: note["playerName"].string + " · " + deliveryStatus(note))
+                    }
+                }
+            }
         }
     }
 
@@ -74,7 +88,13 @@ struct SuiteCommunityToolsView: View {
                     Label("Quick Delivery erstellen", systemImage: "envelope.badge.fill")
                 }
                 ForEach(player["deliveries"].array, id: \.["id"].string) { note in
-                    labeled(note["titleDE"].string, value: deliveryStatus(note))
+                    DisclosureGroup {
+                        LabeledContent("Von", value: note["actor"].string)
+                        if suite.features.contains("delivery-delay-v1") {
+                            LabeledContent("Anzeige", value: note["menu"].bool ? "Spielmenü" : "Chat")
+                            LabeledContent("Mindest-Onlinezeit", value: "\(note["delay"].int) s")
+                        }
+                    } label: { labeled(note["titleDE"].string, value: deliveryStatus(note)) }
                 }
             }
         }

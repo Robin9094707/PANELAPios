@@ -27,4 +27,27 @@ final class NativeTextDialogs {
             p.closeInventory();p.showDialog(dialog);org.bukkit.Bukkit.getScheduler().runTaskLater(plugin,()->generations.remove(owner,generation),6000);return true;
         }catch(LinkageError|RuntimeException unsupported){generations.remove(p.getUniqueId());return false;}
     }
+    static boolean confirm(SimplexAdminSuite plugin, Player player, String title, String detail,
+                           String label, BooleanSupplier allowed, Runnable accept) {
+        if (plugin.isBedrockClient(player)) return false;
+        UUID owner = player.getUniqueId(), generation = UUID.randomUUID();
+        try {
+            generations.put(owner, generation);
+            var callback = DialogAction.customClick((view, audience) -> {
+                if (!(audience instanceof Player sender) || sender != player || !generations.remove(owner, generation)) return;
+                plugin.runAdminTask(() -> { if (player.isOnline() && allowed.getAsBoolean()) accept.run(); });
+            }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(2)).build());
+            Dialog dialog = Dialog.create(builder -> builder.empty().base(DialogBase.builder(Component.text(title))
+                .body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(Component.text(detail)))).build())
+                .type(DialogType.confirmation(ActionButton.builder(Component.text(label)).action(callback).build(),
+                    ActionButton.builder(Component.text(plugin.playerText(player, "Schließen", "Close"))).build())));
+            if (player.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) player.closeInventory();
+            player.showDialog(dialog);
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> generations.remove(owner, generation), 2400);
+            return true;
+        } catch (LinkageError | RuntimeException unsupported) {
+            generations.remove(owner, generation);
+            return false;
+        }
+    }
 }

@@ -1,3 +1,7 @@
+## Panel 5.19.0 und Admin Suite 10.26.0
+
+Optionale Verwaltung für SimplexHomes mit einzelnen Rechten. Bauwerkzeuge für Strukturdateien, Kopien und Plattformen. Quick Delivery mit einstellbarer Mindest-Onlinezeit und modernen Java-Dialogen. [Update-Anleitung](UPDATE-5.19.0.md)
+
 ## Panel 5.18.0 und Admin Suite 10.25.0
 
 Minecraft-Hinweise für den Staff-Chat, delegierte Admin-Zugänge, Kontoverknüpfungen und aktiver Sperrstatus im Spielerprofil. Die Plugin-Übersicht zeigt verfügbare Updates und bereits vorgemerkte Dateien. [Update-Anleitung](UPDATE-5.18.0.md)

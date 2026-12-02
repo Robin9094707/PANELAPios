@@ -234,6 +234,7 @@ struct SuiteBarkSettingsView: View {
     @StateObject private var model: SuiteSecurityModel
     @State private var key = ""
     @State private var configured = false
+    @State private var replacingKey = false
     @State private var enabled = false
     @State private var selected: Set<String> = []
     @State private var level = "active"
@@ -288,12 +289,27 @@ struct SuiteBarkSettingsView: View {
     }
     var body: some View {
         Form {
-            Section("Bark verbinden") {
+            Section("Bark-Verbindung") {
+                Label(configured ? (enabled ? "Verbunden und aktiv" : "Verbunden · pausiert") : "Noch kein Bark-Gerät verbunden",
+                    systemImage: configured ? "checkmark.shield" : "bell.slash")
                 Toggle("Benachrichtigungen aktiv", isOn: $enabled)
-                SecureField(configured ? "Neuer Bark-Schlüssel (leer = behalten)" : "Bark-Schlüssel oder Push-Adresse", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
-                if configured { Label("Schlüssel sicher auf dem Server hinterlegt", systemImage: "checkmark.shield.fill").font(.footnote).foregroundStyle(.green) }
+                if configured && !replacingKey {
+                    Button("Bark-Gerät neu verbinden", systemImage: "link.badge.plus") { replacingKey = true }
+                } else {
+                    SecureField("Bark-Schlüssel oder Push-Adresse", text: $key)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    PasteButton(payloadType: String.self) { values in
+                        if let value = values.first {
+                            key = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                            testResult = .null
+                        }
+                    }
+                    if configured { Button("Gespeicherte Verbindung behalten") { key = ""; replacingKey = false; testResult = .null } }
+                }
                 if suite.features.contains("bark-test-v1") { barkTestRow }
-                Text("Kopiere die Push-Adresse aus Bark. Das Plugin nutzt den öffentlichen Bark-Dienst und sendet auch bei geschlossener Panel-App. Nachrichteninhalt wird dabei an Bark und Apple übertragen.").font(.footnote).foregroundStyle(.secondary)
+            } footer: {
+                Text(configured ? "Du kannst die neue Push-Adresse vor dem Speichern testen. Bis dahin bleibt die gespeicherte Verbindung aktiv."
+                    : "Kopiere deine Push-Adresse aus Bark, sende eine Testnachricht und speichere die Verbindung hier. Benachrichtigungsinhalte werden über Bark und Apple übertragen.")
             }
             Section("Abonnements") {
                 LabeledContent("Abonniert", value: "\(selected.count) von \(events.count)")
@@ -372,6 +388,7 @@ struct SuiteBarkSettingsView: View {
         do {
             let value = try await suite.request("notifications")
             configured = value["configured"].bool
+            if key.isEmpty { replacingKey = !configured }
             enabled = value["enabled"].bool
             advertisedKinds = value["eventKinds"].array.map(\.string)
             selected = Set(value["events"].string.split(separator: ",").map(String.init))

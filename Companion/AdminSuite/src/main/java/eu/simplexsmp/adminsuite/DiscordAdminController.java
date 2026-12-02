@@ -151,6 +151,7 @@ final class DiscordAdminController {
                         group("player", "Spieler verwalten", List.of(
                                 sub("info", "Gespeicherte Spielerakte", playerOption("player", true)),
                                 sub("alts", "Alt-Konten und Beweisscores", playerOption("player", true)),
+                                sub("homes", "SimplexHomes und Limits eines Spielers anzeigen", playerOption("player", true)),
                                 sub("action", "Spieleraktion ausführen",
                                         playerOption("player", true),
                                         choices("action", "Aktion", true,
@@ -216,6 +217,7 @@ final class DiscordAdminController {
                         )),
                         group("server", "Server und Discord steuern", List.of(
                                 sub("status", "Serverstatus und Spieler"),
+                                sub("structures", "Strukturdateien und letzte Platzierungen anzeigen"),
                                 sub("maintenance", "Wartungsmodus verwalten",
                                         choices("mode", "Zustand", true, "on", "Aktivieren", "off", "Deaktivieren"),
                                         string("reason", "Wartungsgrund (Englisch)", false, false)),
@@ -417,7 +419,7 @@ final class DiscordAdminController {
         if (request.path.equals("moderation.config") && request.text("action").equals("get")) return false;
         if (request.path.startsWith("menu.")) return false;
         if (Set.of("dashboard", "help", "player.info", "player.alts", "player.live", "player.history",
-                "player.rights", "player.identity", "server.status", "ai.status", "ai.ask", "ai.propose", "ai.inbox").contains(request.path)) return false;
+                "player.rights", "player.identity", "player.homes", "server.structures", "server.status", "ai.status", "ai.ask", "ai.propose", "ai.inbox").contains(request.path)) return false;
         if (request.path.equals("player.notes") && request.text("operation").equals("list")) return false;
         if (request.path.equals("player.points") && request.text("operation").equals("status")) return false;
         if (request.path.equals("player.snapshots") && request.text("operation").equals("list")) return false;
@@ -476,6 +478,8 @@ final class DiscordAdminController {
                 case "help" -> help();
                 case "player.info" -> playerInfo(request.text("player"), request.bool("_private", false));
                 case "player.alts" -> playerAlts(request.text("player"));
+                case "player.homes" -> result("Spieler-Homes", plugin.homesAdmin.discord(request.text("player")), "Reviewing player homes");
+                case "server.structures" -> result("Bauwerkzeuge", plugin.structures.discord(), "Reviewing placed structures");
                 case "player.action" -> result("Spieleraktion", plugin.discordAdminPower(actor.id, actor.auditName(), request.text("player"), request.text("action"), request.text("value")), "Moderating a Minecraft player");
                 case "player.punish" -> executePunishment(request, actor);
                 case "player.right" -> result("Spielerrecht aktualisiert", plugin.discordAdminRunSuite(actor.id, actor.auditName(),

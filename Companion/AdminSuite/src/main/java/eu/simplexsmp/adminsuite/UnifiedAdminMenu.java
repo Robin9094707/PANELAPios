@@ -83,6 +83,10 @@ final class UnifiedAdminMenu {
         if(group.equals("Server")&&plugin.has(p,"simplexadminsuite.commands.admin"))items.add(b("Befehlsverwaltung","Spielerbefehle sperren • Vorschläge nach Berechtigung bereinigen",Material.COMMAND_BLOCK,()->plugin.playerCommands.open(p)));
         if(group.equals("Server")&&plugin.has(p,"simplexadminsuite.settings.advanced"))items.add(b("Suite-Einstellungen","Bestehende Einstellungen durchsuchen und nativ bearbeiten",Material.COMPARATOR,()->plugin.moderationControl.settings(p,"")));
         if(group.equals("Spieler")&&plugin.adminAccess.master(p))items.add(b("Adminrollen & Einzelrechte","Bestehende Rollen und Berechtigungen verwalten",Material.TRIPWIRE_HOOK,()->plugin.adminUpdate.players(p,true)));
+        if (group.equals("Welt") && plugin.structures.menuAllowed(p))
+            items.add(b("Bauwerkzeuge", "Strukturdateien, Kopien, Plattformen und Platzierungen", Material.BRICKS, () -> plugin.structures.open(p)));
+        if (group.equals("Spieler") && plugin.homesAdmin.gameAllowed(p))
+            items.add(b("Spieler-Homes", "SimplexHomes · Anzahl, Suche und Limits", Material.OAK_DOOR, () -> plugin.homesAdmin.menu(p, "", 0)));
         if (group.equals("Spieler") && plugin.adminUpdate.accountTransfer.gameAllowed(p))
             items.add(b("Account-Transfer", "Zwei Accounts auswählen, Spielstände vergleichen und tauschen", Material.ENDER_CHEST,
                 () -> plugin.adminUpdate.accountTransfer.open(p)));

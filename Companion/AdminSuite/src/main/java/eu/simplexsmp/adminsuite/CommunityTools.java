@@ -3,6 +3,7 @@ package eu.simplexsmp.adminsuite;
 import java.sql.SQLException;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Map;
 
 import static eu.simplexsmp.adminsuite.SimplexAdminSuite.appMap;
 
@@ -26,11 +27,7 @@ final class CommunityTools {
     Object data(String player) throws SQLException {
         if (!player.isBlank()) {
             UUID owner = player(player);
-            var notes = store().recentNotes(owner, 50).stream().map(note -> appMap(
-                "id", note.id(), "titleDE", note.titleDe(), "titleEN", note.titleEn(),
-                "actor", note.actor(), "priority", note.priority(), "created", note.created(),
-                "sent", note.sent(), "ack", note.ack()
-            )).toList();
+            var notes = store().recentNotes(owner, 50).stream().map(this::delivery).toList();
             return appMap("player", owner.toString(), "name", plugin.discordAdminPlayerName(owner),
                 "balance", Long.toString(plugin.getPointsApi().balance(owner)), "deliveries", notes);
         }
@@ -47,7 +44,14 @@ final class CommunityTools {
             "enabled", offer.enabled(), "itemPayment", offer.itemPayment(), "expires", offer.expires()
         )).toList();
         return appMap("invite", plugin.discordInvite.code(), "scoreboard", scoreboard,
-            "economy", plugin.pointsEconomy != null, "offers", offers);
+            "economy", plugin.pointsEconomy != null, "offers", offers,
+            "pendingDeliveries", plugin.pointsEconomy == null ? java.util.List.of() : store().pendingNotes(50).stream().map(this::delivery).toList());
+    }
+
+    private Map<String, Object> delivery(EconomyStore.Note note) {
+        return appMap("id", note.id(), "player", note.owner().toString(), "playerName", plugin.discordAdminPlayerName(note.owner()),
+            "titleDE", note.titleDe(), "titleEN", note.titleEn(), "actor", note.actor(), "priority", note.priority(), "created", note.created(),
+            "sent", note.sent(), "ack", note.ack(), "menu", note.menu(), "delay", plugin.deliveries == null ? 0 : plugin.deliveries.effectiveDelay(note));
     }
 
     String preview(DiscordAdminController.Request request) throws Exception {
@@ -113,12 +117,13 @@ final class CommunityTools {
                 String messageEN = requiredText(request.text("messageEN"), 2000);
                 int priority = (int) whole(request.text("priority"), 0, 2);
                 boolean menu = request.text("menu").equals("true");
+                int delay = QuickDelivery.parseDelay(request.text("delay"));
                 if (execute) {
-                    String id = plugin.deliveries.create(actor, owner, titleDE, titleEN, messageDE, messageEN, priority, menu);
+                    String id = plugin.deliveries.create(actor, owner, titleDE, titleEN, messageDE, messageEN, priority, menu, delay);
                     yield "Nachricht für " + plugin.discordAdminPlayerName(owner) + " vorgemerkt (" + id + ").";
                 }
                 yield "Empfänger: " + plugin.discordAdminPlayerName(owner) + "\nPriorität: " + priority
-                    + "\nAnzeige: " + (menu ? "Menü" : "Chat") + "\n\nDE · " + titleDE + "\n" + messageDE
+                    + "\nAnzeige: " + (menu ? "Spielmenü" : "Chat") + "\nMindest-Onlinezeit: " + (delay < 0 ? plugin.deliveries.delaySeconds() + " s · Server-Standard" : delay + " s") + "\n\nDE · " + titleDE + "\n" + messageDE
                     + "\n\nEN · " + titleEN + "\n" + messageEN;
             }
             case SHOP -> {

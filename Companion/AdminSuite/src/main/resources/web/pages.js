@@ -213,8 +213,10 @@
     if (S.has("lands-center-v1") && S.can("data.lands") && S.landsCard) cards.push(S.landsCard(p.id));
     // 10.0.0: quick access to rank (LuckPerms) and access locks of this player.
     var quick = h("div", { class: "row wrap" },
+      S.has("simplex-homes-admin-v1") && S.can("data.homes")
+        ? h("a", { class: "btn sm", href: "#/homes-player/" + encodeURIComponent(p.id) }, icon("map"), "Homes") : null,
       S.has("community-tools-v1") && S.can("data.community-tools")
-        ? h("a", { class: "btn sm", href: "#/community-tools?player=" + encodeURIComponent(p.id), text: "Punktekonto & Quick Delivery" }) : null,
+        ? h("a", { class: "btn sm", href: "#/community-tools?player=" + encodeURIComponent(p.id), text: p.pendingDeliveryCount == null ? "Punktekonto & Quick Delivery" : "Quick Delivery · " + p.pendingDeliveryCount + " offen" }) : null,
       S.has("powerbot-v1") && S.can("data.snapshots") && S.can("data.snapshot-content") ? h("a", { class: "btn sm", href: "#/snapshots/" + p.id, text: "Inventar-Snapshots" }) : null,
       (p.online || S.has("powerbot-v1")) && S.has("visual-inventory-v1") && S.can("data.inventory") ? h("a", { class: "btn sm primary", href: "#/inventory/" + p.id + (p.online ? "" : "?offline=true"), text: p.online ? "Live-Inventar" : "Offline-Inventar" }) : null,
       S.has("visual-inventory-v1") && S.can("data.devices") ? h("a", { class: "btn sm", href: "#/player-devices/" + p.id, text: "Geräte" }) : null,

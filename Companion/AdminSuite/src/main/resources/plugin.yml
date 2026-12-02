@@ -1,6 +1,6 @@
 name: SimplexAdminSuite
 main: eu.simplexsmp.adminsuite.SimplexAdminSuite
-version: 10.25.0
+version: 10.26.0
 api-version: '26.2'
 author: RJ
 website: https://simplexsmp.eu
@@ -11,6 +11,9 @@ softdepend:
   - Geyser-Spigot
   - LiteBans
   - Lands
+  - SimplexHomes
+  - WorldEdit
+  - FastAsyncWorldEdit
   - ProVanish
   - Vanish
   - SimpleVanish
@@ -607,8 +610,35 @@ permissions:
   simplexadminsuite.snapshots:
     description: Erstellt, lädt und löscht Inventar-Snapshots.
     default: op
+  simplexadminsuite.structures.view:
+    description: Zeigt die Struktur-Bibliothek und gespeicherte Platzierungen.
+    default: op
+  simplexadminsuite.structures.upload:
+    description: Kopiert Bereiche in die Struktur-Bibliothek.
+    default: op
+  simplexadminsuite.structures.place:
+    description: Erstellt und bestätigt Vorschauen in Minecraft.
+    default: op
+  simplexadminsuite.structures.undo:
+    description: Stellt vorherige Blöcke nach Prüfung wieder her.
+    default: op
+  simplexadminsuite.structures.protect:
+    description: Verwaltet den optionalen Strukturschutz.
+    default: op
+  simplexadminsuite.structures.bypass:
+    description: Erlaubt Admins den manuellen Abbau geschützter Strukturen.
+    default: op
   simplexadminsuite.homes:
-    description: Öffnet die optionale HomeAdmin-Integration.
+    description: Zeigt Spieler-Homes und Limits in der Admin Suite an.
+    default: op
+  simplexadminsuite.homes.edit:
+    description: Ändert Home-Positionen und Favoriten.
+    default: op
+  simplexadminsuite.homes.delete:
+    description: Löscht einzelne Spieler-Homes.
+    default: op
+  simplexadminsuite.homes.limit:
+    description: Setzt persönliche Home-Limits.
     default: op
   simplexadminsuite.data:
     description: Löscht entbehrliche gespeicherte Spielerdaten.

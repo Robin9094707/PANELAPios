@@ -15,7 +15,7 @@ final class QuickDelivery implements Listener {
     private final Map<UUID,Draft> drafts=new HashMap<>();
     private static final class Draft {
         final UUID owner;String titleDe="Nachricht vom Serverteam",titleEn="Message from staff",de="",en="",language;
-        int priority;boolean menu=true;
+        int priority, delay=-1;boolean menu=true;
         Draft(UUID owner,boolean german){this.owner=owner;language=german?"de":"en";}
     }
     private final java.util.function.LongSupplier clock;
@@ -30,11 +30,11 @@ final class QuickDelivery implements Listener {
         for(Player p:Bukkit.getOnlinePlayers()) {
             if(plugin.adminRuntime.blocked(p)){online.remove(p.getUniqueId());continue;}
             long since=online.computeIfAbsent(p.getUniqueId(),id->now);
-            if(now-since<delaySeconds()*1000L||now<nextOffer.getOrDefault(p.getUniqueId(),0L))continue;
+            if(now<nextOffer.getOrDefault(p.getUniqueId(),0L))continue;
             nextOffer.put(p.getUniqueId(),now+5000);
             try {
-                var notes=store.notes(p.getUniqueId(),true);if(notes.isEmpty())continue;
-                var n=notes.get(0);
+                var n = store.notes(p.getUniqueId(), true).stream().filter(note -> now - since >= effectiveDelay(note) * 1000L).findFirst().orElse(null);
+                if (n == null) continue;
                 // Never replace verification, another inventory, or a currently shown native form.
                 if(n.menu()&&(p.getOpenInventory().getTopInventory().getType()!=org.bukkit.event.inventory.InventoryType.CRAFTING||plugin.nativeFormOpen(p.getUniqueId())))continue;
                 if(show(p,n))nextOffer.put(p.getUniqueId(),now+60000);
@@ -46,18 +46,32 @@ final class QuickDelivery implements Listener {
     boolean germanRecipient(UUID id){Player live=Bukkit.getPlayer(id);String saved=plugin.profileLocale(id);var profile=plugin.expansionProfile(id);String locale=live==null||profile!=null&&profile.clientPlatformValue().equals("BEDROCK")&&!saved.isBlank()?saved:live.getLocale();return locale!=null&&locale.toLowerCase(Locale.ROOT).replace('-','_').startsWith("de");}
     String recipientLanguage(UUID id){return germanRecipient(id)?"Deutsch":"Englisch";}
     int delaySeconds(){return Math.max(1,Math.min(300,plugin.getConfig().getInt("quick-delivery.delay-seconds",30)));}
+    int effectiveDelay(EconomyStore.Note note) { return note.delaySeconds() == -1 ? delaySeconds() : note.delaySeconds(); }
+    static int parseDelay(String text) {
+        if (text == null || text.isBlank()) return -1;
+        int delay = Integer.parseInt(text.trim());
+        if (delay < 0 || delay > 3600) throw new IllegalArgumentException("Online-Zeit: 0 bis 3600 Sekunden, leer = Server-Standard.");
+        return delay;
+    }
     String create(String actor,UUID owner,String title,String text,int priority,boolean menu)throws Exception {
-        return createNote(actor,owner,title,title,text,text,priority,menu,germanRecipient(owner)?"de":"en");
+        return create(actor, owner, title, text, priority, menu, -1);
+    }
+    String create(String actor,UUID owner,String title,String text,int priority,boolean menu,int delay)throws Exception {
+        return createNote(actor,owner,title,title,text,text,priority,menu,germanRecipient(owner)?"de":"en",delay);
     }
     String create(String actor,UUID owner,String td,String te,String de,String en,int priority,boolean menu)throws Exception {
-        return createNote(actor,owner,td,te,de,en,priority,menu,"auto");
+        return create(actor,owner,td,te,de,en,priority,menu,-1);
     }
-    private String createNote(String actor,UUID owner,String td,String te,String de,String en,int priority,boolean menu,String language)throws Exception {
+    String create(String actor,UUID owner,String td,String te,String de,String en,int priority,boolean menu,int delay)throws Exception {
+        return createNote(actor, owner, td, te, de, en, priority, menu, "auto", delay);
+    }
+    private String createNote(String actor,UUID owner,String td,String te,String de,String en,int priority,boolean menu,String language,int delay)throws Exception {
+        if (delay < -1 || delay > 3600) throw new IllegalArgumentException("Ungültige Online-Zeit.");
         if(plugin.expansionProfile(owner)==null)throw new IllegalArgumentException("Spielerprofil nicht gefunden");
         td=clean(td,100);te=clean(te,100);de=clean(de,2000);en=clean(en,2000);
         if(td.isBlank()||te.isBlank()||de.isBlank()||en.isBlank()||priority<0||priority>2)throw new IllegalArgumentException("Titel, Nachricht und Priorität (0–2) erforderlich");
         if(store.notes(owner,true).size()>=100)throw new IllegalArgumentException("Maximal 100 offene Nachrichten je Spieler");
-        String id=UUID.randomUUID().toString();store.note(new EconomyStore.Note(id,owner,actor,td,te,de,en,priority,menu,clock.getAsLong(),0,0,language));
+        String id=UUID.randomUUID().toString();store.note(new EconomyStore.Note(id,owner,actor,td,te,de,en,priority,menu,clock.getAsLong(),0,0,language,delay));
         nextOffer.remove(owner);plugin.suiteAudit(actor,"Quick Delivery erstellt",owner+" / "+id+" / language="+language+" / priority="+priority+" / menu="+menu);return id;
     }
     static String noteTitle(EconomyStore.Note n,boolean german){return n.language().equals("de")||n.language().equals("auto")&&german?n.titleDe():n.titleEn();}
@@ -84,9 +98,11 @@ final class QuickDelivery implements Listener {
         boolean de=germanRecipient(p.getUniqueId());
         String title=noteTitle(n,de),text=noteBody(n,de);
         if(n.menu()){
-            boolean shown=plugin.communityMenus.show(p,title,text,List.of(CommunityMenus.row(de?"Gelesen und verstanden":"Read and understood",de?"Nachricht bestätigen":"Acknowledge message",Material.LIME_DYE,()->{ack(p,n.id());if(!plugin.isBedrockClient(p))p.closeInventory();})),0,true);
+            boolean nativeDialog = NativeTextDialogs.confirm(plugin, p, title, text, de ? "Gelesen und verstanden" : "Read and understood",
+                () -> Bukkit.getPlayer(p.getUniqueId()) == p, () -> ack(p, n.id()));
+            boolean shown = nativeDialog || plugin.communityMenus.show(p,title,text,List.of(CommunityMenus.row(de?"Gelesen und verstanden":"Read and understood",de?"Nachricht bestätigen":"Acknowledge message",Material.LIME_DYE,()->{ack(p,n.id());if(!plugin.isBedrockClient(p))p.closeInventory();})),0,true);
             if(!shown)return false;
-            if(!plugin.isBedrockClient(p))p.sendMessage(plugin.prefix()+"§e"+title+"\n§f"+text);
+            if(!nativeDialog && !plugin.isBedrockClient(p))p.sendMessage(plugin.prefix()+"§e"+title+"\n§f"+text);
         }else{
             p.sendMessage(plugin.prefix()+"§e"+title+"\n§f"+text);
             p.sendMessage(net.kyori.adventure.text.Component.text(de?"[Gelesen und verstanden]":"[Read and understood]")
@@ -147,7 +163,7 @@ final class QuickDelivery implements Listener {
         if(!admin(p))return;try{
             List<AdminUpdateMenu.Button> rows=new ArrayList<>();rows.add(new AdminUpdateMenu.Button("Neue Nachricht","Offline vormerken • Vorschau vor dem Speichern • Deutsch/Englisch",Material.WRITABLE_BOOK,()->compose(p,id)));
             rows.add(AdminUpdateMenu.info("Zustellung", "Nach "+delaySeconds()+" Sekunden freier Online-Zeit; offene Menüs werden abgewartet. Erinnerung bis zur Bestätigung.",Material.CLOCK));
-            for(var n:store.notes(id,false))rows.add(new AdminUpdateMenu.Button(noteTitle(n,germanRecipient(id)),"Priorität "+n.priority()+" • "+status(n,true),Material.PAPER,()->{
+            for(var n:store.notes(id,false))rows.add(new AdminUpdateMenu.Button(noteTitle(n,germanRecipient(id)),"Priorität "+n.priority()+" • "+effectiveDelay(n)+" s online • "+status(n,true),Material.PAPER,()->{
                 List<AdminUpdateMenu.Button> detail=new ArrayList<>();detail.add(AdminUpdateMenu.info(noteTitle(n,germanRecipient(id)),noteBody(n,germanRecipient(id)),Material.PAPER));
                 if(n.ack()==0)detail.add(new AdminUpdateMenu.Button("Offene Nachricht löschen","Löschbestätigung öffnen",Material.BARRIER,()->{
                     if(!admin(p))return;plugin.adminUpdate.show(p,"Nachricht wirklich löschen?",List.of(
@@ -173,8 +189,8 @@ final class QuickDelivery implements Listener {
                 .dropdown("Nachrichtensprache",List.of("Deutsch","Englisch","Deutsch und Englisch"),d.language.equals("de")?0:d.language.equals("en")?1:2)
                 .input("Titel (Deutsch)","Bei englischer Nachricht nicht benötigt",d.titleDe).input("Nachricht (Deutsch)","Bei englischer Nachricht nicht benötigt",d.de)
                 .input("Titel (Englisch)","Bei deutscher Nachricht nicht benötigt",d.titleEn).input("Nachricht (Englisch)","Bei deutscher Nachricht nicht benötigt",d.en)
-                .dropdown("Priorität",List.of("Normal","Wichtig","Dringend"),d.priority).toggle("Menü mit Lesebestätigung",d.menu)
-                .validResultHandler(r->plugin.runAdminTask(()->{if(!current(p,d))return;d.language=List.of("de","en","auto").get(r.asDropdown(0));d.titleDe=r.asInput(1);d.de=r.asInput(2);d.titleEn=r.asInput(3);d.en=r.asInput(4);d.priority=r.asDropdown(5);d.menu=r.asToggle(6);preview(p,d);}));
+                .dropdown("Priorität",List.of("Normal","Wichtig","Dringend"),d.priority).toggle("Menü mit Lesebestätigung",d.menu).input("Mindest-Onlinezeit in Sekunden", "Leer = Server-Standard", d.delay < 0 ? "" : Integer.toString(d.delay))
+                .validResultHandler(r->plugin.runAdminTask(()->{if(!current(p,d))return;d.language=List.of("de","en","auto").get(r.asDropdown(0));d.titleDe=r.asInput(1);d.de=r.asInput(2);d.titleEn=r.asInput(3);d.en=r.asInput(4);d.priority=r.asDropdown(5);d.menu=r.asToggle(6);try{d.delay=parseDelay(r.asInput(7));preview(p,d);}catch(IllegalArgumentException invalid){plugin.menuError(p,"§c"+invalid.getMessage());edit(p,d);}}));
             if(!plugin.sendBedrockForm(p,form))plugin.menuError(p,"§cFormular nicht verfügbar. Entwurf bleibt erhalten.");return;
         }
         List<AdminUpdateMenu.Button> rows=new ArrayList<>();
@@ -184,6 +200,12 @@ final class QuickDelivery implements Listener {
         if(!d.language.equals("de")){rows.add(new AdminUpdateMenu.Button("Titel (Englisch)",d.titleEn,Material.NAME_TAG,()->plugin.adminUpdate.prompt(p,"Titel (Englisch)",d.titleEn,v->{if(current(p,d)){d.titleEn=v;edit(p,d);}})));rows.add(new AdminUpdateMenu.Button("Nachricht (Englisch)",d.en.isBlank()?"Hier den Text eingeben":d.en,Material.WRITABLE_BOOK,()->plugin.adminUpdate.prompt(p,"Nachricht (Englisch)",d.en,v->{if(current(p,d)){d.en=v;edit(p,d);}})));}
         rows.add(new AdminUpdateMenu.Button("Priorität: "+List.of("Normal","Wichtig","Dringend").get(d.priority),"Anklicken zum Wechseln",Material.BELL,()->{if(current(p,d)){d.priority=(d.priority+1)%3;edit(p,d);}}));
         rows.add(new AdminUpdateMenu.Button(d.menu?"Anzeige: Menü mit Lesebestätigung":"Anzeige: Chat mit Lesebestätigung","Anklicken zum Wechseln",Material.PAPER,()->{if(current(p,d)){d.menu=!d.menu;edit(p,d);}}));
+        rows.add(new AdminUpdateMenu.Button("Mindest-Onlinezeit", d.delay < 0 ? "Server-Standard · " + delaySeconds() + " s" : d.delay + " s ohne Unterbrechung",
+            Material.CLOCK, () -> plugin.adminUpdate.prompt(p, "Sekunden · leer = Server-Standard", d.delay < 0 ? "" : Integer.toString(d.delay), v -> {
+                if (!current(p,d)) return;
+                try { d.delay = parseDelay(v); } catch (IllegalArgumentException bad) { plugin.menuError(p, "§c" + bad.getMessage()); }
+                edit(p,d);
+            })));
         rows.add(new AdminUpdateMenu.Button("Vorschau und Speichern","Empfänger und Inhalt zuerst prüfen",Material.LIME_DYE,()->preview(p,d)));
         rows.add(new AdminUpdateMenu.Button("Entwurf verwerfen","Es wurde noch nichts gesendet",Material.BARRIER,()->{if(current(p,d)){drafts.remove(p.getUniqueId());adminPlayer(p,d.owner);}}));
         plugin.adminUpdate.show(p,"Teamnachricht • Entwurf",rows,0);
@@ -196,7 +218,7 @@ final class QuickDelivery implements Listener {
         if(!d.language.equals("en"))rows.add(new AdminUpdateMenu.Button("Vollständige Vorschau (Deutsch)",d.titleDe+" • "+d.de,Material.BOOK,()->{if(current(p,d))plugin.adminUpdate.detail(p,d.titleDe,d.de,()->preview(p,d));}));if(!d.language.equals("de"))rows.add(new AdminUpdateMenu.Button("Vollständige Vorschau (Englisch)",d.titleEn+" • "+d.en,Material.BOOK,()->{if(current(p,d))plugin.adminUpdate.detail(p,d.titleEn,d.en,()->preview(p,d));}));
         rows.add(new AdminUpdateMenu.Button("Jetzt verbindlich speichern","Offline: wartet bis zum nächsten Beitritt • Online: Zustellung nach freiem Menü",Material.LIME_DYE,()->{
             if(!current(p,d))return;try{String td=d.language.equals("en")?d.titleEn:d.titleDe,te=d.language.equals("de")?d.titleDe:d.titleEn,de=d.language.equals("en")?d.en:d.de,en=d.language.equals("de")?d.de:d.en;
-                createNote(p.getName(),d.owner,td,te,de,en,d.priority,d.menu,d.language);drafts.remove(p.getUniqueId());plugin.menuNotice(p,"§aTeamnachricht gespeichert. Sie bleibt bis zur Lesebestätigung offen.");adminPlayer(p,d.owner);
+                createNote(p.getName(),d.owner,td,te,de,en,d.priority,d.menu,d.language,d.delay);drafts.remove(p.getUniqueId());plugin.menuNotice(p,"§aTeamnachricht gespeichert. Sie bleibt bis zur Lesebestätigung offen.");adminPlayer(p,d.owner);
             }catch(Exception failure){plugin.menuError(p,"§cNicht gespeichert: "+failure.getMessage());}
         }));
         rows.add(new AdminUpdateMenu.Button("Weiter bearbeiten","Entwurf bleibt erhalten",Material.WRITABLE_BOOK,()->edit(p,d)));
