@@ -98,7 +98,7 @@ final class WorldViewer {
         return SimplexAdminSuite.appMap("feature", FEATURE, "worlds", worlds, "players", players(null, seeVanished),
                 "textures", SimplexAdminSuite.appMap("state", textureState, "message", textureMessage, "version", minecraftVersion(),
                         "building", building.get() > 0, "consent", plugin.getConfig().getBoolean("world-viewer.textures.download-client", false)),
-                "maxRenderDistance", maxRadius(), "tileBlocks", TILE_BLOCKS);
+                "maxRenderDistance", maxRadius(), "tileBlocks", TILE_BLOCKS, "batch", BATCH);
     }
 
     List<Map<String, Object>> players(String world, boolean seeVanished) {
@@ -625,6 +625,13 @@ final class WorldViewer {
                 limit(key, 240);
                 bytes(x, chunk(w, integer(q.get("cx")), integer(q.get("cz"))), "application/octet-stream", 15);
             }
+            case "/v1/world/chunks" -> {
+                // 10.28.1: several chunks per request (the app bridge pays per request). Each chunk still counts for the window.
+                World w = world(q);
+                List<int[]> wanted = batchList(q.get("list"));
+                limit(key, 240, wanted.size());
+                bytes(x, batch(w, wanted), "application/octet-stream", 15);
+            }
             default -> throw new AppApiManager.ApiError(404, "Unbekannte Weltansicht-Route");
         }
         return true;
@@ -635,14 +642,48 @@ final class WorldViewer {
         if (atlasPng == null || blocksJson == null) throw new AppApiManager.ApiError(503, "Texturen werden vorbereitet – gleich erneut versuchen.");
     }
 
+    static final int BATCH = 12;
+
+    /** "cx,cz;cx,cz" – at most {@link #BATCH} distinct pairs. */
+    static List<int[]> batchList(String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > 400) throw new AppApiManager.ApiError(400, "Chunkliste fehlt");
+        List<int[]> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String part : raw.split(";")) {
+            String[] xz = part.split(",");
+            if (xz.length != 2) throw new AppApiManager.ApiError(400, "Chunkliste ungültig");
+            int cx = integer(xz[0]), cz = integer(xz[1]);
+            if (seen.add(cx + "," + cz)) out.add(new int[]{cx, cz});
+            if (out.size() > BATCH) throw new AppApiManager.ApiError(400, "Höchstens " + BATCH + " Chunks pro Anfrage");
+        }
+        return out;
+    }
+
+    /** Frame "SXWB", count, then per chunk cx, cz, length and the gzip chunk (length 0 = failed, the client retries it). Big-endian. */
+    byte[] batch(World world, List<int[]> wanted) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeBytes("SXWB");
+        out.writeInt(wanted.size());
+        for (int[] c : wanted) {
+            byte[] data;
+            try { data = chunk(world, c[0], c[1]); } catch (Exception error) { data = new byte[0]; }
+            out.writeInt(c[0]); out.writeInt(c[1]); out.writeInt(data.length); out.write(data);
+        }
+        out.flush();
+        return bytes.toByteArray();
+    }
+
+    private void limit(AppApiSecurity.Key key, int perWindow) { limit(key, perWindow, 1); }
+
     /** Per key and 10 s window – a phone walking around needs about 30 chunks per step, a full start about 200. */
-    private void limit(AppApiSecurity.Key key, int perWindow) {
+    private void limit(AppApiSecurity.Key key, int perWindow, int cost) {
         Deque<Long> times = rate.computeIfAbsent(key.id(), k -> new ArrayDeque<>());
         long now = System.currentTimeMillis();
         synchronized (times) {
             while (!times.isEmpty() && now - times.peekFirst() > 10_000) times.removeFirst();
-            if (times.size() >= perWindow) throw new AppApiManager.ApiError(429, "Zu viele Anfragen – kurz warten.");
-            times.addLast(now);
+            if (times.size() + cost > perWindow) throw new AppApiManager.ApiError(429, "Zu viele Anfragen – kurz warten.");
+            for (int i = 0; i < cost; i++) times.addLast(now);
         }
     }
 

@@ -18,6 +18,10 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.21.1", title: "Weltansicht repariert", summary: "Die Weltansicht in der App lädt zuverlässig und ohne Anfragelimit.", items: [
+            .init(symbol: "globe.europe.africa.fill", title: "Weltansicht in der App", detail: "Chunks kommen gebündelt. Bremst der Server, pausiert die Ansicht kurz und lädt dann weiter. Texturen werden automatisch neu versucht."),
+            .init(symbol: "key.fill", title: "Kein Schlüssel-Anfragelimit mehr", detail: "Die Weltansicht hat ein eigenes Limit und blockiert nicht mehr die übrige App.")
+        ]),
         WhatsNewRelease(version: "5.21.0", title: "Weltansicht, Notfallbann und Live-Modus", summary: "Lauf mit der App durch deine Welt, stoppe Bot-Wellen mit einem Tipp und schalte Staff-Meldungen für Streams stumm. Alle Daten bleiben erhalten.", items: [
             .init(symbol: "globe.europe.africa.fill", title: "Weltansicht", detail: "2D-Karte und begehbare 3D-Welt mit echten Texturen. Chunks laden nur dort, wo du hinläufst. Spieler siehst du live."),
             .init(symbol: "exclamationmark.shield.fill", title: "Notfallbann & IP-Limit", detail: "Höchstens 5 Konten je IP gleichzeitig. Ein Notfall-Scan erkennt Bots. Der Notfallbann stoppt eine Welle für 30 Minuten und lässt sich vorzeitig beenden."),

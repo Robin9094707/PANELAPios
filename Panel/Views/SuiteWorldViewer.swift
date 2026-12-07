@@ -123,13 +123,14 @@ struct SuiteWorldWebView: UIViewRepresentable {
                     let data = try await suite.raw(request.path, query: request.query)
                     replyHandler(data.base64EncodedString(), nil)
                 case "post":
+                    // Sent as-is: decoding into JSON first would turn coordinates 0/1 into true/false.
                     let bodyData = try JSONSerialization.data(withJSONObject: rawBody ?? [:])
-                    let body = try JSONDecoder().decode(JSON.self, from: bodyData)
-                    let result = try await suite.request(request.path, method: "POST", body: body)
+                    let result = try await suite.upload(request.path, query: [:], data: bodyData, contentType: "application/json")
                     replyHandler(Self.text(result), nil)
                 default:
-                    let result = try await suite.request(request.path, query: request.query)
-                    replyHandler(Self.text(result), nil)
+                    // 5.21.1: JSON is passed through unchanged – re-encoding could alter numbers the renderer relies on.
+                    let data = try await suite.raw(request.path, query: request.query)
+                    replyHandler(String(data: data, encoding: .utf8) ?? "null", nil)
                 }
             } catch {
                 replyHandler(nil, error.localizedDescription)

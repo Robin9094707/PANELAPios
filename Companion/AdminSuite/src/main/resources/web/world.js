@@ -441,12 +441,29 @@
     if (this.options.focus) this.focusPlayer(this.options.focus);
     else if (first && first.world === initial) { this.mapView.x = first.x; this.mapView.z = first.z; }
     this.setMode(this.options.mode === "3d" ? "3d" : "map");
-    this.loadTextures().catch(function (e) { self.setStatus("Texturen: " + e.message); });
+    this.loadTexturesRetry();
     this.pollPlayers();
     this.loop = this.frame.bind(this);
     this.last = performance.now();
     requestAnimationFrame(this.loop);
   };
+
+  /** 10.28.1: textures are required for 3D – a busy server (503/429) must not leave the view empty. */
+  WorldViewer.prototype.loadTexturesRetry = async function () {
+    for (var attempt = 0; this.alive && !this.registry; attempt++) {
+      try { await this.loadTextures(); return; }
+      catch (e) {
+        this.setStatus("Texturen: " + (e && e.message || e) + " – neuer Versuch …");
+        await new Promise(function (ok) { setTimeout(ok, Math.min(30000, 2000 * Math.pow(1.6, attempt))); });
+      }
+    }
+  };
+
+  /** Rate limits and busy answers pause all chunk requests for a moment instead of hammering the server. */
+  function throttled(e) {
+    var m = String(e && e.message || e || "");
+    return (e && (e.status === 429 || e.status === 503)) || /429|503|zu viele|limit|ausgelastet|vorbereitet/i.test(m);
+  }
 
   WorldViewer.prototype.setStatus = function (text) { this.status.textContent = text; };
 
@@ -535,33 +552,80 @@
   WorldViewer.prototype.pump = function () {
     if (!this.registry || this.mode !== "3d") return;
     var self = this, now = Date.now();
-    var max = 3;
-    if (this.pending.size >= max) return;
-    var list = this.wanted();
-    for (var i = 0; i < list.length && this.pending.size < max; i++) {
+    if (now < (this.pauseUntil || 0)) return;
+    var batch = (this.info && this.info.batch) || 0;
+    var max = batch ? 2 : 3;
+    if ((this.inflight || 0) >= max) return;
+    var list = this.wanted(), group = [];
+    for (var i = 0; i < list.length && (this.inflight || 0) < max; i++) {
       var key = list[i][0] + "," + list[i][1];
       if (this.chunks.has(key) || this.pending.has(key)) continue;
       var f = this.failed.get(key); if (f && now - f < 8000) continue;
-      this.fetchChunk(list[i][0], list[i][1], key);
+      if (!batch) { this.fetchChunk(list[i][0], list[i][1], key); continue; }
+      group.push([list[i][0], list[i][1], key]);
+      if (group.length >= batch) { this.fetchBatch(group); group = []; }
     }
+    if (group.length && (this.inflight || 0) < max) this.fetchBatch(group);
     void self;
+  };
+
+  WorldViewer.prototype.backoff = function (e) {
+    if (!throttled(e)) return;
+    this.pauseStep = Math.min(20000, (this.pauseStep || 1000) * 2);
+    this.pauseUntil = Date.now() + this.pauseStep;
+    this.setStatus("Server bremst – lade gleich weiter …");
+  };
+
+  WorldViewer.prototype.accept = async function (cx, cz, key, raw) {
+    var data = parseChunk(await gunzip(raw));
+    this.chunks.set(key, data);
+    this.queueMesh(data);
+    var n = [this.chunk(cx + 1, cz), this.chunk(cx - 1, cz), this.chunk(cx, cz + 1), this.chunk(cx, cz - 1)];
+    for (var i = 0; i < 4; i++) if (n[i] && n[i].mesh) this.queueMesh(n[i]);
+  };
+
+  /** 10.28.1: up to info.batch chunks per request ("SXWB" frame, big-endian). */
+  WorldViewer.prototype.fetchBatch = async function (group) {
+    var world = this.worldName, self = this;
+    group.forEach(function (g) { self.pending.add(g[2]); });
+    this.inflight = (this.inflight || 0) + 1;
+    try {
+      var list = group.map(function (g) { return g[0] + "," + g[1]; }).join(";");
+      var raw = await this.transport.bytes("world/chunks", { world: world, list: list });
+      if (!this.alive || world !== this.worldName) return;
+      var v = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+      if (String.fromCharCode(raw[0], raw[1], raw[2], raw[3]) !== "SXWB") throw new Error("Ungültige Chunkantwort");
+      var count = v.getInt32(4), off = 8, got = {};
+      for (var i = 0; i < count; i++) {
+        var cx = v.getInt32(off), cz = v.getInt32(off + 4), len = v.getInt32(off + 8); off += 12;
+        var key = cx + "," + cz;
+        if (len > 0) { await this.accept(cx, cz, key, raw.subarray(off, off + len)); got[key] = 1; }
+        off += len;
+      }
+      group.forEach(function (g) { if (!got[g[2]]) self.failed.set(g[2], Date.now()); });
+      this.pauseStep = 0;
+    } catch (e) {
+      group.forEach(function (g) { self.failed.set(g[2], Date.now()); });
+      this.backoff(e);
+    } finally {
+      group.forEach(function (g) { self.pending.delete(g[2]); });
+      this.inflight--;
+    }
   };
 
   WorldViewer.prototype.fetchChunk = async function (cx, cz, key) {
     var world = this.worldName;
     this.pending.add(key);
+    this.inflight = (this.inflight || 0) + 1;
     try {
       var raw = await this.transport.bytes("world/chunk", { world: world, cx: cx, cz: cz });
       if (!this.alive || world !== this.worldName) return;
-      var data = parseChunk(await gunzip(raw));
-      this.chunks.set(key, data);
-      this.queueMesh(data);
-      var n = [this.chunk(cx + 1, cz), this.chunk(cx - 1, cz), this.chunk(cx, cz + 1), this.chunk(cx, cz - 1)];
-      for (var i = 0; i < 4; i++) if (n[i] && n[i].mesh) this.queueMesh(n[i]);
+      await this.accept(cx, cz, key, raw);
+      this.pauseStep = 0;
     } catch (e) {
       this.failed.set(key, Date.now());
-      if (e && e.status === 429) this.failed.set(key, Date.now() + 4000);
-    } finally { this.pending.delete(key); }
+      this.backoff(e);
+    } finally { this.pending.delete(key); this.inflight--; }
   };
 
   WorldViewer.prototype.unloadFar = function () {

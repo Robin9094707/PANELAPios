@@ -206,7 +206,9 @@ final class AppApiManager {
     private void handle(HttpExchange x,long rev){
         try{
             String ip=clientIp(x),requestPath=x.getRequestURI().getPath(),requestMethod=x.getRequestMethod();
-            if(!rate("ip:"+ip,240))throw new ApiError(429,"Zu viele Anfragen. Bitte kurz warten.");
+            // 10.28.1: the world viewer streams many small chunk requests; it has its own, larger buckets (WorldViewer.limit adds a per-key window).
+            boolean worldRoute=requestPath.startsWith("/v1/world/");
+            if(!(worldRoute?rate("world-ip:"+ip,2400):rate("ip:"+ip,240)))throw new ApiError(429,"Zu viele Anfragen. Bitte kurz warten.");
             // 10.18.0: unauthenticated reachability check for pairing; tells the app that the Suite itself answered.
             if((requestMethod.equals("GET")||requestMethod.equals("HEAD"))&&requestPath.equals("/v1/ping")){send(x,200,SimplexAdminSuite.appMap("service","simplex-admin-suite","apiVersion",1));return;}
             // 9.8.0: the browser panel shares this port. Static files only; data stays behind /v1 authentication.
@@ -232,7 +234,7 @@ final class AppApiManager {
             if(key==null){if(cookie!=null)WebPanel.clearCookie(x);throw new ApiError(401,bearer==null&&browser?"Bitte anmelden.":"API-Schlüssel ungültig oder widerrufen.");}
             if(security.locked(key))throw new ApiError(423,"Dieses Gerät wurde vom Hauptadmin vorübergehend gesperrt. Bitte beim Hauptadmin melden.");
             security.touch(key,ip,cookie!=null?Map.of():AccountApi.appDevice(x));
-            if(!rate("key:"+key.id(),180))throw new ApiError(429,"Schlüssel-Anfragelimit erreicht.");
+            if(!(worldRoute?rate("world-key:"+key.id(),1800):rate("key:"+key.id(),180)))throw new ApiError(429,"Schlüssel-Anfragelimit erreicht.");
             if (requestPath.equals("/v1/schema") && requestMethod.equals("GET") && !delegation.usable(key)) {
                 send(x, 200, SimplexAdminSuite.appMap("actions", List.of()));
                 return;

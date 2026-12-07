@@ -145,7 +145,7 @@ jobs:
       - name: Upload the JAR as an individual file
         uses: actions/upload-artifact@v7.0.2
         with:
-          path: Companion/AdminSuite/target/SimplexAdminSuite-10.28.0.jar
+          path: Companion/AdminSuite/target/SimplexAdminSuite-10.28.1.jar
           archive: false
           if-no-files-found: error
           retention-days: 30
@@ -160,7 +160,7 @@ jobs:
           python3 tools/package-source.py
           cp ../../docs/Simplex-Admin-Recovery.pdf target/
           cd target
-          sha256sum SimplexAdminSuite-10.28.0.jar SimplexAdminSuite-10.28.0-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
+          sha256sum SimplexAdminSuite-10.28.1.jar SimplexAdminSuite-10.28.1-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
       - name: Build and test SimplexSentinelBridge (Geyser extension) against the real Geyser API
         working-directory: Companion/SentinelBridge
         run: |
@@ -174,8 +174,8 @@ jobs:
         with:
           name: SimplexAdminSuite-unsigned-plugin
           path: |
-            Companion/AdminSuite/target/SimplexAdminSuite-10.28.0.jar
-            Companion/AdminSuite/target/SimplexAdminSuite-10.28.0-source.zip
+            Companion/AdminSuite/target/SimplexAdminSuite-10.28.1.jar
+            Companion/AdminSuite/target/SimplexAdminSuite-10.28.1-source.zip
             Companion/AdminSuite/target/Simplex-Admin-Recovery.pdf
             Companion/AdminSuite/target/AdminSuite-SHA256SUMS.txt
           if-no-files-found: error
@@ -235,6 +235,7 @@ jobs:
             exit 1
           fi
           cat > build/release/RELEASE-NOTES.md <<'NOTES'
+          Simplex Panel 5.21.1 / Admin Suite 10.28.1. Weltansicht in der App repariert: Chunks gebündelt, eigenes Anfragelimit für die Weltansicht, automatische Pause und neuer Versuch statt „Schlüssel-Anfragelimit erreicht“. Details in UPDATE-5.21.1.md.
           Simplex Panel 5.21.0 / Admin Suite 10.28.0. Weltansicht in App und Web (2D-Karte, begehbare 3D-Welt mit Texturen, Chunks nach Bedarf, Live-Positionen). Notfallbann gegen Bot-Wellen, IP-Limit (5 Konten je IP) mit Notfall-Scan. Live-Modus für Admins. Befehls-Sichtbarkeit nach Rechten. Genauere Alt-Erkennung. Bann-Autovervollständigung. Vanish-Flugfix. Paper-Dialoge mit Inventar-Rückfall, Menüklänge und -rahmen. Live-Skin im Profil, Anheften in der App. Rechte-Kaskade App ↔ Spiel. Discord-Befehle /notfallbann und /weltinfo. Paper-API 26.3 Build 273. Details in UPDATE-5.21.0.md und Companion/AdminSuite/UPDATE-10.28.0.md.
 
           Simplex Panel 5.20.0 / Admin Suite 10.27.0. Bauwerkzeuge verarbeiten bis zu 65.536 Nicht-Luft-Blöcke pro Struktur. Platzieren und Rückgängig laufen über mehrere Server-Ticks. Details in UPDATE-5.20.0.md.

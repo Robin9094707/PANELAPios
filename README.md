@@ -1,3 +1,7 @@
+## Panel 5.21.1 und Admin Suite 10.28.1
+
+Weltansicht in der App repariert: gebündelte Chunks, eigenes Anfragelimit, automatische Neuversuche. [Update-Anleitung](UPDATE-5.21.1.md)
+
 ## Panel 5.21.0 und Admin Suite 10.28.0
 
 Weltansicht in App und Web (Karte, begehbare 3D-Welt, Live-Positionen), Notfallbann und IP-Limit gegen Bot-Wellen, Live-Modus, Befehls-Sichtbarkeit, genauere Alt-Erkennung, Live-Skin im Profil und Anheften. [Update-Anleitung](UPDATE-5.21.0.md)

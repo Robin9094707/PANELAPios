@@ -32,6 +32,10 @@ import XCTest
         XCTAssertNil(SuiteShieldModel.bridgeRequest(["kind": "json", "path": "world/info", "query": ["bad-key": "x"]]))
         XCTAssertNil(SuiteShieldModel.bridgeRequest(["kind": "json", "path": "world/info", "query": ["world": String(repeating: "a", count: 81)]]))
         XCTAssertNotNil(SuiteShieldModel.bridgeRequest(["kind": "post", "path": "world", "body": ["operation": "teleport"]]))
+        // 5.21.1: chunk batches carry a longer list.
+        let list = (0..<12).map { "-\($0 * 1000),\($0)" }.joined(separator: ";")
+        XCTAssertEqual(SuiteShieldModel.bridgeRequest(["kind": "bytes", "path": "world/chunks", "query": ["world": "world", "list": list]])?.query["list"], list)
+        XCTAssertNil(SuiteShieldModel.bridgeRequest(["kind": "bytes", "path": "world/chunks", "query": ["list": String(repeating: "1", count: 401)]]))
     }
 
     func testViewerPageEscapesScript() {
@@ -93,7 +97,8 @@ import XCTest
     }
 
     func testReleaseMetadata() {
-        XCTAssertEqual(WhatsNew.releases.first?.version, "5.21.0")
+        XCTAssertEqual(WhatsNew.releases.first?.version, "5.21.1")
+        XCTAssertTrue(WhatsNew.releases.contains { $0.version == "5.21.0" })
         XCTAssertFalse(WhatsNew.releases.first?.items.isEmpty ?? true)
     }
 }

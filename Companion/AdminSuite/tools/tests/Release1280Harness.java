@@ -19,6 +19,7 @@ final class Release1280Harness {
         alts();
         internalIps();
         menus();
+        batchList();
         System.out.println("PASS 10.28.0 world chunk format, join shield helpers, alt display, internal IPs and menu frames");
     }
 
@@ -92,6 +93,16 @@ final class Release1280Harness {
             check(AltIpExclusions.internal(ip), "internal: " + ip);
         for (String ip : List.of("93.184.216.34", "8.8.8.8", "2a02:810d:4b3f:e100::1"))
             check(!AltIpExclusions.internal(ip), "public: " + ip);
+    }
+
+    static void batchList() {
+        var list = WorldViewer.batchList("1,2;-3,4;1,2");
+        check(list.size() == 2 && list.get(1)[0] == -3 && list.get(1)[1] == 4, "batch list parses and drops duplicates");
+        StringBuilder many = new StringBuilder();
+        for (int i = 0; i <= WorldViewer.BATCH; i++) many.append(i).append(",0;");
+        for (String bad : List.of("", "1", "a,b", many.toString())) {
+            try { WorldViewer.batchList(bad); check(false, "rejected: " + bad); } catch (AppApiManager.ApiError expected) { }
+        }
     }
 
     static void menus() {

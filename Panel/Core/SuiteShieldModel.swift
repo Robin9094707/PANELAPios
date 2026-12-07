@@ -45,7 +45,7 @@ enum SuiteShieldModel {
     // MARK: Weltansicht bridge
 
     /// Only these API paths may be requested by the embedded renderer.
-    static let bridgePaths: Set<String> = ["world/info", "world/players", "world/blocks", "world/atlas", "world/tile", "world/chunk", "world"]
+    static let bridgePaths: Set<String> = ["world/info", "world/players", "world/blocks", "world/atlas", "world/tile", "world/chunk", "world/chunks", "world"]
 
     struct BridgeRequest: Equatable {
         let kind: String
@@ -63,7 +63,8 @@ enum SuiteShieldModel {
             guard key.count <= 16, key.allSatisfy({ $0.isLetter }) else { return nil }
             let text: String
             if let n = value as? NSNumber { text = n.stringValue } else if let s = value as? String { text = s } else { continue }
-            guard text.count <= 80 else { return nil }
+            // 5.21.1: a chunk batch list ("cx,cz;…", 12 pairs) is longer than other values.
+            guard text.count <= (key == "list" ? 400 : 80) else { return nil }
             if !text.isEmpty { query[key] = text }
         }
         return BridgeRequest(kind: kind, path: path, query: query)
