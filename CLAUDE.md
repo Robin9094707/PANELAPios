@@ -6,8 +6,8 @@ Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Dok
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.21.1** (Build 64) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.28.1** | `Companion/AdminSuite/` |
+| iOS-App „Simplex Panel“ | **5.21.2** (Build 65) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **10.28.2** | `Companion/AdminSuite/` |
 | Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
@@ -98,6 +98,7 @@ LiteBans ist abgelöst (`litebans-migration.disable-litebans`, Standard an): `Li
 - Menüs: Java-Paper-Dialoge (`menus.java-dialogs`, `NativeTextDialogs.choice`), `MenuAudio`/`MenuStyle.frame`. Admin-Kaskade `admin-access.cascade`. Vanish-Flugfix in `AdminRuntime.restore`.
 - Paper-API 26.3 Build 273 (gepinnt in `build-dependencies.json`).
 - 10.28.1/5.21.1: `/v1/world/*` hat eigene Ratenlimits (`world-ip:`/`world-key:` in `AppApiManager.handle`) plus `WorldViewer.limit` (240 Chunks/10 s). Batch-Route `/v1/world/chunks?list=cx,cz;…` (≤12, Rahmen „SXWB“, big-endian). Die App-Brücke reicht JSON roh durch (`suite.raw`/`upload`), weil `JSON` 0/1 als Bool dekodiert.
+- 10.28.2/5.21.2: In `world.js` keine `blob:`-URLs (die App lädt die Seite per `loadHTMLString` ohne Origin, WebKit blockiert `blob:null/…`) – Bilder über `decodePng` (createImageBitmap/data-URL). `viewerPage` zeigt JS-Fehler als roten Hinweis.
 
 ## Zuletzt behoben (10.19.0)
 

@@ -1,3 +1,7 @@
+## Panel 5.21.2 und Admin Suite 10.28.2
+
+2D-Karte und Texturen der Weltansicht erscheinen jetzt auch in der App. [Update-Anleitung](UPDATE-5.21.2.md)
+
 ## Panel 5.21.1 und Admin Suite 10.28.1
 
 Weltansicht in der App repariert: gebündelte Chunks, eigenes Anfragelimit, automatische Neuversuche. [Update-Anleitung](UPDATE-5.21.1.md)

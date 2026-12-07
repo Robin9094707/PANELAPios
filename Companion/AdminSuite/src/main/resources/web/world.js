@@ -32,6 +32,22 @@
     return bytes;
   }
 
+  /**
+   * 10.28.2: PNG bytes → drawable image without blob: URLs. The iOS app hosts this page without an origin
+   * (loadHTMLString), and WebKit refuses to load "blob:null/…" URLs there – tiles and the atlas never appeared.
+   * createImageBitmap needs no URL; data: URLs are the fallback for older engines.
+   */
+  async function decodePng(bytes) {
+    if (typeof createImageBitmap === "function") {
+      try { return await createImageBitmap(new Blob([bytes], { type: "image/png" })); } catch (e) { /* fall through */ }
+    }
+    var parts = [], step = 0x8000;
+    for (var i = 0; i < bytes.length; i += step) parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + step)));
+    var img = new Image();
+    await new Promise(function (ok, fail) { img.onload = ok; img.onerror = function () { fail(new Error("Bild konnte nicht gelesen werden")); }; img.src = "data:image/png;base64," + btoa(parts.join("")); });
+    return img;
+  }
+
   // ------------------------------------------------------------------ chunk format (see WorldViewer.encode)
   function parseChunk(buf) {
     var dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), o = 0;
@@ -500,10 +516,10 @@
     var blocks = await this.transport.json("world/blocks");
     var registry = new Registry(blocks);
     var bytes = await this.transport.bytes("world/atlas");
-    var blob = new Blob([bytes], { type: "image/png" }), url = URL.createObjectURL(blob), img = new Image();
-    await new Promise(function (ok, fail) { img.onload = ok; img.onerror = function () { fail(new Error("Atlas konnte nicht geladen werden")); }; img.src = url; });
+    var img;
+    try { img = await decodePng(bytes); } catch (e) { throw new Error("Atlas konnte nicht geladen werden"); }
     // client side colour tiles for unknown blocks go into extra rows of a copy of the atlas
-    this.atlasImage = img; URL.revokeObjectURL(url);
+    this.atlasImage = img;
     this.atlasRows = Math.max(1, Math.round(registry.height / registry.tile));
     this.extraStart = registry.columns * this.atlasRows;
     this.atlasCanvas = el("canvas"); this.atlasCanvas.width = registry.width; this.atlasCanvas.height = registry.height + 16 * 8;
@@ -708,9 +724,7 @@
     t = { img: null, used: Date.now() }; this.tiles.set(key, t);
     this.tileLoads = (this.tileLoads || 0) + 1;
     this.transport.bytes("world/tile", { world: this.worldName, tx: tx, tz: tz }).then(function (bytes) {
-      var url = URL.createObjectURL(new Blob([bytes], { type: "image/png" })), img = new Image();
-      img.onload = function () { t.img = img; URL.revokeObjectURL(url); };
-      img.src = url;
+      return decodePng(bytes).then(function (img) { t.img = img; });
     }).catch(function () { setTimeout(function () { self.tiles.delete(key); }, 5000); })
       .finally(function () { self.tileLoads--; });
     if (this.tiles.size > 96) {

@@ -81,6 +81,10 @@ enum SuiteShieldModel {
         <style>html,body{margin:0;height:100%;background:#0b1020;overflow:hidden;-webkit-user-select:none;-webkit-touch-callout:none}#v{position:fixed;inset:0}</style></head>
         <body><div id="v"></div><script>
         (function(){
+          // 5.21.2: script errors appear on screen instead of an empty view.
+          function show(m){var d=document.getElementById("e");if(!d){d=document.createElement("div");d.id="e";d.style.cssText="position:fixed;left:10px;right:10px;bottom:50px;z-index:9;background:rgba(120,20,30,.88);color:#fff;font:12px -apple-system,sans-serif;padding:8px 10px;border-radius:10px";document.body.appendChild(d);}d.textContent="Weltansicht-Fehler: "+m;}
+          window.addEventListener("error",function(e){show(e.message||"unbekannt");});
+          window.addEventListener("unhandledrejection",function(e){show((e.reason&&e.reason.message)||String(e.reason));});
           function call(kind,path,query,body){return window.webkit.messageHandlers.suite.postMessage({kind:kind,path:path,query:query||{},body:body||null});}
           function bin(b64){var s=atob(b64),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
           window.SimplexAppTransport={

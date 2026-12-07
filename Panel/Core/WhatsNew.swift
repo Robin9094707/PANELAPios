@@ -18,6 +18,10 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.21.2", title: "Karte in der App", summary: "Die 2D-Karte und die Texturen der Weltansicht erscheinen jetzt auch in der App.", items: [
+            .init(symbol: "map.fill", title: "Karte sichtbar", detail: "Kartenkacheln und Texturen werden in der App ohne Umweg über Blob-Adressen geladen, die iOS dort blockiert."),
+            .init(symbol: "exclamationmark.bubble.fill", title: "Fehler sichtbar", detail: "Klappt etwas nicht, steht der Grund direkt in der Weltansicht statt einer leeren Fläche.")
+        ]),
         WhatsNewRelease(version: "5.21.1", title: "Weltansicht repariert", summary: "Die Weltansicht in der App lädt zuverlässig und ohne Anfragelimit.", items: [
             .init(symbol: "globe.europe.africa.fill", title: "Weltansicht in der App", detail: "Chunks kommen gebündelt. Bremst der Server, pausiert die Ansicht kurz und lädt dann weiter. Texturen werden automatisch neu versucht."),
             .init(symbol: "key.fill", title: "Kein Schlüssel-Anfragelimit mehr", detail: "Die Weltansicht hat ein eigenes Limit und blockiert nicht mehr die übrige App.")
