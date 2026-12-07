@@ -190,6 +190,7 @@ struct SuiteToolDestination: View {
             case .joinShield: SuiteJoinShieldView(suite: suite)
             case .liveMode: SuiteLiveModeView(suite: suite)
             case .commandVisibility: SuiteCommandVisibilityView(suite: suite)
+            case .website: SuiteWebsiteView(suite: suite)
             case .serverEvents: SuiteServerEventsView(suite: suite)
             case .assistant: SuiteAIAssistantView(suite: suite, panel: panel, server: server)
             case .diagnostics: SuiteDiagnosticsView(suite: suite)

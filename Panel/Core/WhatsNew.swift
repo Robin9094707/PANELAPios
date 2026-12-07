@@ -18,6 +18,14 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.22.0", title: "Eure eigene Website", summary: "Die Admin Suite betreibt jetzt die Website von Simplex SMP – du gestaltest sie direkt in der App mit Vorschau.", items: [
+            .init(symbol: "globe", title: "Website aus dem Plugin", detail: "Läuft auf einem eigenen Port neben dem Minecraft-Server. Domain wie simplexsmp.eu einfach darauf zeigen lassen."),
+            .init(symbol: "square.stack.3d.up.fill", title: "Bausteine & Reiter", detail: "Titelbereich, Live-Status, Online-Spieler mit Geräten, Statistiken, News, Banner, Countdown, Geschichte, Galerie, Regeln, FAQ, Team, Discord, Video und eigenes HTML."),
+            .init(symbol: "eye.fill", title: "Vorschau", detail: "Sieh den Entwurf als Handy, Tablet oder Desktop – auf Deutsch oder Englisch. Besucher bekommen automatisch ihre Sprache."),
+            .init(symbol: "photo.on.rectangle.angled", title: "Eigene Bilder", detail: "Fotos hochladen, benennen und in Bannern, News oder der Galerie verwenden."),
+            .init(symbol: "sparkles", title: "Mit KI schreiben", detail: "Texte und HTML-Abschnitte auf Deutsch und Englisch entwerfen lassen, wenn die KI eingerichtet ist."),
+            .init(symbol: "network", title: "Port & Domain", detail: "Port, Adresse und Cloudflare-Betrieb direkt in der App einstellen – mit Schritt-für-Schritt-Anleitung.")
+        ]),
         WhatsNewRelease(version: "5.21.2", title: "Karte in der App", summary: "Die 2D-Karte und die Texturen der Weltansicht erscheinen jetzt auch in der App.", items: [
             .init(symbol: "map.fill", title: "Karte sichtbar", detail: "Kartenkacheln und Texturen werden in der App ohne Umweg über Blob-Adressen geladen, die iOS dort blockiert."),
             .init(symbol: "exclamationmark.bubble.fill", title: "Fehler sichtbar", detail: "Klappt etwas nicht, steht der Grund direkt in der Weltansicht statt einer leeren Fläche.")

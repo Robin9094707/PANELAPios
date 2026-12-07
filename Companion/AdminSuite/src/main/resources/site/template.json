@@ -1,0 +1,178 @@
+{
+  "name": "Simplex SMP",
+  "tagline": { "de": "Survival. Gemeinsam. Für immer.", "en": "Survival. Together. Forever." },
+  "description": {
+    "de": "Simplex SMP – der Survival-Server für Java und Bedrock. Baue, handle und erlebe Events mit einer freundlichen Community.",
+    "en": "Simplex SMP – the survival server for Java and Bedrock. Build, trade and join events with a friendly community."
+  },
+  "logo": "",
+  "address": "simplexsmp.eu",
+  "bedrockAddress": "simplexsmp.eu",
+  "bedrockPort": 19132,
+  "discord": "",
+  "accent": "#5bd65b",
+  "mood": "auto",
+  "background": "",
+  "announcement": {
+    "enabled": true,
+    "tone": "event",
+    "text": { "de": "Die neue Website ist online – schau dich um!", "en": "Our new website is live – have a look around!" },
+    "link": ""
+  },
+  "socials": [],
+  "footer": {
+    "de": "Simplex SMP ist ein Community-Projekt und steht in keiner Verbindung zu Mojang oder Microsoft.",
+    "en": "Simplex SMP is a community project and not affiliated with Mojang or Microsoft."
+  },
+  "privacy": { "playerNames": true, "heads": true, "devices": "system", "ping": true, "history": true },
+  "pages": [
+    {
+      "id": "home", "slug": "", "icon": "home", "hidden": false,
+      "title": { "de": "Start", "en": "Home" },
+      "blocks": [
+        {
+          "id": "hero1", "type": "hero",
+          "title": { "de": "Simplex SMP", "en": "Simplex SMP" },
+          "subtitle": {
+            "de": "Der Survival-Server für Java & Bedrock. Starte dein Abenteuer – allein, mit Freunden oder in einer ganzen Stadt.",
+            "en": "The survival server for Java & Bedrock. Start your adventure – alone, with friends or in a whole city."
+          },
+          "pixelTitle": true, "showStatus": true, "showAddress": true,
+          "buttonText": { "de": "So trittst du bei", "en": "How to join" }, "buttonUrl": "/beitreten",
+          "height": "tall"
+        },
+        {
+          "id": "status1", "type": "status",
+          "title": { "de": "Server-Status", "en": "Server status" },
+          "showPerformance": true, "showVersion": true
+        },
+        {
+          "id": "features1", "type": "features",
+          "title": { "de": "Das erwartet dich", "en": "What awaits you" },
+          "intro": { "de": "Ein Survival-Erlebnis, das sich wie Vanilla anfühlt – nur besser.", "en": "A survival experience that feels like vanilla – just better." },
+          "items": [
+            { "id": "f1", "icon": "users", "title": { "de": "Java & Bedrock", "en": "Java & Bedrock" }, "text": { "de": "Spiele am PC, Handy, Tablet oder auf der Konsole – alle auf derselben Welt.", "en": "Play on PC, phone, tablet or console – everyone on the same world." } },
+            { "id": "f2", "icon": "shield", "title": { "de": "Geschützte Grundstücke", "en": "Protected land" }, "text": { "de": "Sichere dein Land, lade Freunde ein und baue ohne Sorgen.", "en": "Claim your land, invite friends and build without worries." } },
+            { "id": "f3", "icon": "trophy", "title": { "de": "Events & Belohnungen", "en": "Events & rewards" }, "text": { "de": "Regelmäßige Events, Wettbewerbe und Preise für die Community.", "en": "Regular events, contests and prizes for the community." } },
+            { "id": "f4", "icon": "heart", "title": { "de": "Aktives Team", "en": "Active staff" }, "text": { "de": "Ein Team, das zuhört, hilft und fair moderiert.", "en": "A team that listens, helps and moderates fairly." } },
+            { "id": "f5", "icon": "diamond", "title": { "de": "Faire Wirtschaft", "en": "Fair economy" }, "text": { "de": "Handel mit anderen Spielern im Shop – ohne Pay-to-Win.", "en": "Trade with other players in the shop – no pay-to-win." } },
+            { "id": "f6", "icon": "bolt", "title": { "de": "Flüssig & stabil", "en": "Smooth & stable" }, "text": { "de": "Optimierte Server für lagfreies Spielen – den Status siehst du live.", "en": "Optimised hardware for lag-free play – see the live status right here." } }
+          ]
+        },
+        {
+          "id": "news1", "type": "news",
+          "title": { "de": "Neuigkeiten", "en": "News" }, "limit": 6,
+          "items": [
+            {
+              "id": "n1", "date": "2026-12-07", "tag": "update", "pinned": false, "image": "",
+              "title": { "de": "Unsere neue Website", "en": "Our new website" },
+              "text": {
+                "de": "Ab sofort findest du hier alles rund um den Server: **Live-Status**, wer gerade online ist, Neuigkeiten, Regeln und unsere Geschichte.",
+                "en": "From now on you'll find everything about the server here: **live status**, who's online, news, rules and our story."
+              }
+            }
+          ]
+        },
+        {
+          "id": "stats1", "type": "stats",
+          "title": { "de": "Die Community in Zahlen", "en": "The community in numbers" }, "showChart": true, "founded": ""
+        },
+        {
+          "id": "discord1", "type": "discord",
+          "title": { "de": "Komm in unseren Discord", "en": "Join our Discord" },
+          "text": { "de": "Neuigkeiten, Support und Gespräche mit der Community – alles an einem Ort.", "en": "News, support and chats with the community – all in one place." },
+          "buttonText": { "de": "Discord beitreten", "en": "Join Discord" }
+        }
+      ]
+    },
+    {
+      "id": "players", "slug": "spieler", "icon": "users", "hidden": false,
+      "title": { "de": "Spieler", "en": "Players" },
+      "blocks": [
+        { "id": "players1", "type": "players", "title": { "de": "Gerade online", "en": "Online now" }, "showDevices": true, "emptyText": { "de": "Gerade ist niemand online – sei der Erste!", "en": "Nobody is online right now – be the first!" } },
+        { "id": "status2", "type": "status", "title": { "de": "Wie läuft der Server?", "en": "How is the server doing?" }, "showPerformance": true, "showVersion": true },
+        { "id": "stats2", "type": "stats", "title": { "de": "Statistiken", "en": "Statistics" }, "showChart": true, "founded": "" }
+      ]
+    },
+    {
+      "id": "story", "slug": "geschichte", "icon": "book", "hidden": false,
+      "title": { "de": "Geschichte", "en": "Story" },
+      "blocks": [
+        {
+          "id": "timeline1", "type": "timeline", "title": { "de": "Unsere Geschichte", "en": "Our story" },
+          "items": [
+            { "id": "t1", "date": "Season 1", "image": "", "title": { "de": "Der Anfang", "en": "The beginning" }, "text": { "de": "Hier steht, wie alles begann. Bearbeite diesen Text in der App oder im Webpanel unter Website.", "en": "This is where it all began. Edit this text in the app or web panel under Website." } },
+            { "id": "t2", "date": "Heute", "image": "", "title": { "de": "Die neue Website", "en": "The new website" }, "text": { "de": "Ein neues Zuhause für unsere Community im Netz.", "en": "A new home for our community on the web." } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rules", "slug": "regeln", "icon": "shield", "hidden": false,
+      "title": { "de": "Regeln", "en": "Rules" },
+      "blocks": [
+        {
+          "id": "rules1", "type": "rules", "title": { "de": "Regeln", "en": "Rules" },
+          "intro": { "de": "Damit sich alle wohlfühlen. Mit dem Betreten des Servers akzeptierst du diese Regeln.", "en": "So everyone feels at home. By joining the server you accept these rules." },
+          "items": [
+            { "id": "r1", "title": { "de": "Respektvoller Umgang", "en": "Be respectful" }, "text": { "de": "Keine Beleidigungen, kein Spam, keine Diskriminierung – weder im Chat noch per Schild.", "en": "No insults, spam or discrimination – neither in chat nor on signs." } },
+            { "id": "r2", "title": { "de": "Kein Griefing", "en": "No griefing" }, "text": { "de": "Zerstöre oder stehle nichts, was anderen gehört.", "en": "Don't destroy or steal anything that belongs to others." } },
+            { "id": "r3", "title": { "de": "Keine Cheats", "en": "No cheats" }, "text": { "de": "Hacks, X-Ray und unfaire Mods sind verboten. Erlaubte Mods: Performance und Optik.", "en": "Hacks, X-ray and unfair mods are forbidden. Allowed: performance and visual mods." } },
+            { "id": "r4", "title": { "de": "Lagmaschinen vermeiden", "en": "Avoid lag machines" }, "text": { "de": "Große Farmen nur mit Absprache – der Server gehört allen.", "en": "Large farms only after asking – the server belongs to everyone." } }
+          ]
+        },
+        {
+          "id": "faq1", "type": "faq", "title": { "de": "Häufige Fragen", "en": "FAQ" },
+          "items": [
+            { "id": "q1", "question": { "de": "Kann ich mit Bedrock (Handy, Konsole) spielen?", "en": "Can I play on Bedrock (phone, console)?" }, "answer": { "de": "Ja! Verbinde dich mit der Bedrock-Adresse und dem Port, die unter **Beitreten** stehen.", "en": "Yes! Connect using the Bedrock address and port shown under **Join**." } },
+            { "id": "q2", "question": { "de": "Welche Version brauche ich?", "en": "Which version do I need?" }, "answer": { "de": "Die aktuelle Version siehst du oben im Live-Status.", "en": "You can see the current version in the live status above." } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "team", "slug": "team", "icon": "crown", "hidden": false,
+      "title": { "de": "Team", "en": "Team" },
+      "blocks": [
+        { "id": "team1", "type": "team", "title": { "de": "Unser Team", "en": "Our team" }, "items": [] }
+      ]
+    },
+    {
+      "id": "join", "slug": "beitreten", "icon": "map", "hidden": false,
+      "title": { "de": "Beitreten", "en": "Join" },
+      "blocks": [
+        {
+          "id": "join1", "type": "join", "title": { "de": "So trittst du bei", "en": "How to join" },
+          "javaText": { "de": "Multiplayer → Server hinzufügen → Adresse einfügen → Fertig.", "en": "Multiplayer → Add server → paste the address → done." },
+          "bedrockText": { "de": "Spielen → Server → Server hinzufügen → Adresse und Port eintragen.", "en": "Play → Servers → Add server → enter address and port." }
+        },
+        { "id": "status3", "type": "status", "title": { "de": "Ist der Server online?", "en": "Is the server online?" }, "showPerformance": true, "showVersion": true }
+      ]
+    },
+    {
+      "id": "imprint", "slug": "impressum", "icon": "book", "hidden": true,
+      "title": { "de": "Impressum", "en": "Imprint" },
+      "blocks": [
+        {
+          "id": "imprint1", "type": "text", "style": "card", "imageSide": "right", "image": "",
+          "title": { "de": "Impressum", "en": "Imprint" },
+          "text": { "de": "Angaben gemäß § 5 DDG:\n\n[Name]\n[Anschrift]\n\nKontakt: [E-Mail]", "en": "Information according to § 5 DDG (Germany):\n\n[Name]\n[Address]\n\nContact: [E-mail]" }
+        }
+      ]
+    },
+    {
+      "id": "privacy", "slug": "datenschutz", "icon": "shield", "hidden": true,
+      "title": { "de": "Datenschutz", "en": "Privacy" },
+      "blocks": [
+        {
+          "id": "privacy1", "type": "text", "style": "card", "imageSide": "right", "image": "",
+          "title": { "de": "Datenschutz", "en": "Privacy" },
+          "text": {
+            "de": "Diese Website setzt keine Cookies und lädt keine Inhalte von Drittanbietern, außer du startest ein eingebettetes Video. Der Server verarbeitet deine IP-Adresse kurzzeitig, um die Seite auszuliefern und Missbrauch zu begrenzen. Spielerköpfe werden über den Minecraft-Server bereitgestellt.\n\nVerantwortlich: [Name, Kontakt]",
+            "en": "This website sets no cookies and loads no third-party content unless you start an embedded video. The server briefly processes your IP address to deliver the page and limit abuse. Player heads are served by the Minecraft server.\n\nResponsible: [Name, contact]"
+          }
+        }
+      ]
+    }
+  ]
+}
