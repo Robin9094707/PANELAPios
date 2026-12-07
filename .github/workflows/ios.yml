@@ -83,7 +83,7 @@ jobs:
           fixture_pid=$!
           trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
           # Focused regression checks, a real pinned TLS fixture and three short UI navigation checks.
-          xcodebuild test-without-building -project Panel.xcodeproj -scheme Panel -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath build/simulator -resultBundlePath build/Tests.xcresult -parallel-testing-enabled NO -only-testing:PanelTests/Panel400Tests -only-testing:PanelTests/Panel410Tests -only-testing:PanelTests/Panel420Tests -only-testing:PanelTests/Panel430Tests -only-testing:PanelTests/Panel440Tests -only-testing:PanelTests/Panel450Tests -only-testing:PanelTests/Panel460Tests -only-testing:PanelTests/Panel480Tests -only-testing:PanelTests/Panel490Tests -only-testing:PanelTests/Panel491Tests -only-testing:PanelTests/Panel560Tests -only-testing:PanelTests/Panel570Tests -only-testing:PanelTests/Panel580Tests -only-testing:PanelTests/Panel590Tests -only-testing:PanelTests/Panel5100Tests -only-testing:PanelTests/Panel5120Tests -only-testing:PanelTests/Panel5130Tests -only-testing:PanelTests/Panel5160Tests -only-testing:PanelTests/Panel5161Tests -only-testing:PanelTests/Panel5170Tests -only-testing:PanelTests/Panel5210Tests -only-testing:PanelTests/MinecraftTests -only-testing:PanelTests/PinnedHTTPTests -only-testing:PanelUITests/PanelUITests/test490HomeShortcutsAndHelpLaunch -only-testing:PanelUITests/PanelUITests/test491SpecificServerShortcutsAndSelectablePicker -only-testing:PanelUITests/PanelUITests/test491FailedServerCanRetryWithoutBlockingOtherServers -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180 | tee simulator.log
+          xcodebuild test-without-building -project Panel.xcodeproj -scheme Panel -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath build/simulator -resultBundlePath build/Tests.xcresult -parallel-testing-enabled NO -only-testing:PanelTests/Panel400Tests -only-testing:PanelTests/Panel410Tests -only-testing:PanelTests/Panel420Tests -only-testing:PanelTests/Panel430Tests -only-testing:PanelTests/Panel440Tests -only-testing:PanelTests/Panel450Tests -only-testing:PanelTests/Panel460Tests -only-testing:PanelTests/Panel480Tests -only-testing:PanelTests/Panel490Tests -only-testing:PanelTests/Panel491Tests -only-testing:PanelTests/Panel560Tests -only-testing:PanelTests/Panel570Tests -only-testing:PanelTests/Panel580Tests -only-testing:PanelTests/Panel590Tests -only-testing:PanelTests/Panel5100Tests -only-testing:PanelTests/Panel5120Tests -only-testing:PanelTests/Panel5130Tests -only-testing:PanelTests/Panel5160Tests -only-testing:PanelTests/Panel5161Tests -only-testing:PanelTests/Panel5170Tests -only-testing:PanelTests/Panel5210Tests -only-testing:PanelTests/Panel5220Tests -only-testing:PanelTests/MinecraftTests -only-testing:PanelTests/PinnedHTTPTests -only-testing:PanelUITests/PanelUITests/test490HomeShortcutsAndHelpLaunch -only-testing:PanelUITests/PanelUITests/test491SpecificServerShortcutsAndSelectablePicker -only-testing:PanelUITests/PanelUITests/test491FailedServerCanRetryWithoutBlockingOtherServers -test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 180 | tee simulator.log
       - name: Extract UI test screenshots
         if: always()
         run: |
@@ -145,7 +145,7 @@ jobs:
       - name: Upload the JAR as an individual file
         uses: actions/upload-artifact@v7.0.2
         with:
-          path: Companion/AdminSuite/target/SimplexAdminSuite-10.28.2.jar
+          path: Companion/AdminSuite/target/SimplexAdminSuite-10.29.0.jar
           archive: false
           if-no-files-found: error
           retention-days: 30
@@ -160,7 +160,7 @@ jobs:
           python3 tools/package-source.py
           cp ../../docs/Simplex-Admin-Recovery.pdf target/
           cd target
-          sha256sum SimplexAdminSuite-10.28.2.jar SimplexAdminSuite-10.28.2-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
+          sha256sum SimplexAdminSuite-10.29.0.jar SimplexAdminSuite-10.29.0-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
       - name: Build and test SimplexSentinelBridge (Geyser extension) against the real Geyser API
         working-directory: Companion/SentinelBridge
         run: |
@@ -174,8 +174,8 @@ jobs:
         with:
           name: SimplexAdminSuite-unsigned-plugin
           path: |
-            Companion/AdminSuite/target/SimplexAdminSuite-10.28.2.jar
-            Companion/AdminSuite/target/SimplexAdminSuite-10.28.2-source.zip
+            Companion/AdminSuite/target/SimplexAdminSuite-10.29.0.jar
+            Companion/AdminSuite/target/SimplexAdminSuite-10.29.0-source.zip
             Companion/AdminSuite/target/Simplex-Admin-Recovery.pdf
             Companion/AdminSuite/target/AdminSuite-SHA256SUMS.txt
           if-no-files-found: error
@@ -235,6 +235,7 @@ jobs:
             exit 1
           fi
           cat > build/release/RELEASE-NOTES.md <<'NOTES'
+          Simplex Panel 5.22.0 / Admin Suite 10.29.0. Neu: eigene Server-Website direkt aus dem Plugin – Minecraft-Design für Handy, Tablet und Desktop, Deutsch/Englisch automatisch, Live-Spieler mit Geräten, Server-Status, Statistiken, News, Banner, Geschichte, Galerie, eigene Reiter, eigenes HTML und KI-Texte. Bearbeiten mit Vorschau in App und Webpanel, Port und Domain einstellbar. Details in UPDATE-5.22.0.md und Companion/AdminSuite/UPDATE-10.29.0.md.
           Simplex Panel 5.21.2 / Admin Suite 10.28.2. Karte und Texturen der Weltansicht erscheinen jetzt auch in der App (Bilder ohne blob:-Adressen), Fehler werden in der Ansicht angezeigt. Details in UPDATE-5.21.2.md.
           Simplex Panel 5.21.1 / Admin Suite 10.28.1. Weltansicht in der App repariert: Chunks gebündelt, eigenes Anfragelimit für die Weltansicht, automatische Pause und neuer Versuch statt „Schlüssel-Anfragelimit erreicht“. Details in UPDATE-5.21.1.md.
           Simplex Panel 5.21.0 / Admin Suite 10.28.0. Weltansicht in App und Web (2D-Karte, begehbare 3D-Welt mit Texturen, Chunks nach Bedarf, Live-Positionen). Notfallbann gegen Bot-Wellen, IP-Limit (5 Konten je IP) mit Notfall-Scan. Live-Modus für Admins. Befehls-Sichtbarkeit nach Rechten. Genauere Alt-Erkennung. Bann-Autovervollständigung. Vanish-Flugfix. Paper-Dialoge mit Inventar-Rückfall, Menüklänge und -rahmen. Live-Skin im Profil, Anheften in der App. Rechte-Kaskade App ↔ Spiel. Discord-Befehle /notfallbann und /weltinfo. Paper-API 26.3 Build 273. Details in UPDATE-5.21.0.md und Companion/AdminSuite/UPDATE-10.28.0.md.

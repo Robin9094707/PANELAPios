@@ -58,6 +58,7 @@
     { group: "Studio", items: [
       { id: "discord-status", label: "Discord-Status", icon: "palette", perm: "data.discord-status", feature: "discord-status-designer-v1" },
       { id: "scoreboard", label: "Scoreboard", icon: "layers", perm: "data.scoreboard", feature: "scoreboard-designer-v1" },
+      { id: "website", label: "Website", icon: "globe", perm: "data.website", feature: "website-v1", keywords: "Homepage Webseite Domain Port News Ankündigungen Banner Spieler online Geschichte Regeln HTML KI" },
       { id: "ad-hub", label: "Werbe-Zentrale", icon: "send", perm: "data.discord-ads", feature: "ad-hub-v1", badge: "adHub" }
     ] },
     { group: "Persönlich", items: [

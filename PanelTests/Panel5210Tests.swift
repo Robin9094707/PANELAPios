@@ -98,7 +98,7 @@ import XCTest
     }
 
     func testReleaseMetadata() {
-        XCTAssertEqual(WhatsNew.releases.first?.version, "5.21.2")
+        XCTAssertTrue(WhatsNew.releases.contains { $0.version == "5.21.2" })
         XCTAssertTrue(WhatsNew.releases.contains { $0.version == "5.21.1" })
         XCTAssertTrue(WhatsNew.releases.contains { $0.version == "5.21.0" })
         XCTAssertFalse(WhatsNew.releases.first?.items.isEmpty ?? true)

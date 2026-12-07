@@ -1375,6 +1375,17 @@ world-viewer:
   textures:
     # true = echte Blocktexturen aus dem offiziellen Minecraft-Client (Mojang) entnehmen. Nur nach Zustimmung in App/Web.
     download-client: false
+# 10.29.0: Öffentliche Server-Website (eigener HTTP-Port). Inhalte bearbeiten in App oder Webpanel → Website.
+# Port beim Hoster freigeben (UltraServers: Allocation mit HTTP-Haken). Mit Cloudflare-Proxy (orangene Wolke) nur diese
+# HTTP-Ports: 80, 8080, 8880, 2052, 2082, 2086, 2095 – dann ist die Seite ohne Portangabe unter https://deine-domain erreichbar.
+website:
+  enabled: false
+  port: 8080
+  bind: 0.0.0.0
+  # true nur hinter einem Proxy (Cloudflare, nginx): echte Besucher-IP aus CF-Connecting-IP / X-Forwarded-For für das Anfragelimit.
+  trust-proxy: false
+  # Öffentliche Adresse ohne Pfad, z. B. https://simplexsmp.eu – für Sitemap, Vorschaubilder in Discord/WhatsApp und Links.
+  public-url: ""
 # 10.28.0: Menüs – Java-Spieler bekommen native Paper-Dialoge, Truhenmenüs bleiben der Rückfall. Bedrock nutzt Formulare.
 menus:
   java-dialogs: true

@@ -1,3 +1,7 @@
+## Panel 5.22.0 und Admin Suite 10.29.0
+
+Eigene Server-Website aus dem Plugin: Minecraft-Design für Handy, Tablet und Desktop, Deutsch/Englisch automatisch, Live-Spieler mit Geräten, Status, Statistiken, News, Banner, Geschichte, Galerie, eigene Reiter, eigenes HTML und KI. Bearbeiten mit Vorschau in App und Webpanel, Port und Domain einstellbar. [Update-Anleitung](UPDATE-5.22.0.md)
+
 ## Panel 5.21.2 und Admin Suite 10.28.2
 
 2D-Karte und Texturen der Weltansicht erscheinen jetzt auch in der App. [Update-Anleitung](UPDATE-5.21.2.md)

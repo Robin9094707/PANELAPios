@@ -276,6 +276,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     CommandVisibility commandVisibility;
     WorldViewer worldViewer;
     PlayerSkins playerSkins;
+    /** 10.29.0: öffentliche Server-Website auf eigenem Port. */
+    PublicWebsite website;
     IdentitySignals identitySignals;
     Automations automations;
     PublicChatAssistant publicChatAssistant;
@@ -568,6 +570,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         playerSkins = new PlayerSkins(this);
         try { worldViewer = new WorldViewer(this); worldViewer.start(); }
         catch (Exception error) { worldViewer = null; getLogger().warning("Weltansicht konnte nicht geladen werden: " + error.getMessage()); }
+        try { website = new PublicWebsite(this); website.start(); }
+        catch (Exception error) { website = null; getLogger().warning("Website konnte nicht geladen werden; vorhandene Dateien bleiben erhalten: " + error.getMessage()); }
         try { appApi = new AppApiManager(this); appApi.reload(); } catch (Exception error) { getLogger().warning("Optionale App-API bleibt aus: " + error.getClass().getSimpleName()); }
         // 10.28.0: panel accounts that are deactivated or paused also lose their Suite admin rights in the game.
         Bukkit.getScheduler().runTaskTimer(this, () -> { if (adminAccess != null) try { adminAccess.refreshPanelSuspension(); } catch (RuntimeException ignored) { } }, 60L, 100L);
@@ -586,6 +590,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (joinShield != null) joinShield.stop();
         if (liveMode != null) liveMode.stop();
         if (worldViewer != null) worldViewer.stop();
+        if (website != null) website.stop();
         if (adminLog != null) adminLog.stop();
         EmergencyRestartNotice.stopped(this);
         appChat.stop();
@@ -862,6 +867,10 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             return true;
         }
         if (rootCommand.equals("simplexlive")) { if (liveMode == null) sender.sendMessage(prefix() + "Live-Modus nicht verfügbar."); else liveMode.command(sender, args); return true; }
+        if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "website", "webseite", "homepage")) {
+            if (website == null) { sender.sendMessage(prefix() + "Website nicht geladen."); return true; }
+            return website.command(sender, Arrays.copyOfRange(args, 1, args.length));
+        }
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "notfallbann", "emergencyban", "botwelle", "joinshield", "beitrittsschutz")) {
             if (joinShield == null) { sender.sendMessage(prefix() + "Beitrittsschutz nicht geladen."); return true; }
             return joinShield.command(sender, Arrays.copyOfRange(args, 1, args.length));
@@ -1951,6 +1960,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if(root.equals("simplexignore")) return playerMutes == null || !(sender instanceof Player player) ? List.of() : playerMutes.complete(player, args);
         if(root.equals("simplexchat")) return chatSilence == null ? List.of() : chatSilence.complete(sender, args);
         if(root.equals("simplexlive")) return liveMode == null || !(sender instanceof Player lp) || !liveMode.allowed(lp) ? List.of() : liveMode.complete(args);
+        if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"website","webseite","homepage"))return website==null||!has(sender,"simplexadminsuite.website")?List.of():website.complete(Arrays.copyOfRange(args,1,args.length));
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"notfallbann","emergencyban","botwelle","joinshield","beitrittsschutz"))return joinShield==null||!has(sender,"simplexadminsuite.joinshield")?List.of():joinShield.complete(Arrays.copyOfRange(args,1,args.length));
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"live"))return liveMode==null||!(sender instanceof Player lp2)||!liveMode.allowed(lp2)?List.of():liveMode.complete(Arrays.copyOfRange(args,1,args.length));
         if(root.equals("simplexprofile")) return args.length==1?filter(List.of("settings","history","stats","feedback"),args[0]):List.of();
@@ -1994,7 +2004,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (!has(sender, "simplexadminsuite.admin")) return Collections.emptyList();
         if (moderationControl != null) { List<String> suggestions = moderationControl.complete(sender, args); if (suggestions != null) return suggestions; }
         if (args.length >= 1 && args[0].equalsIgnoreCase("app")) return args.length == 2 ? filter(Arrays.asList("status", "enable", "disable", "reload", "create", "user", "users", "setup", "keys", "revoke", "domain", "address", "fingerprint", "owner-reset", "user-reset", "owner-transfer", "unlock", "recovery", "rename", "user-enable", "user-disable", "user-logout", "public-name"), args[1]) : Collections.emptyList();
-        if (args.length == 1) return filter(Arrays.asList("notfallbann", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
+        if (args.length == 1) return filter(Arrays.asList("notfallbann", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2 && Set.of("adminrights","checkban","checkmute","xraybait").contains(sub)) return filter(database.names(), args[1]);
         if (args.length == 2 && sub.equals("watch")) {
@@ -9585,6 +9595,45 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         PlayerProfile profile = database == null ? null : database.get(id);
         return profile != null && profile.firstSeen > 0 && System.currentTimeMillis() - profile.firstSeen >= hours * 3_600_000L;
     }
+    /** 10.29.0: platform, system and model of an online player for the public website (server thread). */
+    Map<String, String> websiteDevice(Player player) {
+        PlayerProfile profile = database == null ? null : database.get(player.getUniqueId());
+        ConnectionClient client = profile == null ? null : profile.liveClient;
+        boolean bedrock = isBedrockClient(player) || client != null && client.bedrock;
+        if (!bedrock) return Map.of("platform", "java", "system", "Java", "model", "");
+        String os = client != null ? client.os() : profile != null ? Objects.toString(profile.clientDevice, "") : "";
+        String model = client != null ? client.model() : profile != null ? Objects.toString(profile.currentDeviceModel, "") : "";
+        return Map.of("platform", "bedrock", "system", websiteSystem(os), "model", model == null ? "" : model.length() > 60 ? model.substring(0, 60) : model);
+    }
+
+    static String websiteSystem(String os) {
+        String s = os == null ? "" : os.toUpperCase(Locale.ROOT).replace(' ', '_');
+        if (s.contains("IOS") || s.contains("IPHONE") || s.contains("IPAD")) return "iOS";
+        if (s.contains("ANDROID") || s.contains("GOOGLE")) return "Android";
+        if (s.contains("AMAZON") || s.contains("FIRE")) return "Fire OS";
+        if (s.contains("XBOX")) return "Xbox";
+        if (s.contains("PS4") || s.contains("PS5") || s.contains("PLAYSTATION") || s.contains("ORBIS")) return "PlayStation";
+        if (s.contains("NX") || s.contains("SWITCH") || s.contains("NINTENDO")) return "Switch";
+        if (s.contains("WIN") || s.contains("UWP")) return "Windows";
+        if (s.contains("OSX") || s.contains("MAC")) return "macOS";
+        if (s.contains("LINUX")) return "Linux";
+        return "Bedrock";
+    }
+
+    /** 10.29.0: public community numbers for the website (server thread, every 5 minutes). */
+    Map<String, Object> websiteCommunityStats() {
+        if (database == null) return Map.of();
+        long now = System.currentTimeMillis(), play = 0;
+        int total = 0, new24 = 0, active7 = 0, sessions = 0;
+        for (PlayerProfile p : database.sortedProfiles()) {
+            ServerStatistics.Profile v = p.statisticsSnapshot();
+            total++; play += v.play(); sessions += v.sessions();
+            if (v.firstSeen() >= now - 86_400_000L) new24++;
+            if (v.lastSeen() >= now - 7 * 86_400_000L) active7++;
+        }
+        return appMap("players", total, "newToday", new24, "active7d", active7, "playHours", play / 3_600_000L, "sessions", sessions);
+    }
+
     UUID resolveProfileUuid(String name) { PlayerProfile profile = database == null ? null : database.find(name); return profile == null ? null : profile.uuid; }
     static List<String> filterStatic(Collection<String> values, String prefix) { String p = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT); return values.stream().filter(v -> v.toLowerCase(Locale.ROOT).startsWith(p)).sorted(String.CASE_INSENSITIVE_ORDER).limit(80).collect(Collectors.toList()); }
     void discordAdminAlert(String message) { if (discordBot != null) try { discordBot.adminUpdateAlert(message); } catch (RuntimeException ignored) { } }

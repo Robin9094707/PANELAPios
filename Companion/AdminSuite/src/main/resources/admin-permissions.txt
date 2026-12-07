@@ -349,3 +349,4 @@ simplexadminsuite.commands.admin
 simplexadminsuite.tickets.staff
 simplexadminsuite.live
 simplexadminsuite.joinshield
+simplexadminsuite.website

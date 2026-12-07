@@ -1,6 +1,6 @@
 name: SimplexAdminSuite
 main: eu.simplexsmp.adminsuite.SimplexAdminSuite
-version: 10.28.2
+version: 10.29.0
 api-version: '26.2'
 author: RJ
 website: https://simplexsmp.eu
@@ -263,6 +263,12 @@ permissions:
   simplexadminsuite.live:
     description: Eigenen Live-Modus schalten (Staff-Meldungen, Tickets, optional Chat stumm).
     default: op
+  simplexadminsuite.website:
+    description: Öffentliche Website steuern (/sas website an|aus|port|veröffentlichen).
+    default: op
+  simplexadminsuite.website.hidden:
+    description: Auf der öffentlichen Website nie als online angezeigt (zählt auch nicht mit).
+    default: false
   simplexadminsuite.joinshield:
     description: Beitrittsschutz und Notfallbann (/sas notfallbann) bedienen und Meldungen erhalten.
     default: op
@@ -275,6 +281,7 @@ permissions:
     children:
       simplexadminsuite.live: true
       simplexadminsuite.joinshield: true
+      simplexadminsuite.website: true
       simplexadminsuite.bluemap: true
       simplexadminsuite.clientcheck: true
       simplexadminsuite.clientcheck.alerts: true
