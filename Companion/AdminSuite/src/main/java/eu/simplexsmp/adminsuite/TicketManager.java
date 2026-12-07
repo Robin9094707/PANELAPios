@@ -167,6 +167,7 @@ final class TicketManager implements Listener {
         p.sendMessage(line);
     }
     private void notifyStaff(Player staff,long id,String text){
+        if(plugin.liveQuiet(staff))return; // 10.28.0 Live-Modus
         staff.sendMessage(text);
         if(!plugin.isBedrockClient(staff))staff.sendMessage(Component.text(t(staff,"[Ticket öffnen]","[Open ticket]")).color(NamedTextColor.AQUA).clickEvent(ClickEvent.runCommand("/ticket view "+id)));
         else staff.sendMessage("§7/ticket view "+id);

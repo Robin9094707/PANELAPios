@@ -12,7 +12,8 @@ struct SuiteToolDirectoryView: View {
     var query = ""
     var embedded = false
     @State private var search = ""
-    @AppStorage("suite.tools.favorites.v1") private var favorites = "advertising,players,tickets,diagnostics,adminLog,histories"
+    @AppStorage("suite.tools.favorites.v1") private var favorites = SuiteToolPins.defaults
+    @State private var editingPins = false
     var selectedQuery: String { (embedded ? query : search).trimmingCharacters(in: .whitespacesAndNewlines) }
     var tools: [SuiteTool] {
         SuiteTool.allCases.filter { $0 != .overview && allowed($0) && $0.matches(selectedQuery)
@@ -26,12 +27,18 @@ struct SuiteToolDirectoryView: View {
     }
     var groups: [String] { var result: [String] = []; for tool in tools where !result.contains(tool.group) { result.append(tool.group) }; return result }
     var favoriteTools: [SuiteTool] {
-        favorites.split(separator: ",").compactMap { SuiteTool(rawValue: String($0)) }.filter { tools.contains($0) }
+        SuiteToolPins.decode(favorites).compactMap { SuiteTool(rawValue: $0) }.filter { tools.contains($0) }
     }
     var body: some View {
         if embedded { directoryContent } else {
             ScrollView { directoryContent }.panelScreen().navigationTitle("Admin-Werkzeuge")
                 .searchable(text: $search, prompt: "Alle Werkzeuge, Einstellungen & Funktionen")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(editingPins ? "Fertig" : "Anheften", systemImage: editingPins ? "checkmark" : "pin") { withAnimation(.snappy) { editingPins.toggle() } }
+                            .accessibilityIdentifier("suitePinEdit")
+                    }
+                }
                 .accessibilityIdentifier("suiteToolDirectory")
         }
     }
@@ -39,7 +46,7 @@ struct SuiteToolDirectoryView: View {
         LazyVStack(alignment: .leading, spacing: 18) {
             if selectedQuery.isEmpty {
                 if embedded {
-                    toolGroup("Schnellzugriffe", tools: favoriteTools)
+                    toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
                     NavigationLink {
                         SuiteToolDirectoryView(suite: suite, actions: actions, panel: panel, server: server, live: live, badges: badges)
                     } label: {
@@ -48,7 +55,11 @@ struct SuiteToolDirectoryView: View {
                     }.buttonStyle(.plain).accessibilityIdentifier("suiteAllTools")
                     SuiteBriefingCard(suite: suite)
                 } else {
-                    toolGroup("Schnellzugriffe", tools: favoriteTools)
+                    if editingPins {
+                        Label("Tippe auf eine Kachel, um sie oben anzuheften oder zu lösen. Mit den Pfeilen änderst du die Reihenfolge.", systemImage: "pin.fill")
+                            .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).card()
+                    }
+                    toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
                     ForEach(groups, id: \.self) { group in
                         toolGroup(group, tools: tools.filter { $0.group == group && !favoriteTools.contains($0) })
                     }
@@ -91,27 +102,46 @@ struct SuiteToolDirectoryView: View {
         }
         if tools.isEmpty && matches.isEmpty { ContentUnavailableView.search(text: selectedQuery) }
     }
-    @ViewBuilder func toolGroup(_ title: String, tools: [SuiteTool]) -> some View {
+    @ViewBuilder func toolGroup(_ title: String, tools: [SuiteTool], pinned: Bool = false) -> some View {
         if !tools.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Text(title).font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                     ForEach(tools) { tool in
+                        if editingPins { pinTile(tool, pinned: pinned) } else {
                         SuiteToolTile(title: tool.title, symbol: tool.symbol, tint: tool == .advertising ? .orange : Color.panelAccent, badge: badges[tool] ?? 0, identifier: "suiteTool-" + tool.id) {
                             SuiteToolDestination(suite: suite, tool: tool, actions: actions, panel: panel, server: server, live: live)
                         }.contextMenu {
-                            Button(favorites.split(separator: ",").contains(Substring(tool.rawValue)) ? "Favorit entfernen" : "Als Favorit merken", systemImage: "star") { toggle(tool) }
+                            Button(SuiteToolPins.isPinned(favorites, tool.rawValue) ? "Lösen" : "Anheften", systemImage: "pin") { toggle(tool) }
                             Button("Kurzbefehle-Link kopieren", systemImage: "link") { Clipboard.copy(SuiteLaunchRequest(tool: tool, connection: suite.connection.id).url.absoluteString) }
+                        }
                         }
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).card()
         }
     }
-    func toggle(_ tool: SuiteTool) {
-        var values = favorites.split(separator: ",").map(String.init)
-        if values.contains(tool.rawValue) { values.removeAll { $0 == tool.rawValue } } else { values.append(tool.rawValue) }
-        favorites = values.joined(separator: ",")
+    func toggle(_ tool: SuiteTool) { withAnimation(.snappy) { favorites = SuiteToolPins.toggle(favorites, tool.rawValue) } }
+    /// 5.21.0: edit mode tile – tap pins or unpins, arrows reorder the pinned row.
+    @ViewBuilder private func pinTile(_ tool: SuiteTool, pinned: Bool) -> some View {
+        let isPinned = SuiteToolPins.isPinned(favorites, tool.rawValue)
+        HStack(spacing: 8) {
+            Button { toggle(tool) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: tool.symbol).font(.title3).foregroundStyle(Color.panelAccent).frame(width: 28)
+                    Text(tool.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Image(systemName: isPinned ? "pin.fill" : "pin").foregroundStyle(isPinned ? .orange : .secondary)
+                }.padding(12).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                    .background(Color.panelAccent.opacity(isPinned ? 0.18 : 0.06), in: RoundedRectangle(cornerRadius: 14))
+            }.buttonStyle(.plain).accessibilityIdentifier("suitePin-" + tool.id)
+            if pinned {
+                VStack(spacing: 4) {
+                    Button { withAnimation(.snappy) { favorites = SuiteToolPins.move(favorites, tool.rawValue, by: -1) } } label: { Image(systemName: "chevron.up") }
+                    Button { withAnimation(.snappy) { favorites = SuiteToolPins.move(favorites, tool.rawValue, by: 1) } } label: { Image(systemName: "chevron.down") }
+                }.buttonStyle(.borderless).font(.caption.bold())
+            }
+        }
     }
 }
 
@@ -156,6 +186,10 @@ struct SuiteToolDestination: View {
             case .accountTransfer: SuiteAccountTransferView(suite: suite)
             case .serverUpdater: SuiteServerUpdaterView(suite: suite)
             case .antiLag: SuiteAntiLagView(suite: suite)
+            case .worldViewer: SuiteWorldViewerView(suite: suite)
+            case .joinShield: SuiteJoinShieldView(suite: suite)
+            case .liveMode: SuiteLiveModeView(suite: suite)
+            case .commandVisibility: SuiteCommandVisibilityView(suite: suite)
             case .serverEvents: SuiteServerEventsView(suite: suite)
             case .assistant: SuiteAIAssistantView(suite: suite, panel: panel, server: server)
             case .diagnostics: SuiteDiagnosticsView(suite: suite)

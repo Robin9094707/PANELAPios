@@ -216,7 +216,7 @@ struct SuitePlayerView: View {
         List {
             Section {
                 HStack(spacing: 14) {
-                    SuitePlayerAvatar(row: current, size: 56, platformOverride: resolved ?? PlayerPlatform.resolve(current))
+                    SuiteLiveSkinView(suite: suite, player: player, row: current, platform: resolved ?? PlayerPlatform.resolve(current))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(name).font(.title2.bold()).textSelection(.enabled)
                         Label(current["online"].bool ? "Online" : "Offline", systemImage: "circle.fill").font(.caption).foregroundStyle(current["online"].bool ? .green : .secondary)
@@ -224,16 +224,19 @@ struct SuitePlayerView: View {
                         SuitePlayerBadges(row: current)
                     }
                 }.padding(.vertical, 4)
-                CopyButton(text: name, title: "Spielername kopieren")
-                CopyButton(text: player, title: "UUID kopieren")
-                LabeledContent("Client", value: current["client"].string)
-                if !current["brand"].string.isEmpty { SuiteDetailRow(title: "Client-Brand (Selbstangabe)", value: current["brand"].string) }
+                // 5.21.0: the essentials stay visible, everything else folds into "Details" – less clutter.
                 LabeledContent("Plattform", value: (resolved ?? PlayerPlatform.resolve(current)).title)
                 SuiteDetailRow(title: current["online"].bool ? "Aktuelles Gerät" : "Letztes Gerät", value: SuitePlayerPresentation.device(current)).accessibilityIdentifier("player-device")
                 if let date = SuitePlayerPresentation.date(current["lastSeen"]), !current["online"].bool { LabeledContent("Zuletzt online") { Text(SuiteGermanTime.text(date)) } }
-                if !current["version"].string.isEmpty { LabeledContent("Spielversion", value: current["version"].string) }
-                LabeledContent("Simplex Points", value: current["points"].string)
                 LabeledContent("Warnungen", value: current["warnings"].string)
+                DisclosureGroup("Details") {
+                    CopyButton(text: name, title: "Spielername kopieren")
+                    CopyButton(text: player, title: "UUID kopieren")
+                    LabeledContent("Client", value: current["client"].string)
+                    if !current["brand"].string.isEmpty { SuiteDetailRow(title: "Client-Brand (Selbstangabe)", value: current["brand"].string) }
+                    if !current["version"].string.isEmpty { LabeledContent("Spielversion", value: current["version"].string) }
+                    LabeledContent("Simplex Points", value: current["points"].string)
+                }
             }
             SuitePlayerToolGrid(suite: suite, player: player, name: name, current: current, actions: actions, selection: $openTool)
             quickActionSection

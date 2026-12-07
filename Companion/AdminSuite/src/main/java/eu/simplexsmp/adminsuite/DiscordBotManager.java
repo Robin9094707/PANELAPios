@@ -195,6 +195,15 @@ final class DiscordBotManager {
         commands.add(tickets.command());
         commands.add(onlineCommand());
         commands.add(accessLockCommand());
+        // 10.28.0: Notfallbann / Beitrittsschutz and a world overview for admins.
+        commands.add(mapOf("name","notfallbann","description","Bot-Welle stoppen: Notfallbann, IP-Limit und Scans","type",1,"default_member_permissions","0","options",List.of(
+            mapOf("type",1,"name","status","description","Notfallbann, gesperrte IPs, geteilte Verbindungen und Live-Modus anzeigen"),
+            mapOf("type",1,"name","start","description","Neue Konten der letzten Minuten bannen und neue Konten abweisen","options",List.of(
+                mapOf("type",4,"name","minuten","description","Dauer in Minuten (Standard aus der Config)","required",false,"min_value",1,"max_value",1440))),
+            mapOf("type",1,"name","verlaengern","description","Laufenden Notfallbann verlängern","options",List.of(
+                mapOf("type",4,"name","minuten","description","Zusätzliche Minuten","required",false,"min_value",1,"max_value",1440))),
+            mapOf("type",1,"name","stop","description","Notfallbann vorzeitig beenden und alle freigeben"))));
+        commands.add(mapOf("name","weltinfo","description","Welten und Spielerpositionen (nur Admins)","type",1,"default_member_permissions","0"));
         DiscordCommandSchema.validate(commands);
         return commands;
     }
@@ -241,6 +250,48 @@ final class DiscordBotManager {
             editOriginal(token,DiscordAdminController.Reply.ok(String.valueOf(result.get("title")),String.valueOf(result.get("description"))+"\n\n"+locks.describe(uuid),"Rechte-Sperren"));
         }catch(Exception e){editOriginal(token,DiscordAdminController.Reply.error("Nicht ausgeführt: "+e.getMessage()));}});
     }
+    /** 10.28.0: /notfallbann and /weltinfo – same services as app, web panel and /sas notfallbann. */
+    private void shieldInteraction(String id,String token,String name,Map<String,Object> data,Access permission,String userId,String displayName){
+        String action=name.equals("weltinfo")?"welt":subcommand(data.get("options"));
+        boolean read=action.equals("status")||action.equals("welt");
+        if(!read&&permission!=Access.FULL){respondReply(id,token,DiscordAdminController.Reply.error("Voller Discord-Adminzugriff erforderlich."),true);return;}
+        if(!acceptCooldown(userId)){respondReply(id,token,DiscordAdminController.Reply.error("Bitte kurz warten."),true);return;}
+        deferInteraction(id,token,false);
+        plugin.runAdminTask(()->{try{
+            String actor="Discord/"+displayName+" ("+userId+")";
+            if(action.equals("welt")){
+                StringBuilder b=new StringBuilder();
+                for(org.bukkit.World w:org.bukkit.Bukkit.getWorlds()){
+                    List<String> names=new ArrayList<>();
+                    for(org.bukkit.entity.Player p:w.getPlayers()){if(plugin.discordAdminHidden(p))continue;var l=p.getLocation();names.add(escapeMarkdown(p.getName())+" `"+l.getBlockX()+" "+l.getBlockY()+" "+l.getBlockZ()+"`");}
+                    b.append("**").append(escapeMarkdown(w.getName())).append("** · ").append(names.size()).append(" Spieler\n");
+                    for(String n:names.subList(0,Math.min(15,names.size())))b.append("• ").append(n).append('\n');
+                    if(b.length()>3500)break;
+                }
+                editOriginal(token,new DiscordAdminController.Reply("Welten",b.length()==0?"Keine Welten geladen.":b.toString(),0x57F287,List.of(),"Karte & 3D: App oder Webpanel → Weltansicht"));return;
+            }
+            JoinShield shield=plugin.joinShield;if(shield==null)throw new IllegalArgumentException("Beitrittsschutz nicht geladen");
+            Integer minutes=null;String raw=optionText(data.get("options"),"minuten");if(!raw.isBlank())minutes=Integer.parseInt(raw);
+            switch(action){
+                case "start"->shield.startEmergency(actor,minutes==null?shield.defaultBanMinutes():minutes,shield.defaultWindowMinutes(),false,true,"Discord");
+                case "verlaengern"->shield.extendEmergency(actor,minutes==null?15:minutes);
+                case "stop"->shield.stopEmergency(actor);
+                default->{}
+            }
+            Map<String,Object> st=shield.status();
+            StringBuilder b=new StringBuilder();
+            if(st.get("emergency") instanceof Map<?,?> e){long until=((Number)e.get("until")).longValue()/1000;
+                b.append("🚨 **Notfallbann aktiv** bis <t:").append(until).append(":t> (<t:").append(until).append(":R>) · ").append(((List<?>)e.get("accounts")).size()).append(" Konten gebannt\n");}
+            else b.append("✅ Kein Notfallbann aktiv.\n");
+            Map<?,?> set=(Map<?,?>)st.get("settings");
+            b.append("IP-Limit: ").append(Boolean.TRUE.equals(set.get("ipLimit"))?set.get("maxPerIp")+" Konten je IP":"aus").append(" · Notfall-Scan: ").append(Boolean.TRUE.equals(set.get("scan"))?"an":"aus").append('\n');
+            b.append("Für neue Konten gesperrte IPs: ").append(((List<?>)st.get("ipLocks")).size()).append(" · Ausgeschlossene IPs: ").append(st.get("excludedIps")).append('\n');
+            for(Object o:(List<?>)st.get("sharedConnections")){Map<?,?> c=(Map<?,?>)o;b.append("• ").append(c.get("ip")).append(": ").append(c.get("count")).append(" online").append(Boolean.TRUE.equals(c.get("ignored"))?" (ausgeschlossen)":"").append('\n');if(b.length()>3000)break;}
+            if(plugin.liveMode!=null){var live=plugin.liveMode.overview();if(!live.isEmpty())b.append("\n🔴 Live-Modus: ").append(live.stream().map(m->escapeMarkdown(String.valueOf(m.get("name")))).collect(java.util.stream.Collectors.joining(", ")));}
+            String title=switch(action){case "start"->"Notfallbann gestartet";case "stop"->"Notfallbann beendet";case "verlaengern"->"Notfallbann verlängert";default->"Beitrittsschutz";};
+            editOriginal(token,new DiscordAdminController.Reply(title,b.toString(),action.equals("status")?0x5865F2:0xED4245,List.of(),"Im Spiel: /sas notfallbann"));
+        }catch(Exception e){editOriginal(token,DiscordAdminController.Reply.error("Nicht ausgeführt: "+e.getMessage()));}});
+    }
     private boolean featureJob(Runnable action){try{featureExecutor.execute(action);return true;}catch(java.util.concurrent.RejectedExecutionException e){lastError="Discord feature queue full";diagnostics.failure("feature queue", "Queue full or stopped; retry shortly");return false;}}
     private void featureReplyJob(String token,Runnable action){if(!featureJob(action))editOriginal(token,new DiscordAdminController.Reply("Service busy","Please try again in a moment.",0xFEE75C,List.of(),""));}
     private HttpResponse<String> featureRequest(String method,String path,String payload)throws Exception{
@@ -255,7 +306,7 @@ final class DiscordBotManager {
     private static String subcommand(Object options){if(options instanceof List<?> l&&!l.isEmpty()&&l.get(0) instanceof Map<?,?> m)return string(m.get("name"));return "";}
     @SuppressWarnings("unchecked") private boolean featureInteraction(Map<String,Object> interaction,Map<String,Object> data,int type){
         String name=string(data.get("name")),custom=string(data.get("custom_id"));
-        if(!Set.of("link","unlink","serverstats","accountadmin","language","devices","announcement","chatnotice","shop","myaccount","quicknote","rechtesperre").contains(name)&&!custom.startsWith("saslink:")&&!custom.startsWith("saschatnotice:"))return false;
+        if(!Set.of("link","unlink","serverstats","accountadmin","language","devices","announcement","chatnotice","shop","myaccount","quicknote","rechtesperre","notfallbann","weltinfo").contains(name)&&!custom.startsWith("saslink:")&&!custom.startsWith("saschatnotice:"))return false;
         String id=string(interaction.get("id")),token=string(interaction.get("token")),channel=string(interaction.get("channel_id"));
         Map<String,Object> member=interaction.get("member") instanceof Map?(Map<String,Object>)interaction.get("member"):Map.of();
         Map<String,Object> user=member.get("user") instanceof Map?(Map<String,Object>)member.get("user"):Map.of();String userId=string(user.get("id"));
@@ -269,6 +320,11 @@ final class DiscordBotManager {
             respondReply(id,token,new DiscordAdminController.Reply("Private chat feedback",feedback,0xFEE75C,List.of(),""),true);return true;
         }
         Access permission=access(member,userId,channel);
+        if(type==2&&(name.equals("notfallbann")||name.equals("weltinfo"))){
+            if(permission==Access.NONE){respondReply(id,token,DiscordAdminController.Reply.error("Du bist für die Discord-Administration nicht freigegeben."),true);return true;}
+            String display=string(member.get("nick"));if(display.isBlank())display=string(user.get("global_name"));if(display.isBlank())display=string(user.get("username"));
+            shieldInteraction(id,token,name,data,permission,userId,display);return true;
+        }
         if(type==2&&name.equals("rechtesperre")){
             if(permission==Access.NONE){respondReply(id,token,DiscordAdminController.Reply.error("Du bist für die Discord-Administration nicht freigegeben."),true);return true;}
             String display=string(member.get("nick"));if(display.isBlank())display=string(user.get("global_name"));if(display.isBlank())display=string(user.get("username"));

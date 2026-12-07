@@ -347,3 +347,5 @@ simplexadminsuite.community.admin
 simplexadminsuite.commands.admin
 
 simplexadminsuite.tickets.staff
+simplexadminsuite.live
+simplexadminsuite.joinshield

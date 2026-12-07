@@ -112,6 +112,18 @@ final class IdentitySignals implements Listener {
         }
     }
 
+    /** 10.28.0: most recently seen skin texture of a player (also for offline players), or "". */
+    String lastTexture(UUID id) {
+        Map<String, Long> history = skins.get(id);
+        if (history == null) return "";
+        synchronized (history) {
+            String last = "";
+            long best = -1;
+            for (var e : history.entrySet()) if (e.getValue() >= best) { best = e.getValue(); last = e.getKey(); }
+            return last;
+        }
+    }
+
     /** Texture id of the current skin (last path segment of the Mojang texture URL), or "". */
     static String skinTexture(Player player) {
         try {

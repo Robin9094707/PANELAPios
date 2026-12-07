@@ -106,7 +106,7 @@ final class StaffChat {
 
     void notifyInGame(String message) {
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (plugin.has(player, "simplexadminsuite.staffchat") && Boolean.TRUE.equals(notifications(player.getUniqueId()).get("enabled"))) {
+            if (plugin.has(player, "simplexadminsuite.staffchat") && !plugin.liveQuiet(player) && Boolean.TRUE.equals(notifications(player.getUniqueId()).get("enabled"))) {
                 player.sendMessage(plugin.playerUiText(player, message));
             }
         }

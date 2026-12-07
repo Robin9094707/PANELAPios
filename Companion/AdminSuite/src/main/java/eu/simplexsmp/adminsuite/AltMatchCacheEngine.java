@@ -28,6 +28,8 @@ import java.util.UUID;
  */
 final class AltMatchCacheEngine {
     private static final long DAY_MILLIS = 86_400_000L;
+    /** Experimental hints alone (skin, network, switch) must be at least this strong before they are shown. */
+    static final int EXPERIMENTAL_ONLY_MINIMUM = 45;
 
     private AltMatchCacheEngine() { }
 
@@ -55,11 +57,13 @@ final class AltMatchCacheEngine {
                 Score score = score(one, two, cascadeThreshold, now);
                 if (score.points <= 0) continue;
 
+                // 10.28.0: only strong identity edges and direct matches with real evidence join a group.
+                // Weak or purely experimental edges no longer chain unrelated players together (A↔B↔C).
+                boolean displayable = score.safeForCascade || score.points >= threshold && (score.core || score.points >= EXPERIMENTAL_ONLY_MINIMUM);
+                if (!displayable) continue;
                 forensicGraph.union(first, second);
                 linkedPairs++;
                 if (score.safeForCascade) strongGraph.union(first, second);
-
-                if (score.points < threshold) continue;
                 acceptedPairs++;
                 accumulators.get(one.uuid).add(new Match(two.uuid, two.name, score.points, score.level, score.evidence, score.safeForCascade));
                 accumulators.get(two.uuid).add(new Match(one.uuid, one.name, score.points, score.level, score.evidence, score.safeForCascade));
@@ -174,7 +178,8 @@ final class AltMatchCacheEngine {
         boolean confirmed = safe && points >= 95;
         String level = confirmed ? "BESTÄTIGT" : points >= 70 ? "STARK" : points >= 45 ? "WAHRSCHEINLICH"
                 : points >= 25 ? "SCHWACH" : "HINWEIS";
-        return new Score(points, level, Collections.unmodifiableList(evidence), safe);
+        boolean core = evidence.stream().anyMatch(text -> !text.contains("experimentell"));
+        return new Score(points, level, Collections.unmodifiableList(evidence), safe, core);
     }
 
     private static String sharedNetwork(Map<String, Long> first, Map<String, Long> second) {
@@ -377,8 +382,10 @@ final class AltMatchCacheEngine {
         private final String level;
         private final List<String> evidence;
         private final boolean safeForCascade;
+        private final boolean core;
 
-        private Score(int points, String level, List<String> evidence, boolean safeForCascade) {
+        private Score(int points, String level, List<String> evidence, boolean safeForCascade, boolean core) {
+            this.core = core;
             this.points = points;
             this.level = level;
             this.evidence = evidence;

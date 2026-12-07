@@ -30,7 +30,7 @@ subprocess.run(command,check=True)
 version=next(line.split(':',1)[1].strip() for line in (root/'src/main/resources/plugin.yml').read_text().splitlines() if line.startswith('version:'))
 jar=root/f'target/SimplexAdminSuite-{version}.jar'
 with zipfile.ZipFile(jar,'w',zipfile.ZIP_DEFLATED) as archive:
-    archive.writestr('META-INF/MANIFEST.MF',f'Manifest-Version: 1.0\r\nImplementation-Title: Simplex Admin Suite\r\nImplementation-Version: {version}\r\nBuilt-Against: Paper 26.3.build.258-stable\r\n\r\n')
+    archive.writestr('META-INF/MANIFEST.MF',f'Manifest-Version: 1.0\r\nImplementation-Title: Simplex Admin Suite\r\nImplementation-Version: {version}\r\nBuilt-Against: Paper 26.3.build.273-stable\r\n\r\n')
     with zipfile.ZipFile(cache/'sqlite-jdbc-3.54.1.0.jar') as sqlite:
         for name in sqlite.namelist():
             if name.startswith('org/sqlite/native/') and not any(name.startswith('org/sqlite/native/'+platform+'/') for platform in ['Linux/x86_64','Linux/aarch64','Linux-Musl/x86_64','Linux-Musl/aarch64','Windows/x86_64','Windows/aarch64','Mac/x86_64','Mac/aarch64']): continue

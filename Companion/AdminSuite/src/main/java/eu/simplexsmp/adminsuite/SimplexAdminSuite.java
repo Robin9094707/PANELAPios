@@ -270,6 +270,12 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     PlayerMutes playerMutes;
     ServerUpdater serverUpdater;
     SmartAntiLag antiLag;
+    /** 10.28.0 */
+    JoinShield joinShield;
+    LiveMode liveMode;
+    CommandVisibility commandVisibility;
+    WorldViewer worldViewer;
+    PlayerSkins playerSkins;
     IdentitySignals identitySignals;
     Automations automations;
     PublicChatAssistant publicChatAssistant;
@@ -552,7 +558,19 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         try { startBanCenter(); } catch (Exception error) { getLogger().warning("Bann-Zentrale konnte nicht geladen werden: " + error.getMessage()); }
         Bukkit.getPluginManager().registerEvents(structures, this);
         structures.start();
+        register("simplexlive");
+        try { joinShield = new JoinShield(this); Bukkit.getPluginManager().registerEvents(joinShield, this); joinShield.start(); }
+        catch (Exception error) { joinShield = null; getLogger().warning("Beitrittsschutz konnte nicht geladen werden: " + error.getMessage()); }
+        try { liveMode = new LiveMode(this); Bukkit.getPluginManager().registerEvents(liveMode, this); liveMode.start(); }
+        catch (Exception error) { liveMode = null; getLogger().warning("Live-Modus konnte nicht geladen werden: " + error.getMessage()); }
+        try { commandVisibility = new CommandVisibility(this); Bukkit.getPluginManager().registerEvents(commandVisibility, this); commandVisibility.start(); }
+        catch (Exception error) { commandVisibility = null; getLogger().warning("Befehls-Sichtbarkeit konnte nicht geladen werden: " + error.getMessage()); }
+        playerSkins = new PlayerSkins(this);
+        try { worldViewer = new WorldViewer(this); worldViewer.start(); }
+        catch (Exception error) { worldViewer = null; getLogger().warning("Weltansicht konnte nicht geladen werden: " + error.getMessage()); }
         try { appApi = new AppApiManager(this); appApi.reload(); } catch (Exception error) { getLogger().warning("Optionale App-API bleibt aus: " + error.getClass().getSimpleName()); }
+        // 10.28.0: panel accounts that are deactivated or paused also lose their Suite admin rights in the game.
+        Bukkit.getScheduler().runTaskTimer(this, () -> { if (adminAccess != null) try { adminAccess.refreshPanelSuspension(); } catch (RuntimeException ignored) { } }, 60L, 100L);
         if (getConfig().getBoolean("ad-hub.enabled", getConfig().getBoolean("discord-ads.enabled", true))) startAdHub();
         getLogger().info("Simplex Admin Suite v" + getDescription().getVersion() + " wurde geladen. Bedrock-Forms: " + bedrockMenus.status());
         if(getConfig().getBoolean("startup.console-animation",true)) {
@@ -565,6 +583,9 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (adHub != null) { try { adHub.stop(); } catch (Throwable error) { getLogger().warning("Werbe-Zentrale konnte nicht sauber beendet werden: " + error.getClass().getSimpleName()); } }
         if (appApi != null) appApi.stop();
         structures.stop();
+        if (joinShield != null) joinShield.stop();
+        if (liveMode != null) liveMode.stop();
+        if (worldViewer != null) worldViewer.stop();
         if (adminLog != null) adminLog.stop();
         EmergencyRestartNotice.stopped(this);
         appChat.stop();
@@ -840,6 +861,12 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             sender.sendMessage(prefix() + "Admin authentication is required before commands can be used.");
             return true;
         }
+        if (rootCommand.equals("simplexlive")) { if (liveMode == null) sender.sendMessage(prefix() + "Live-Modus nicht verfügbar."); else liveMode.command(sender, args); return true; }
+        if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "notfallbann", "emergencyban", "botwelle", "joinshield", "beitrittsschutz")) {
+            if (joinShield == null) { sender.sendMessage(prefix() + "Beitrittsschutz nicht geladen."); return true; }
+            return joinShield.command(sender, Arrays.copyOfRange(args, 1, args.length));
+        }
+        if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "live")) { if (liveMode == null) sender.sendMessage(prefix() + "Live-Modus nicht verfügbar."); else liveMode.command(sender, Arrays.copyOfRange(args, 1, args.length)); return true; }
         if (Set.of("sas", "simplexadmin").contains(rootCommand) && args.length > 0 && is(args[0], "struktur", "structures"))
             return structures.command(sender, Arrays.copyOfRange(args, 1, args.length));
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && args[0].equalsIgnoreCase("powerbot") && powerBot != null)
@@ -1923,6 +1950,9 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             return connectionDiagnostics.complete(sender, Arrays.copyOfRange(args, 1, args.length));
         if(root.equals("simplexignore")) return playerMutes == null || !(sender instanceof Player player) ? List.of() : playerMutes.complete(player, args);
         if(root.equals("simplexchat")) return chatSilence == null ? List.of() : chatSilence.complete(sender, args);
+        if(root.equals("simplexlive")) return liveMode == null || !(sender instanceof Player lp) || !liveMode.allowed(lp) ? List.of() : liveMode.complete(args);
+        if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"notfallbann","emergencyban","botwelle","joinshield","beitrittsschutz"))return joinShield==null||!has(sender,"simplexadminsuite.joinshield")?List.of():joinShield.complete(Arrays.copyOfRange(args,1,args.length));
+        if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"live"))return liveMode==null||!(sender instanceof Player lp2)||!liveMode.allowed(lp2)?List.of():liveMode.complete(Arrays.copyOfRange(args,1,args.length));
         if(root.equals("simplexprofile")) return args.length==1?filter(List.of("settings","history","stats","feedback"),args[0]):List.of();
         if(root.equals("feedback")) return List.of();
         if(root.equals("ticket")) return tickets == null ? List.of() : tickets.complete(sender, args);
@@ -1964,7 +1994,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (!has(sender, "simplexadminsuite.admin")) return Collections.emptyList();
         if (moderationControl != null) { List<String> suggestions = moderationControl.complete(sender, args); if (suggestions != null) return suggestions; }
         if (args.length >= 1 && args[0].equalsIgnoreCase("app")) return args.length == 2 ? filter(Arrays.asList("status", "enable", "disable", "reload", "create", "user", "users", "setup", "keys", "revoke", "domain", "address", "fingerprint", "owner-reset", "user-reset", "owner-transfer", "unlock", "recovery", "rename", "user-enable", "user-disable", "user-logout", "public-name"), args[1]) : Collections.emptyList();
-        if (args.length == 1) return filter(Arrays.asList("struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
+        if (args.length == 1) return filter(Arrays.asList("notfallbann", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2 && Set.of("adminrights","checkban","checkmute","xraybait").contains(sub)) return filter(database.names(), args[1]);
         if (args.length == 2 && sub.equals("watch")) {
@@ -1991,6 +2021,23 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if(args.length==2) return filter(database.names(),args[1]);
             PlayerProfile target=args.length>=3?database.find(args[1]):null;
             if(args.length==3&&target!=null) return filter(new ArrayList<>(target.devices.keySet()),args[2]);
+        }
+        // 10.28.0: ban autocomplete – unban only offers banned accounts, /sas bans lift offers case ids and their accounts.
+        if (banCenter != null && has(sender, "simplexadminsuite.bans") || banCenter != null && has(sender, "simplexadminsuite.action.unban")) {
+            if (args.length == 2 && (sub.equals("unban") || sub.equals("ultraunban"))) return filter(banCenter.bannedNames(), args[1]);
+            if (sub.equals("bans") || sub.equals("banns")) {
+                if (args.length == 2) return filter(List.of("liste", "lift", "migration"), args[1]);
+                String op = args[1].toLowerCase(Locale.ROOT);
+                if ((op.equals("lift") || op.equals("aufheben")) && args.length == 3) {
+                    List<String> options = new ArrayList<>(banCenter.caseIds()); options.addAll(banCenter.bannedNames()); return filter(options, args[2]);
+                }
+                if ((op.equals("lift") || op.equals("aufheben")) && args.length == 4) {
+                    List<String> options = new ArrayList<>(); options.add("all"); options.addAll(banCenter.caseMembers(args[2])); return filter(options, args[3]);
+                }
+                if ((op.equals("liste") || op.equals("list")) && args.length == 3) return filter(banCenter.bannedNames(), args[2]);
+                if ((op.equals("migration") || op.equals("migrate")) && args.length == 3) return filter(List.of("status", "snapshot", "decide", "run", "disable"), args[2]);
+                return List.of();
+            }
         }
         List<String> expansionSuggestions = expansion.tabCompleteAdmin(sub, Arrays.copyOfRange(args, 1, args.length));
         if (!expansionSuggestions.isEmpty()) return expansionSuggestions;
@@ -3291,7 +3338,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
 
     private void notifyStaffReport(ReportCase report) {
         String text = prefix() + color("&cNeuer Report #" + report.id + " &7gegen &f" + report.targetName + " &7von &f" + report.reporterName + "&7. Kategorie: &e" + staffReportCategory(report.category));
-        for (Player player : Bukkit.getOnlinePlayers()) if (has(player, "simplexadminsuite.reports")) player.sendMessage(playerUiText(player, text));
+        for (Player player : Bukkit.getOnlinePlayers()) if (has(player, "simplexadminsuite.reports") && !liveQuiet(player)) player.sendMessage(playerUiText(player, text));
     }
 
     private void openReports(Player admin, int requestedPage) {
@@ -8827,10 +8874,12 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             }
             if (sub.equals("lift") || sub.equals("aufheben")) {
                 if (!has(sender, "simplexadminsuite.action.unban")) { sender.sendMessage(prefix() + "Keine Entbannberechtigung."); return true; }
-                if (args.length < 2) { sender.sendMessage(prefix() + "/sas bans lift <Fall-ID> [all|Spieler]"); return true; }
+                if (args.length < 2) { sender.sendMessage(prefix() + "/sas bans lift <Fall-ID|Spieler> [all|Spieler] – Tab schlägt aktive Fälle vor"); return true; }
                 String scope = args.length > 2 ? args[2] : "all"; String player = "";
                 if (!scope.equalsIgnoreCase("all")) { PlayerProfile p = database.find(scope); if (p == null) { sender.sendMessage(prefix() + "Spieler nicht gefunden."); return true; } player = p.uuid.toString(); }
-                Map<String, Object> r = banCenter.lift(sender.getName(), args[1], player, player.isEmpty(), "Befehl");
+                String caseId = banCenter.caseFor(args[1]);
+                if (caseId == null) { sender.sendMessage(prefix() + "Kein aktiver Bannfall für „" + args[1] + "“ gefunden."); return true; }
+                Map<String, Object> r = banCenter.lift(sender.getName(), caseId, player, player.isEmpty(), "Befehl");
                 sender.sendMessage(prefix() + "§a" + r.get("title") + ": §7" + r.get("description"));
                 return true;
             }
@@ -9528,6 +9577,25 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     }
 
     void openJavaAntiSpam(Player player) { if (player != null) openAntiSpam(player); }
+    // ---- 10.28.0 helpers for JoinShield, LiveMode, CommandVisibility and WorldViewer
+    boolean altIpExcluded(String ip) { return altDetection != null && altDetection.ipExclusions.contains(ip); }
+    int altIpExclusionCount() { return altDetection == null ? 0 : altDetection.ipExclusions.values().size(); }
+    /** True when the account is older than {@code hours} on this server (a "known" player rather than a fresh one). */
+    boolean knownPlayer(UUID id, int hours) {
+        PlayerProfile profile = database == null ? null : database.get(id);
+        return profile != null && profile.firstSeen > 0 && System.currentTimeMillis() - profile.firstSeen >= hours * 3_600_000L;
+    }
+    UUID resolveProfileUuid(String name) { PlayerProfile profile = database == null ? null : database.find(name); return profile == null ? null : profile.uuid; }
+    static List<String> filterStatic(Collection<String> values, String prefix) { String p = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT); return values.stream().filter(v -> v.toLowerCase(Locale.ROOT).startsWith(p)).sorted(String.CASE_INSENSITIVE_ORDER).limit(80).collect(Collectors.toList()); }
+    void discordAdminAlert(String message) { if (discordBot != null) try { discordBot.adminUpdateAlert(message); } catch (RuntimeException ignored) { } }
+    /** Staff notice in Minecraft; admins in Live mode do not get it. */
+    void staffAlert(String message, String permission) {
+        for (Player admin : Bukkit.getOnlinePlayers())
+            if ((has(admin, permission) || has(admin, "simplexadminsuite.admin")) && (adminSecurity == null || !adminSecurity.isLocked(admin)) && !liveQuiet(admin)) admin.sendMessage(color(message));
+    }
+    /** 10.28.0 Live mode: staff messages, tickets and alerts are held back for this admin. */
+    boolean liveQuiet(Player player) { return liveMode != null && player != null && liveMode.active(player.getUniqueId()); }
+
     void expansionAudit(String actor, UUID target, String action, String details) { if (menuAudio != null) menuAudio.hint(actor, action); if (audit != null) audit.log(actor, target, action, details); }
     String expansionLuckPermsPrefix(Player player) { return luckPerms == null ? "" : luckPerms.prefix(player); }
     String expansionLuckPermsSuffix(Player player) { return luckPerms == null ? "" : luckPerms.suffix(player); }
@@ -14120,7 +14188,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         private List<WatchEntry> sorted(){List<WatchEntry> out=new ArrayList<>(entries.values());out.sort(Comparator.comparingLong((WatchEntry e)->e.createdAt).reversed());return out;}
         private void notifyJoin(Player player){notifyStaff(player,"ist dem Server beigetreten");}
         private void notifyQuit(Player player){notifyStaff(player,"hat den Server verlassen");}
-        private void notifyStaff(Player player,String event){WatchEntry e=player==null?null:entries.get(player.getUniqueId());if(e==null)return;String text=plugin.color("&8[&eWatchlist&8] &f"+player.getName()+" &7"+event+". &8Grund: &f"+e.reason);for(Player admin:Bukkit.getOnlinePlayers())if(plugin.has(admin,"simplexadminsuite.watchlist")&&(plugin.adminSecurity==null||!plugin.adminSecurity.isLocked(admin)))admin.sendMessage(text);}
+        private void notifyStaff(Player player,String event){WatchEntry e=player==null?null:entries.get(player.getUniqueId());if(e==null)return;String text=plugin.color("&8[&eWatchlist&8] &f"+player.getName()+" &7"+event+". &8Grund: &f"+e.reason);for(Player admin:Bukkit.getOnlinePlayers())if(plugin.has(admin,"simplexadminsuite.watchlist")&&!plugin.liveQuiet(admin)&&(plugin.adminSecurity==null||!plugin.adminSecurity.isLocked(admin)))admin.sendMessage(text);}
         private String summary(){return size()+" Einträge";}
         private synchronized void save(){try{YamlConfiguration y=new YamlConfiguration();List<Map<String,Object>> list=new ArrayList<>();for(WatchEntry e:entries.values()){Map<String,Object> m=new LinkedHashMap<>();m.put("uuid",e.uuid.toString());m.put("name",e.lastKnownName);m.put("reason",e.reason);m.put("added-by",e.addedBy);m.put("created-at",e.createdAt);list.add(m);}y.set("entries",list);saveYamlAtomically(y,file);}catch(Exception error){plugin.getLogger().warning("Watchlist konnte nicht gespeichert werden: "+error.getMessage());}}
     }
@@ -14157,7 +14225,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         private int activeCount(){int count=0;for(UUID uuid:active)if(Bukkit.getPlayer(uuid)!=null)count++;return count;}
         private void notifyJoin(Player player){if(active(player))broadcastStaff("&8[&6Duty&8] &f"+player.getName()+" &7ist im Staff-Dienst wieder online.");}
         private void notifyQuit(Player player){if(active(player))broadcastStaff("&8[&6Duty&8] &f"+player.getName()+" &7ist im Staff-Dienst offline gegangen.");}
-        private void broadcastStaff(String message){String formatted=plugin.color(message);for(Player admin:Bukkit.getOnlinePlayers())if(plugin.has(admin,"simplexadminsuite.duty")&&(plugin.adminSecurity==null||!plugin.adminSecurity.isLocked(admin)))admin.sendMessage(formatted);}
+        private void broadcastStaff(String message){String formatted=plugin.color(message);for(Player admin:Bukkit.getOnlinePlayers())if(plugin.has(admin,"simplexadminsuite.duty")&&!plugin.liveQuiet(admin)&&(plugin.adminSecurity==null||!plugin.adminSecurity.isLocked(admin)))admin.sendMessage(formatted);}
         private String summary(){return activeCount()+" Staff online im Dienst";}
         private synchronized void save(){try{YamlConfiguration y=new YamlConfiguration();y.set("active",active.stream().map(UUID::toString).collect(Collectors.toList()));saveYamlAtomically(y,file);}catch(Exception error){plugin.getLogger().warning("Duty-Status konnte nicht gespeichert werden: "+error.getMessage());}}
     }
@@ -16849,6 +16917,14 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                 if (signals.enabled("client-random-id")) for (String random : copyHistory(profile.altClientRandomHistory).keySet()) randomUse.merge(random, 1, Integer::sum);
             }
             int maxShared = experimental ? signals.maxShared() : 0;
+            // 10.28.0: an IP used by very many accounts is a shared network, not a household.
+            int hubLimit = Math.max(3, plugin.getConfig().getInt("alt-detection.analysis.shared-ip-max-accounts", 12));
+            Map<String, Set<UUID>> ipAccounts = new HashMap<>();
+            for (PlayerProfile profile : profiles) for (String ip : copyHistory(profile.altIpHistory).keySet())
+                ipAccounts.computeIfAbsent(AltIpExclusions.canonical(ip), key -> new HashSet<>()).add(profile.uuid);
+            Set<String> hubs = new HashSet<>();
+            ipAccounts.forEach((ip, accounts) -> { if (accounts.size() > hubLimit) hubs.add(ip); });
+            ipExclusions.sharedNetworks(hubs);
             for (PlayerProfile profile : profiles) {
                 Map<String, Long> ips = rawIps?copyHistory(profile.altIpHistory):ipExclusions.evidence(profile.altIpHistory);
                 AltMatchCacheEngine.Experimental extra = null;
@@ -17671,12 +17747,9 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                 return matchesDirect(source, limit);
             }
             requestMatchCache(null);
-            List<UUID> component = cache.componentMembers.getOrDefault(source.uuid, Collections.singletonList(source.uuid));
-            int expected = Math.max(0, Math.min(component.size() - 1, limit == Integer.MAX_VALUE ? component.size() : limit));
-            List<AltMatch> result = new ArrayList<>(expected);
+            List<AltMatch> result = new ArrayList<>();
             int minimumScore = Math.max(1, plugin.getConfig().getInt("alt-detection.analysis.minimum-display-score", 25));
-            for (UUID candidateUuid : component) {
-                if (candidateUuid.equals(source.uuid)) continue;
+            for (UUID candidateUuid : displayedAltIds(cache, source.uuid)) {
                 PlayerProfile candidate = plugin.database.get(candidateUuid);
                 if (candidate == null || ignored(source, candidate)) continue;
                 AltMatch direct = score(source, candidate);
@@ -17688,6 +17761,21 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                     .thenComparing(match -> match.profile.name, String.CASE_INSENSITIVE_ORDER));
             if (limit == Integer.MAX_VALUE || result.size() <= limit) return result;
             return new ArrayList<>(result.subList(0, limit));
+        }
+
+        /**
+         * 10.28.0: an alt is shown only for a direct pair match (shared exact IP history, Bedrock identity,
+         * manual or verified link) or a chain of strong identity edges. IP chains across third accounts
+         * (A shares an IP with B, B with C) no longer make C appear as an alt of A.
+         */
+        private Set<UUID> displayedAltIds(AltMatchCacheEngine.Result cache, UUID source) {
+            Set<UUID> ids = new java.util.LinkedHashSet<>();
+            for (AltMatchCacheEngine.Match match : cache.matches.getOrDefault(source, List.of())) ids.add(match.targetUuid);
+            UUID root = cache.strongComponentRoots.get(source);
+            if (root != null) for (UUID member : cache.componentMembers.getOrDefault(source, List.of()))
+                if (root.equals(cache.strongComponentRoots.get(member))) ids.add(member);
+            ids.remove(source);
+            return ids;
         }
 
         private List<AltMatch> matchesDirect(PlayerProfile source, int limit) {
@@ -17781,10 +17869,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             AltMatchCacheEngine.Result cache = matchCache;
             if (cache == null) return matchesDirect(profile, Integer.MAX_VALUE).size();
             requestMatchCache(null);
-            List<UUID> members = cache.componentMembers.getOrDefault(profile.uuid, Collections.singletonList(profile.uuid));
             int count = 0;
-            for (UUID uuid : members) {
-                if (uuid.equals(profile.uuid)) continue;
+            for (UUID uuid : displayedAltIds(cache, profile.uuid)) {
                 PlayerProfile candidate = plugin.database.get(uuid);
                 if (candidate != null && !ignored(profile, candidate)) count++;
             }
@@ -18884,6 +18970,39 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                     "created", c.created, "until", c.until == Long.MAX_VALUE ? 0L : c.until, "permanent", c.until == Long.MAX_VALUE, "ip", c.ip, "ipExcluded", ipExcluded,
                     "ipBlocked", !c.ip.isBlank() && plugin.altDetection != null && plugin.altDetection.blockedIps.containsKey(c.ip),
                     "ultraGroups", c.ultraGroups, "accounts", c.members.size(), "alts", alts, "members", members);
+        }
+
+        /** 10.28.0: tab completion – case ids and banned account names, cached briefly because completion runs per keystroke. */
+        private volatile long completionAt;
+        private volatile Map<String, List<String>> completionCases = Map.of();
+        synchronized Map<String, List<String>> completionData() {
+            long now = System.currentTimeMillis();
+            if (now - completionAt < 5_000L) return completionCases;
+            Map<String, List<String>> out = new LinkedHashMap<>();
+            for (CaseView c : collect(now)) {
+                List<String> names = new ArrayList<>();
+                for (Member m : c.members.values()) if (m.name != null && !m.name.isBlank()) names.add(m.name);
+                out.put(c.id, names);
+            }
+            completionCases = out; completionAt = now;
+            return out;
+        }
+        List<String> bannedNames() {
+            Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            completionData().values().forEach(names::addAll);
+            return new ArrayList<>(names);
+        }
+        List<String> caseIds() { return new ArrayList<>(completionData().keySet()); }
+        /** Case id for an id or for the name of a banned account (first matching case). */
+        String caseFor(String idOrName) {
+            completionAt = 0;
+            for (var e : completionData().entrySet()) if (e.getKey().equalsIgnoreCase(idOrName)) return e.getKey();
+            for (var e : completionData().entrySet()) for (String n : e.getValue()) if (n.equalsIgnoreCase(idOrName)) return e.getKey();
+            return null;
+        }
+        List<String> caseMembers(String id) {
+            for (var e : completionData().entrySet()) if (e.getKey().equalsIgnoreCase(id)) return e.getValue();
+            return List.of();
         }
 
         Map<String, Object> overview(String filter, String query) {

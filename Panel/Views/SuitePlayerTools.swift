@@ -6,6 +6,7 @@ import SwiftUI
 enum SuitePlayerTool: String, Hashable, Identifiable, CaseIterable {
     case inventory, legacyInventory, snapshots, nbt, dossier, timeline, community, devices, homes
     case rights, legacyRights, commands, alts, powerBot, punish, chatSilence, antiLag, probe
+    case worldMap
     var id: String { rawValue }
 }
 
@@ -86,6 +87,9 @@ struct SuitePlayerToolGrid: View {
         if features.contains("smart-anti-lag-v1") {
             list.append(Tile(tool: .antiLag, title: "Anti-Lag", detail: "Verursacht \(name) Last?", symbol: "bolt.shield.fill", tint: .orange, enabled: suite.can("data.anti-lag")))
         }
+        if features.contains("world-viewer-v1") {
+            list.append(Tile(tool: .worldMap, title: "Auf der Karte", detail: online ? "Live-Position in 2D und 3D" : "Nur online", symbol: "globe.europe.africa.fill", tint: .green, enabled: online && suite.can("data.world-viewer")))
+        }
         list.append(Tile(tool: .probe, title: "Client prüfen", detail: online ? "Mods und Client-Check" : "Nur online möglich", symbol: "checkmark.shield.fill", tint: .mint, enabled: online))
         return list
     }
@@ -141,6 +145,7 @@ struct SuitePlayerToolDestination: View {
         case .chatSilence: SuiteChatSilenceView(suite: suite)
         case .antiLag: SuiteAntiLagView(suite: suite)
         case .probe: SuiteProbeView(suite: suite, player: player)
+        case .worldMap: SuiteWorldViewerView(suite: suite, focus: name)
         }
     }
 }

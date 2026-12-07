@@ -74,7 +74,9 @@ public final class Release1240Harness {
         // IPv6 /64 is a household line: a weak hint of its own
         var v6a = new AltMatchCacheEngine.Experimental(Map.of(), Map.of("v6:2a02:810d:4b3f:e100", now), Map.of(), Map.of());
         var r6 = AltMatchCacheEngine.build(List.of(profile(a, "A", Map.of(), v6a), profile(b, "B", Map.of(), v6a)), 1, 100, 70, now);
-        check(only(r6, a) != null && only(r6, a).score == 20, "IPv6 /64 hint");
+        // 10.28.0: experimental-only signals below AltMatchCacheEngine.EXPERIMENTAL_ONLY_MINIMUM are no longer shown as alts
+        // (alts come from the IP history and Bedrock device ids; a shared /64 alone is a household line, not an alt).
+        check(only(r6, a) == null, "IPv6 /64 alone is no displayed alt since 10.28.0");
         // old constructor (without experimental data) still works – existing callers and data stay valid
         var legacy = new AltMatchCacheEngine.Profile(c, "C", 1L, Map.of("1.2.3.4", now), Map.of(), Map.of(), Map.of(), Set.of(), Set.of(), Set.of());
         check(legacy.skinHistory.isEmpty() && legacy.switchPartners.isEmpty(), "legacy profiles have no experimental data");

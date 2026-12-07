@@ -13,6 +13,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
     case chatSilence
     case banCenter, communityTools, accountTransfer
     case serverUpdater, antiLag, adminAccess, homes, structures
+    case worldViewer, joinShield, liveMode, commandVisibility
     var id: String { rawValue }
     var title: String { metadata.0 }
     var symbol: String { metadata.1 }
@@ -86,6 +87,10 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .accountTransfer: return ("Account-Transfer", "arrow.right.arrow.left.circle.fill", "Spieler & Rechte", "", "account-transfer-v1")
         case .serverUpdater: return ("Server-Updater", "arrow.down.app.fill", "Server & Diagnose", "data.server-updater", "server-updater-v1")
         case .antiLag: return ("Smart Anti-Lag", "bolt.shield.fill", "Server & Diagnose", "data.anti-lag", "smart-anti-lag-v1")
+        case .worldViewer: return ("Weltansicht", "globe.europe.africa.fill", "Server & Diagnose", "data.world-viewer", "world-viewer-v1")
+        case .joinShield: return ("Notfallbann & IP-Limit", "exclamationmark.shield.fill", "Moderation & PowerBot", "data.join-shield", "join-shield-v1")
+        case .liveMode: return ("Live-Modus", "dot.radiowaves.left.and.right", "Kommunikation & Studio", "", "live-mode-v1")
+        case .commandVisibility: return ("Befehls-Sichtbarkeit", "eye.slash.fill", "Spieler & Rechte", "data.commands", "command-visibility-v1")
         }
     }
     func matches(_ query: String) -> Bool {
@@ -101,6 +106,10 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .chatSilence: extra = " Chat stummschalten stumm Ruhe Mute Erwähnungen Flüstern Spieler aufheben Töne Sounds ignorieren blockieren"
         case .serverUpdater: extra = " Paper Build Version Update aktualisieren server.jar Changelog Neuerungen"
         case .antiLag: extra = " Lag Lagmaschine Hotspot Mobs Redstone Trichter TPS MSPT Verursacher Teleport"
+        case .worldViewer: extra = " Karte Map 3D Welt begehen laufen fliegen Texturen Spielerpositionen live Chunks"
+        case .joinShield: extra = " Bot Botwelle Notfall Notfallbann IP Limit Scan Beitritt Schutz Angriff"
+        case .liveMode: extra = " Stream Streamer Aufnahme stumm Tickets Staff Meldungen Chat ausblenden"
+        case .commandVisibility: extra = " Tab Vervollständigung WorldEdit verstecken ausblenden LuckPerms Befehle sichtbar"
         case .banCenter: extra = " Bann Banns gesperrt entsperren aufheben Alt-Konto Alts IP LiteBans Migration Sperren Hauptbann"
         case .homes: extra = " SimplexHomes Koordinaten Favoriten Limit"
         case .structures: extra = " Struktur Schematic Kopieren Plattform Bauen Platzierungen Rückgängig"

@@ -11,11 +11,21 @@ final class MenuStyle {
       if(stack==null||!stack.hasItemMeta())continue;
       var meta=stack.getItemMeta();
       if(stack.getType().name().endsWith("STAINED_GLASS_PANE")&&plain(meta.getDisplayName()).isBlank()) {
-        stack=stack.clone();stack.setType(org.bukkit.Material.GRAY_STAINED_GLASS_PANE);
+        // 10.28.0: framed look – dark border, accent corners, light inner area; filler panes show no tooltip.
+        stack=stack.clone();stack.setType(frame(slot,inventory.getSize()));
         meta=stack.getItemMeta();meta.setDisplayName(" ");meta.setLore(java.util.List.of());
+        try { meta.setHideTooltip(true); } catch (Throwable olderServer) { }
         stack.setItemMeta(meta);inventory.setItem(slot,stack);
       }
     }
+  }
+  /** Filler colour for a slot of a 9-column chest menu. */
+  static org.bukkit.Material frame(int slot, int size) {
+    int rows=Math.max(1,size/9), row=slot/9, col=slot%9;
+    boolean top=row==0, bottom=row==rows-1, side=col==0||col==8;
+    if((top||bottom)&&side) return org.bukkit.Material.LIGHT_BLUE_STAINED_GLASS_PANE;
+    if(top||bottom||side) return org.bukkit.Material.BLACK_STAINED_GLASS_PANE;
+    return org.bukkit.Material.GRAY_STAINED_GLASS_PANE;
   }
   static String plain(String value) {
     return value == null ? "" : value.replaceAll("(?i)[§&][0-9a-fk-or]", "");

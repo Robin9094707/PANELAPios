@@ -55,9 +55,43 @@ final class AdminAccessManager {
         String v = state.getProperty(id + ".permission." + node);
         return v == null ? null : Boolean.valueOf(v);
     }
+    /**
+     * 10.28.0: Minecraft accounts whose linked panel account is deactivated or paused lose their Suite admin rights in
+     * the game as well (reversible – the role itself stays stored). Refreshed every few seconds and after changes.
+     */
+    private volatile Set<UUID> panelSuspended = Set.of();
+    void refreshPanelSuspension() {
+        if (plugin.appApi == null) { panelSuspended = Set.of(); return; }
+        AppUsers users = plugin.appApi.security.users;
+        Set<UUID> next = new HashSet<>();
+        for (var row : users.list()) {
+            String name = String.valueOf(row.get("username"));
+            UUID linked = users.minecraft(name);
+            if (linked != null && !users.owner(name) && (!users.enabled(name) || users.pausedUntil(name) != 0)) next.add(linked);
+        }
+        if (!next.equals(panelSuspended)) {
+            Set<UUID> changed = new HashSet<>(next); changed.addAll(panelSuspended);
+            panelSuspended = Set.copyOf(next);
+            for (UUID id : changed) { plugin.invalidateAdminSession(id); Player online = Bukkit.getPlayer(id); if (online != null) { online.closeInventory(); try { online.updateCommands(); } catch (RuntimeException ignored) { } } }
+        }
+    }
+    boolean panelSuspended(UUID id) { return panelSuspended.contains(id); }
+
+    /** 10.28.0: removing an admin in the game (role "none") also deactivates the linked panel account and logs it out. */
+    private void cascadeToPanel(String actor, UUID target) {
+        if (plugin.appApi == null || !plugin.getConfig().getBoolean("admin-access.cascade", true)) return;
+        AppUsers users = plugin.appApi.security.users;
+        String name = users.userForMinecraft(target);
+        if (name.isEmpty() || users.owner(name) || !users.enabled(name)) return;
+        try { users.setEnabled(name, false); users.logoutAll(name); plugin.expansionAudit(actor, target, "Panel-Zugang deaktiviert", "Ingame-Adminrolle entfernt · " + name); }
+        catch (java.io.IOException error) { plugin.getLogger().warning("Panel-Zugang konnte nicht deaktiviert werden: " + error.getMessage()); }
+        refreshPanelSuspension();
+    }
+
     boolean allows(CommandSender sender, String node, boolean inherited) {
         if (!(sender instanceof Player p) || !node.startsWith("simplexadminsuite.")) return inherited;
         if (master(p)) return true;
+        if (panelSuspended.contains(p.getUniqueId()) && !PUBLIC.contains(node)) return false;
         if(node.equals("simplexadminsuite.discord.design")||node.equals("simplexadminsuite.discordstatus")||node.contains(".opendiscord"))return false;
         if (node.equals("simplexadminsuite.admin")) return hasAccess(p.getUniqueId(), p, Map.of());
         Role role = role(p.getUniqueId());
@@ -120,6 +154,7 @@ final class AdminAccessManager {
     }
     boolean hasAccess(UUID id,Player online,Map<String,Boolean> inherited) {
         if(id.equals(owner)||Bukkit.getOfflinePlayer(id).isOp())return true;
+        if(panelSuspended.contains(id))return false;
         if(role(id)==Role.NONE)return false;
         for(String node:nodes)if(administrative(node)&&effective(id,node,online,inherited))return true;
         return false;
@@ -214,6 +249,7 @@ final class AdminAccessManager {
         plugin.invalidateAdminSession(target);
         if (online != null) { applyAttachment(online); online.closeInventory(); }
         plugin.expansionAudit(actor, target, "Adminrechte geändert", role == null ? node + "=" + value : "Rolle=" + role);
+        if (role == Role.NONE) cascadeToPanel(actor, target);
     }
     private void applyAttachment(Player p) {
         org.bukkit.permissions.PermissionAttachment old = attachments.remove(p.getUniqueId());
