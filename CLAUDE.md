@@ -2,12 +2,12 @@
 
 Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Doku sind Deutsch (Plugin-Spielertexte teils DE/EN).
 
-## Aktueller Stand (27.11.2026)
+## Aktueller Stand (07.12.2026)
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.17.0** (Build 59) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.24.0** | `Companion/AdminSuite/` |
+| iOS-App „Simplex Panel“ | **5.21.2** (Build 65) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **10.28.2** | `Companion/AdminSuite/` |
 | Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
@@ -82,6 +82,23 @@ LiteBans ist abgelöst (`litebans-migration.disable-litebans`, Standard an): `Li
 
 - Länder-Zentrale: `LandsAdmin.java` (Lands-API per Reflection – Methodennamen gegen github.com/Angeschossen/LandsAPI geprüft), `LandsApi.java` (`/v1/lands`, `/lands/land`, `/lands/area`, `/lands/player`, POST-Operationen), `LandsFlagTitles.java`. Rechte `data.lands`, `lands.manage`, `lands.delete`. Web `web/lands.js` (alte Seite aus `extras.js` entfernt), App `SuiteLands.swift` + `Core/SuiteLandsModel.swift`, Profil-Abschnitt `SuitePlayerLandsSection`. Länder erstellen gibt die API nicht her.
 - Experimentelle Alt-Signale: `IdentitySignals.java` (Skin-Textur-ID, Kontowechsel, `identity-signals.yml`), `AltMatchCacheEngine.Experimental` (Skin, Wechsel, IPv6-/64, ClientRandomId) – nie kaskadensicher, `alt-detection.experimental.*`. Ressourcenpaket-Cache-Fingerprinting bewusst nicht (Client-Exploit, TTDSG).
+
+## 10.25.0–10.27.0 / 5.18.0–5.20.0 (Kurzfassung)
+
+- 10.25: Staff-Chat-Hinweise pro UUID (`/staffnotifications`), Admin-Zugänge mit Vorgesetzten/delegierten Rechten/Pause, MC-/Discord-Verknüpfung als Zugangsvoraussetzung, Zeitbann-Logik für `/ban 3m`.
+- 10.26: Homes (SimplexHomes), Bauwerkzeuge (NBT/.schem/Litematica/.mcstructure, Vorschau, Rückgängig mit Journal), Quick Delivery mit Mindest-Onlinezeit.
+- 10.27: Strukturen bis 65.536 Blöcke, Platzieren/Rückgängig über mehrere Ticks (256 Blöcke bzw. ~3 ms je Tick).
+
+## 10.28.0 / 5.21.0
+
+- Weltansicht: `WorldViewer.java` (`/v1/world/*`, Chunkformat SXW1 gzip, Kartenkacheln, Live-Spieler, Teleport), gemeinsamer WebGL-Renderer `web/world.js` (Web-Seite + App). App lädt ihn über `/v1/world/viewer.js` in ein WKWebView (`SuiteWorldViewer.swift`, Brücke „suite“ erlaubt nur `world/*`, `SuiteShieldModel.bridgeRequest`). Echte Texturen nur nach Zustimmung (Mojang-Client).
+- `JoinShield.java`: IP-Limit (Standard 5), Notfall-Scan, Notfallbann (`/sas notfallbann`, Discord `/notfallbann`), `join-shield.yml`. `LiveMode.java` (`/live`), `CommandVisibility.java` (smart/LuckPerms). Web `web/shield.js`, App `SuiteJoinShield.swift`.
+- Alt-Anzeige: nur direkte IP-Historie, Bedrock-Geräte-IDs, starke Signale; `AltIpExclusions.internal` filtert interne IPs; rein experimentell erst ab `EXPERIMENTAL_ONLY_MINIMUM`.
+- `PlayerSkins.java` (`/v1/player-skin`, Feature `player-skin-v1`), App `SuiteLiveSkin.swift` + `Core/SuiteSkinLayout.swift`. Anheften: `Core/SuiteToolPins.swift` (Schlüssel `suite.tools.favorites.v1`).
+- Menüs: Java-Paper-Dialoge (`menus.java-dialogs`, `NativeTextDialogs.choice`), `MenuAudio`/`MenuStyle.frame`. Admin-Kaskade `admin-access.cascade`. Vanish-Flugfix in `AdminRuntime.restore`.
+- Paper-API 26.3 Build 273 (gepinnt in `build-dependencies.json`).
+- 10.28.1/5.21.1: `/v1/world/*` hat eigene Ratenlimits (`world-ip:`/`world-key:` in `AppApiManager.handle`) plus `WorldViewer.limit` (240 Chunks/10 s). Batch-Route `/v1/world/chunks?list=cx,cz;…` (≤12, Rahmen „SXWB“, big-endian). Die App-Brücke reicht JSON roh durch (`suite.raw`/`upload`), weil `JSON` 0/1 als Bool dekodiert.
+- 10.28.2/5.21.2: In `world.js` keine `blob:`-URLs (die App lädt die Seite per `loadHTMLString` ohne Origin, WebKit blockiert `blob:null/…`) – Bilder über `decodePng` (createImageBitmap/data-URL). `viewerPage` zeigt JS-Fehler als roten Hinweis.
 
 ## Zuletzt behoben (10.19.0)
 

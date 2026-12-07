@@ -120,9 +120,16 @@ final class PlayerCommandManager implements Listener {
   @EventHandler(priority = EventPriority.HIGHEST)
   public void commands(PlayerCommandSendEvent event) {
     if (exempt(event.getPlayer())) return;
+    CommandVisibility smart = plugin.commandVisibility;
+    CommandVisibility.Context context = smart == null || !enabled ? null : smart.context(event.getPlayer());
     event
         .getCommands()
-        .removeIf(root -> !visible(event.getPlayer(), root.toLowerCase(Locale.ROOT)));
+        .removeIf(
+            root -> {
+              String lower = root.toLowerCase(Locale.ROOT);
+              if (!visible(event.getPlayer(), lower)) return true;
+              return context != null && smart.hide(context, lower, command(lower));
+            });
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -135,7 +142,16 @@ final class PlayerCommandManager implements Listener {
       if (denied(messageRoot(buffer))) event.getCompletions().clear();
       return;
     }
-    event.getCompletions().removeIf(root -> !visible(player, messageRoot(root)));
+    CommandVisibility smart = plugin.commandVisibility;
+    CommandVisibility.Context context = smart == null || !enabled ? null : smart.context(player);
+    event
+        .getCompletions()
+        .removeIf(
+            root -> {
+              String lower = messageRoot(root);
+              if (!visible(player, lower)) return true;
+              return context != null && smart.hide(context, lower, command(lower));
+            });
   }
 
   void refresh() {

@@ -1,8 +1,8 @@
 [
   {
-    "name": "paper-api-26.3.build.258-stable.jar",
-    "sha256": "e9f3f025fde21188ad78d95101af64870263ac100c182f4438ee02f6c2c44ca8",
-    "url": "https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/26.3.build.258-stable/paper-api-26.3.build.258-stable.jar"
+    "name": "paper-api-26.3.build.273-stable.jar",
+    "sha256": "11906d2b9252f426c55c95fde27f8b799dd603104e36eca4b2f2162673d9a227",
+    "url": "https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/26.3.build.273-stable/paper-api-26.3.build.273-stable.jar"
   },
   {
     "name": "ecj-3.46.100.jar",

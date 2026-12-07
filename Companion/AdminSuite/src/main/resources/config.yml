@@ -956,6 +956,10 @@ alt-detection:
     minimum-display-score: 25
     # Begrenzter Cache pro Profil; 100 deckt Menüs und Ultrabann-Verknüpfungen vollständig ab.
     max-cached-matches-per-profile: 100
+    # 10.28.0: Eine IP, die mehr Konten als hier genutzt haben (Schule, Proxy, Hoster-NAT), zählt nicht als
+    # Alt-Beweis. Private/interne Adressen (127.x, 10.x, 192.168.x, 100.64/10, fc00::/7) zählen nie.
+    # Angezeigt werden nur direkte Treffer oder Ketten aus starken Bedrock-Identitäten – keine IP-Ketten über Dritte.
+    shared-ip-max-accounts: 12
   cascade:
     # A shared IP by itself never qualifies for automatic cascade punishment.
     minimum-score: 70
@@ -1041,6 +1045,10 @@ admin-update:
     navigation-sound: 'ui.button.click'
     delete-sound: 'block.fire.extinguish'
     discard-sound: 'block.note_block.hat'
+    # 10.28.0: Klang beim Öffnen/Schließen von Suite-Menüs (Java) und kleine Partikel, die nur der Admin sieht.
+    open-sound: 'block.amethyst_block.chime'
+    close-sound: 'block.wooden_trapdoor.close'
+    effects: true
     volume-percent: 65
   welcome:
     enabled: true
@@ -1117,6 +1125,18 @@ command-management:
   enabled: true
   hide-unpermitted: true
   blocked: []
+  # 10.28.0: Befehls-Sichtbarkeit (nur Anzeige und Tab-Vervollständigung, Admins sehen alles).
+  # smart = Befehle ohne Bukkit-Recht (z. B. WorldEdit) sieht nur, wer ein Recht dieses Plugins hat (LuckPerms);
+  # permission = nur die klassische Rechteprüfung; off = alles anzeigen.
+  visibility: smart
+  # plugin:befehl-Varianten für Spieler ausblenden
+  hide-namespaced: true
+  # Plugins, die pro Befehl ein eigenes Recht prüfen (plugin.befehl)
+  strict-plugins: [essentials, cmi]
+  # Immer sichtbar, sofern der Spieler das Recht hat
+  always-visible: [help, list, msg, tell, w, r, me, spawn, home, sethome, homes, tpa, tpaccept, tpdeny, rules, vote, ticket, report, discord, link, profil, profile, chat, ignorieren, ignore, warps, points, shop, lands, feedback]
+  # Zusätzlich für Spieler versteckt (ausführen bleibt möglich, sofern Rechte vorhanden)
+  hidden: []
 
 # 7.16: display identity only; plugin/data-folder identity is retained.
 branding:
@@ -1321,3 +1341,43 @@ anti-lag:
   # Spieler in diesem Umkreis (Blöcke) werden höflich informiert.
   notify-radius: 96
   notify-staff: true
+# 10.28.0: Beitrittsschutz – IP-Limit, Notfall-Scan und Notfallbann (/sas notfallbann).
+# Ausgeschlossene IPs (Bann-Zentrale → Alt-Ausnahmen) zählen nie – weder für das Limit noch für Alts oder Banns.
+join-shield:
+  ip-limit:
+    enabled: true
+    # Höchstens so viele Konten gleichzeitig online je IP (1–100).
+    max-online-per-ip: 5
+  emergency-scan:
+    # Beim Überschreiten prüft ein Scan neue Konten, schnelle Beitritte und ähnliche Namen.
+    enabled: true
+    # Bei Bot-Verdacht werden neue Konten dieser IP so lange abgewiesen (Minuten).
+    lock-new-accounts-minutes: 30
+  # Ein Konto gilt als „neu“, solange sein erster Beitritt höchstens so viele Stunden zurückliegt.
+  new-account-hours: 24
+  emergency-ban:
+    default-minutes: 30
+    # Erfasst alle Erstbeitritte der letzten Minuten.
+    join-window-minutes: 15
+  # UUIDs, die der Beitrittsschutz nie abweist.
+  bypass-uuids: []
+# 10.28.0: Live-Modus für Admins (/live) – Staff-Meldungen und Tickets stumm, optional der ganze Chat.
+# Recht: simplexadminsuite.live (Admins haben es automatisch). Zustand liegt in live-mode.properties.
+# 10.28.0: Weltansicht in App und Webpanel (2D-Karte, begehbare 3D-Welt, Live-Positionen).
+world-viewer:
+  enabled: true
+  # Größte Sichtweite in Chunks für die 3D-Ansicht (2–12).
+  max-render-distance: 8
+  # Nicht geladene Chunks bei Bedarf von der Festplatte lesen (höchstens 4 gleichzeitig, ohne sie zu generieren).
+  load-unloaded-chunks: true
+  chunk-cache-seconds: 20
+  tile-refresh-minutes: 20
+  textures:
+    # true = echte Blocktexturen aus dem offiziellen Minecraft-Client (Mojang) entnehmen. Nur nach Zustimmung in App/Web.
+    download-client: false
+# 10.28.0: Menüs – Java-Spieler bekommen native Paper-Dialoge, Truhenmenüs bleiben der Rückfall. Bedrock nutzt Formulare.
+menus:
+  java-dialogs: true
+# 10.28.0: Wird eine Admin-Rolle entzogen, werden der verknüpfte App-Benutzer deaktiviert und seine Sitzungen beendet.
+admin-access:
+  cascade: true

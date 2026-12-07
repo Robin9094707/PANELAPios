@@ -785,6 +785,24 @@ final class AdminUpdateMenu implements Listener {
                     }));
       if (plugin.sendBedrockForm(p, form)) return;
     }
+    // 10.28.0: Java players get a native Paper dialog; the chest menu below stays the fallback.
+    if (plugin.getConfig().getBoolean("menus.java-dialogs", true) && !plugin.isBedrockClient(p)) {
+      List<NativeTextDialogs.Choice> choices = new ArrayList<>();
+      for (Button item : b)
+        choices.add(new NativeTextDialogs.Choice(item.title, item.detail, () -> {
+          if (rev != plugin.adminAccess.revision(p.getUniqueId())) return;
+          plugin.asAdmin(p.getName(), item.action);
+          if (item.informational() && !text.containsKey(p.getUniqueId()) && !MenuStyle.plain(item.title).equalsIgnoreCase("Schließen")
+              && permitted(p) && rev == plugin.adminAccess.revision(p.getUniqueId()))
+            showSized(p, title, all, page, size);
+        }));
+      choices.add(new NativeTextDialogs.Choice(adminText(p, "Admin-Zentrale", "Admin hub"), adminText(p, "Zurück zur Übersicht", "Back to overview"), () -> plugin.unifiedMenu.open(p)));
+      String detail = plugin.brandName() + " · " + adminText(p, "Seite ", "Page ") + (page + 1);
+      if (NativeTextDialogs.choice(plugin, p, plugin.brandText(title), detail, choices, () -> permitted(p) && rev == plugin.adminAccess.revision(p.getUniqueId()))) {
+        if (plugin.menuAudio != null) plugin.menuAudio.opened(p);
+        return;
+      }
+    }
     Holder h = new Holder(p.getUniqueId(), rev, b);
     Inventory inv =
         LiveMenus.create(

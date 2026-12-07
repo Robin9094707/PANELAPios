@@ -1,3 +1,19 @@
+## Panel 5.21.2 und Admin Suite 10.28.2
+
+2D-Karte und Texturen der Weltansicht erscheinen jetzt auch in der App. [Update-Anleitung](UPDATE-5.21.2.md)
+
+## Panel 5.21.1 und Admin Suite 10.28.1
+
+Weltansicht in der App repariert: gebündelte Chunks, eigenes Anfragelimit, automatische Neuversuche. [Update-Anleitung](UPDATE-5.21.1.md)
+
+## Panel 5.21.0 und Admin Suite 10.28.0
+
+Weltansicht in App und Web (Karte, begehbare 3D-Welt, Live-Positionen), Notfallbann und IP-Limit gegen Bot-Wellen, Live-Modus, Befehls-Sichtbarkeit, genauere Alt-Erkennung, Live-Skin im Profil und Anheften. [Update-Anleitung](UPDATE-5.21.0.md)
+
+## Panel 5.20.0 und Admin Suite 10.27.0
+
+Größere Strukturen (bis 65.536 Blöcke), Platzieren und Rückgängig über mehrere Server-Ticks. [Update-Anleitung](UPDATE-5.20.0.md)
+
 ## Panel 5.19.0 und Admin Suite 10.26.0
 
 Optionale Verwaltung für SimplexHomes mit einzelnen Rechten. Bauwerkzeuge für Strukturdateien, Kopien und Plattformen. Quick Delivery mit einstellbarer Mindest-Onlinezeit und modernen Java-Dialogen. [Update-Anleitung](UPDATE-5.19.0.md)

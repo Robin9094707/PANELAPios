@@ -6,14 +6,14 @@
 
     <groupId>eu.simplexsmp</groupId>
     <artifactId>simplex-admin-suite</artifactId>
-    <version>10.27.0</version>
+    <version>10.28.2</version>
     <name>Simplex Admin Suite</name>
     <description>Crossplay-Admin-Suite mit Spielerprofilen, Moderation und Befehlsverwaltung.</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
-        <paper.version>26.3.build.258-stable</paper.version>
+        <paper.version>26.3.build.273-stable</paper.version>
         <floodgate.version>2.2.5-SNAPSHOT</floodgate.version>
         <junit.version>5.14.4</junit.version>
     </properties>

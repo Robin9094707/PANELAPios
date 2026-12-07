@@ -248,6 +248,7 @@ final class AdminDelegation {
             requireOwner(users.owner(actor));
             users.setEnabled(target, operation.equals("enable"));
         }
+        if (plugin.adminAccess != null) plugin.adminAccess.refreshPanelSuspension();
         log(actor, target, switch (operation) { case "pause" -> "Admin-Zugang pausiert · " + duration; case "resume" -> "Pause aufgehoben"; case "enable" -> "Admin-Zugang aktiviert"; default -> "Admin-Zugang deaktiviert"; });
     }
 

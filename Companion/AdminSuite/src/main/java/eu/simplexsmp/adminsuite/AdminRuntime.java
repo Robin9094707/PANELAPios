@@ -108,7 +108,10 @@ final class AdminRuntime implements Listener {
         if(!plugin.adminSessionUsable(p)||!plugin.has(p,"simplexadminsuite.admin")||!plugin.has(p,"simplexadminsuite.vanish")){plugin.menuError(p,"§cKeine Vanish-Berechtigung.");return;}
         if(vanished(p)){disable(p);p.sendMessage(plugin.playerText(p,"§eVanish deaktiviert.","§eVanish disabled."));}
         else{
-            Flight f=new Flight(p.getAllowFlight(),p.isFlying(),p.isCollidable(),p.isSleepingIgnored(),p.isSilent());
+            // 10.28.0: flight that only came from Creative/Spectator is not remembered as survival flight,
+            // otherwise leaving vanish after switching to Survival kept the ability to fly.
+            boolean modeFlight=p.getGameMode()==GameMode.CREATIVE||p.getGameMode()==GameMode.SPECTATOR;
+            Flight f=new Flight(p.getAllowFlight()&&!modeFlight,p.isFlying()&&!modeFlight,p.isCollidable(),p.isSleepingIgnored(),p.isSilent());
             recovery.setProperty(p.getUniqueId().toString(),f.allow+","+f.flying+","+f.collidable+","+f.sleepingIgnored+","+f.silent);
             if(!saveRecovery()){recovery.remove(p.getUniqueId().toString());plugin.menuNotice(p,"§cVanish konnte nicht sicher gespeichert werden.");return;}
             vanishSince.put(p.getUniqueId(),System.currentTimeMillis());vanishOrigin.put(p.getUniqueId(),position(p));
@@ -198,6 +201,13 @@ final class AdminRuntime implements Listener {
         }
         // Avoid fall damage when survival flight ends in mid-air.
         p.setFallDistance(0f);flightGrace.put(p.getUniqueId(),System.currentTimeMillis()+15000L);
+        // 10.28.0: another plugin or a late ability packet can re-grant flight right after vanish ends.
+        // Re-check twice; only an explicit survival-flight grant (recorded state) or a flight mode keeps it.
+        if(!closing&&p.isOnline()&&!f.allow&&Bukkit.getScheduler()!=null&&plugin.isEnabled())for(long delay:new long[]{2L,20L})Bukkit.getScheduler().runTaskLater(plugin,()->{
+            if(!p.isOnline()||vanished(p))return;
+            boolean mode=p.getGameMode()==GameMode.CREATIVE||p.getGameMode()==GameMode.SPECTATOR;
+            if(!mode&&p.getAllowFlight()&&!p.hasPermission("simplexadminsuite.vanish.keep-flight")){p.setFlying(false);p.setAllowFlight(false);p.setFallDistance(0f);}
+        },delay);
         if(success){String previous=(String)recovery.remove(p.getUniqueId().toString());if(!saveRecovery()&&previous!=null)recovery.setProperty(p.getUniqueId().toString(),previous);}
     }
     private void recover(Player p){String value=recovery.getProperty(p.getUniqueId().toString());if(value==null)return;

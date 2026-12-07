@@ -18,6 +18,23 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.21.2", title: "Karte in der App", summary: "Die 2D-Karte und die Texturen der Weltansicht erscheinen jetzt auch in der App.", items: [
+            .init(symbol: "map.fill", title: "Karte sichtbar", detail: "Kartenkacheln und Texturen werden in der App ohne Umweg über Blob-Adressen geladen, die iOS dort blockiert."),
+            .init(symbol: "exclamationmark.bubble.fill", title: "Fehler sichtbar", detail: "Klappt etwas nicht, steht der Grund direkt in der Weltansicht statt einer leeren Fläche.")
+        ]),
+        WhatsNewRelease(version: "5.21.1", title: "Weltansicht repariert", summary: "Die Weltansicht in der App lädt zuverlässig und ohne Anfragelimit.", items: [
+            .init(symbol: "globe.europe.africa.fill", title: "Weltansicht in der App", detail: "Chunks kommen gebündelt. Bremst der Server, pausiert die Ansicht kurz und lädt dann weiter. Texturen werden automatisch neu versucht."),
+            .init(symbol: "key.fill", title: "Kein Schlüssel-Anfragelimit mehr", detail: "Die Weltansicht hat ein eigenes Limit und blockiert nicht mehr die übrige App.")
+        ]),
+        WhatsNewRelease(version: "5.21.0", title: "Weltansicht, Notfallbann und Live-Modus", summary: "Lauf mit der App durch deine Welt, stoppe Bot-Wellen mit einem Tipp und schalte Staff-Meldungen für Streams stumm. Alle Daten bleiben erhalten.", items: [
+            .init(symbol: "globe.europe.africa.fill", title: "Weltansicht", detail: "2D-Karte und begehbare 3D-Welt mit echten Texturen. Chunks laden nur dort, wo du hinläufst. Spieler siehst du live."),
+            .init(symbol: "exclamationmark.shield.fill", title: "Notfallbann & IP-Limit", detail: "Höchstens 5 Konten je IP gleichzeitig. Ein Notfall-Scan erkennt Bots. Der Notfallbann stoppt eine Welle für 30 Minuten und lässt sich vorzeitig beenden."),
+            .init(symbol: "dot.radiowaves.left.and.right", title: "Live-Modus", detail: "Staff-Meldungen und Tickets stumm, auf Wunsch auch der Chat – zeitlich begrenzt oder bis zum Verlassen."),
+            .init(symbol: "eye.slash.fill", title: "Befehls-Sichtbarkeit", detail: "Spieler sehen nur Befehle, für die sie Rechte haben. Standardbefehle bleiben sichtbar, weitere kannst du verstecken."),
+            .init(symbol: "person.crop.square.fill", title: "Spielerprofil mit Skin", detail: "Der aktuelle Java- oder Bedrock-Skin. Die wichtigsten Angaben stehen oben, der Rest unter „Details“."),
+            .init(symbol: "pin.fill", title: "Anheften", detail: "Wichtige Werkzeuge oben anheften und sortieren – über „Anheften“ im Werkzeug-Verzeichnis."),
+            .init(symbol: "person.2.badge.key.fill", title: "Genauere Alt-Erkennung", detail: "Alts nur noch aus gemeinsamer IP-Historie und Bedrock-Geräte-IDs. Ausgeschlossene und interne IPs zählen nie.")
+        ]),
         WhatsNewRelease(version: "5.20.0", title: "Größere Strukturen bauen", summary: "Die Admin Suite verarbeitet bis zu 65.536 Nicht-Luft-Blöcke pro Struktur.", items: [
             .init(symbol: "cube.fill", title: "Größere Vorlagen", detail: "Importiere und platziere größere Bauwerke. Luftblöcke der Vorlage lassen die Welt stehen."),
             .init(symbol: "clock", title: "Fortschritt im Blick", detail: "Platzieren und Rückgängig laufen in kleinen Schritten. App und Web zeigen den Status.")
