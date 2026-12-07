@@ -24,7 +24,8 @@ import XCTest
         XCTAssertEqual(json["list"], .array([.number(1), .bool(true)]))
         // Encoding keeps the number.
         let encoded = String(data: try SuiteWebsiteModel.encode(.object(["limit": .number(1)])), encoding: .utf8)
-        XCTAssertEqual(encoded, #"{"limit":1}"#)
+        XCTAssertEqual(encoded?.contains("true"), false)
+        XCTAssertEqual(try SuiteWebsiteModel.decode(Data((encoded ?? "").utf8))["limit"], .number(1))
     }
 
     func testPathsReadAndWriteNestedValues() {

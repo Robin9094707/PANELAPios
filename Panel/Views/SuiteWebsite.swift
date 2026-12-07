@@ -56,10 +56,6 @@ import PhotosUI
         changed()
     }
 
-    func binding(_ path: [Step]) -> Binding<JSON> {
-        Binding(get: { [unowned self] in self.value(path) }, set: { [unowned self] in self.update(path, $0) })
-    }
-
     private func changed() {
         dirty = true
         edits += 1
@@ -557,11 +553,11 @@ struct SuiteWebsiteAISheet: View {
                 if let result {
                     Section("Deutsch") {
                         Text(result["title"]["de"].string).font(.headline)
-                        Text(html ? result["html"]["de"].string : result["text"]["de"].string).font(html ? .footnote.monospaced() : .body)
+                        Text(html ? result["html"]["de"].string : result["text"]["de"].string).font(html ? Font.footnote.monospaced() : Font.body)
                     }
                     Section("Englisch") {
                         Text(result["title"]["en"].string).font(.headline)
-                        Text(html ? result["html"]["en"].string : result["text"]["en"].string).font(html ? .footnote.monospaced() : .body)
+                        Text(html ? result["html"]["en"].string : result["text"]["en"].string).font(html ? Font.footnote.monospaced() : Font.body)
                     }
                 }
             }
@@ -677,7 +673,7 @@ struct SuiteWebsiteFieldRow: View {
             TextField(field.hint.isEmpty ? (field.kind == "url" ? "https://… oder /seite" : field.label) : field.hint,
                       text: Binding(get: { value.string }, set: { store.update(path, .string($0)) }))
                 .keyboardType(field.kind == "url" ? .URL : .default)
-                .textInputAutocapitalization(field.kind == "url" ? .never : .sentences)
+                .textInputAutocapitalization(field.kind == "url" ? TextInputAutocapitalization.never : TextInputAutocapitalization.sentences)
                 .autocorrectionDisabled(field.kind == "url")
         }
     }
@@ -701,9 +697,9 @@ struct SuiteWebsiteFieldRow: View {
             if long {
                 TextField(flag == "DE" ? "Deutsch" : "English", text: binding, axis: .vertical)
                     .lineLimit(html ? 4...18 : 2...12)
-                    .font(html ? .footnote.monospaced() : .body)
+                    .font(html ? Font.footnote.monospaced() : Font.body)
                     .autocorrectionDisabled(html)
-                    .textInputAutocapitalization(html ? .never : .sentences)
+                    .textInputAutocapitalization(html ? TextInputAutocapitalization.never : TextInputAutocapitalization.sentences)
             } else {
                 TextField(flag == "DE" ? "Deutsch" : "English", text: binding)
             }
@@ -864,11 +860,17 @@ struct SuiteWebsiteMediaRow: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                Text(name.isEmpty ? "Kein Bild" : (store.media.first { $0["name"].string == name }?["label"].string).flatMap { $0.isEmpty ? nil : $0 } ?? "Bild ausgewählt")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }
         }
         .task(id: name) { await store.thumbnail(name) }
+    }
+
+    private var subtitle: String {
+        if name.isEmpty { return "Kein Bild" }
+        let entry = store.media.first(where: { $0["name"].string == name })
+        let label = entry?["label"].string ?? ""
+        return label.isEmpty ? "Bild ausgewählt" : label
     }
 }
 
@@ -881,6 +883,7 @@ struct SuiteWebsiteMediaView: View {
     @State private var uploading = false
     @State private var selected: JSON?
     @State private var renaming = ""
+    @State private var renameTarget = ""
     @State private var showRename = false
 
     var body: some View {
@@ -924,9 +927,9 @@ struct SuiteWebsiteMediaView: View {
                 if let name, selection != nil { choose(name) }
             }
         }
-        .confirmationDialog(selected?["label"].string.isEmpty == false ? selected!["label"].string : "Bild", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(dialogTitle, isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } }), titleVisibility: .visible) {
             if let item = selected {
-                Button("Umbenennen") { renaming = item["label"].string; showRename = true }
+                Button("Umbenennen") { renaming = item["label"].string; renameTarget = item["name"].string; showRename = true }
                 Button("Name kopieren") { Clipboard.copy(item["name"].string) }
                 Button("Löschen", role: .destructive) { Task { await store.mediaOperation("media-delete", name: item["name"].string) } }
             }
@@ -937,10 +940,16 @@ struct SuiteWebsiteMediaView: View {
             TextField("Name", text: $renaming)
             Button("Abbrechen", role: .cancel) { }
             Button("Sichern") {
-                let name = selected?["name"].string ?? ""
-                Task { await store.mediaOperation("media-label", name: name, label: renaming) }
+                let name = renameTarget
+                let label = renaming
+                Task { await store.mediaOperation("media-label", name: name, label: label) }
             }
         }
+    }
+
+    private var dialogTitle: String {
+        let label = selected?["label"].string ?? ""
+        return label.isEmpty ? "Bild" : label
     }
 
     private func tile(_ item: JSON) -> some View {
