@@ -99,6 +99,7 @@ final class PlayerLanguages {
     add("You are sending too many messages. Please wait a moment.", "Du sendest zu viele Nachrichten. Bitte warte kurz.");
     add("Please do not repeat the same message.", "Bitte wiederhole nicht dieselbe Nachricht.");
     add("Links are not allowed in public chat.", "Links sind im öffentlichen Chat nicht erlaubt.");
+    add("Your message only contained hidden or special characters.", "Deine Nachricht enthielt nur unsichtbare oder Sonderzeichen.");
     add("You can reconnect in", "Du kannst dich wieder verbinden in");
     add("World trimming is scheduled. All players will be disconnected in", "Weltbereinigung geplant. Alle Spieler werden getrennt in");
     add("World trimming starts in", "Die Weltbereinigung beginnt in");

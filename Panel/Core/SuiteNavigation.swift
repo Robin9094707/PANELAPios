@@ -15,6 +15,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
     case serverUpdater, antiLag, adminAccess, homes, structures
     case worldViewer, joinShield, liveMode, commandVisibility
     case website
+    case antiSpam
     var id: String { rawValue }
     var title: String { metadata.0 }
     var symbol: String { metadata.1 }
@@ -93,6 +94,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .liveMode: return ("Live-Modus", "dot.radiowaves.left.and.right", "Kommunikation & Studio", "", "live-mode-v1")
         case .commandVisibility: return ("Befehls-Sichtbarkeit", "eye.slash.fill", "Spieler & Rechte", "data.commands", "command-visibility-v1")
         case .website: return ("Website", "globe", "Kommunikation & Studio", "data.website", "website-v1")
+        case .antiSpam: return ("Anti-Spam & Link-Filter", "text.badge.xmark", "Moderation & PowerBot", "data.anti-spam", "anti-spam-v2")
         }
     }
     func matches(_ query: String) -> Bool {
@@ -112,6 +114,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .joinShield: extra = " Bot Botwelle Notfall Notfallbann IP Limit Scan Beitritt Schutz Angriff"
         case .liveMode: extra = " Stream Streamer Aufnahme stumm Tickets Staff Meldungen Chat ausblenden"
         case .website: extra = " Webseite Homepage Domain simplexsmp.eu Port Seiten Reiter News Banner Ankündigung Galerie Geschichte Regeln HTML Bilder Vorschau veröffentlichen"
+        case .antiSpam: extra = " Spam Link Links Werbung Domain IP Regex Muster Filter Chat bereinigen Zalgo Unicode Lookalike Discord Einladung Servername"
         case .commandVisibility: extra = " Tab Vervollständigung WorldEdit verstecken ausblenden LuckPerms Befehle sichtbar"
         case .banCenter: extra = " Bann Banns gesperrt entsperren aufheben Alt-Konto Alts IP LiteBans Migration Sperren Hauptbann"
         case .homes: extra = " SimplexHomes Koordinaten Favoriten Limit"

@@ -18,6 +18,13 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.23.0", title: "Link-Filter neu gebaut", summary: "Der Anti-Spam erkennt Werbung und Server-IPs jetzt zuverlässig – und normale Nachrichten mit Punkt gehen wieder durch.", items: [
+            .init(symbol: "link.badge.plus", title: "Keine Fehlalarme mehr", detail: "„gut. Online“, „z.B.“, „ok.Danke“ oder Versionen wie 1.21.4 gelten nicht mehr als Link. Erkannt werden nur echte Domain-Endungen im passenden Zusammenhang."),
+            .init(symbol: "eye.trianglebadge.exclamationmark.fill", title: "Getarnte Links", detail: "„endrasmp (dot) eu“, „e n d r a s m p . e u“, „endrasmp punkt eu“, „endrasmp eu“, IP-Adressen mit Port und Discord-Einladungen werden erkannt."),
+            .init(symbol: "textformat.alt", title: "Nur normale Chatnachrichten", detail: "Unsichtbare Zeichen, Zierschriften, Zalgo, Ressourcenpaket-Glyphen und Lookalike-Buchstaben werden entfernt, bevor ein Filter prüft."),
+            .init(symbol: "chevron.left.forwardslash.chevron.right", title: "Eigene Regex-Muster", detail: "Muster zum Blockieren oder Erlauben hinzufügen – langsame Muster lehnt der Server automatisch ab."),
+            .init(symbol: "testtube.2", title: "Testfeld", detail: "Nachricht eintippen und sofort sehen, was bereinigt wird und warum etwas als Link gilt.")
+        ]),
         WhatsNewRelease(version: "5.22.0", title: "Eure eigene Website", summary: "Die Admin Suite betreibt jetzt die Website von Simplex SMP – du gestaltest sie direkt in der App mit Vorschau.", items: [
             .init(symbol: "globe", title: "Website aus dem Plugin", detail: "Läuft auf einem eigenen Port neben dem Minecraft-Server. Domain wie simplexsmp.eu einfach darauf zeigen lassen."),
             .init(symbol: "square.stack.3d.up.fill", title: "Bausteine & Reiter", detail: "Titelbereich, Live-Status, Online-Spieler mit Geräten, Statistiken, News, Banner, Countdown, Geschichte, Galerie, Regeln, FAQ, Team, Discord, Video und eigenes HTML."),
