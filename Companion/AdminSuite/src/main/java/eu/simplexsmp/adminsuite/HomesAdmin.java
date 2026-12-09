@@ -69,6 +69,11 @@ final class HomesAdmin {
             () -> new AppApiManager.ApiError(404, "Spieler ist im SimplexHomes-Index nicht vorhanden."));
         UUID uuid = (UUID) a.identity().getMethod("uuid").invoke(identity);
         String name = (String) a.identity().getMethod("name").invoke(identity);
+        return new Target(uuid, name, identity, homesFile(a, uuid));
+    }
+
+    /** The verified homes.yml of a player folder inside SimplexHomes/player-homes, or null without a folder. */
+    private static Path homesFile(Adapter a, UUID uuid) throws ReflectiveOperationException, IOException {
         File folder = (File) ((Optional<?>) a.call(a.folder(), uuid)).orElse(null);
         Path file = null;
         if (folder != null) {
@@ -83,7 +88,83 @@ final class HomesAdmin {
                 throw new IOException("Spielerindex und Ordner-UUID stimmen nicht überein.");
             }
         }
-        return new Target(uuid, name, identity, file);
+        return file;
+    }
+
+    // ---- Account transfer (10.31.0): direct, journaled homes.yml changes under the SimplexHomes storage lock ----
+
+    /** Optional SimplexHomes methods the transfer needs on top of the admin adapter. */
+    private record TransferAccess(Method ensure, Method legacy, Method load, Method count) {
+        static TransferAccess of(Adapter a) {
+            try {
+                Class<?> type = a.storage().getClass();
+                Method count = type.getDeclaredMethod("updateHomeCount", a.identity(), org.bukkit.configuration.file.FileConfiguration.class);
+                if (!count.trySetAccessible()) return null;
+                return new TransferAccess(type.getMethod("ensurePlayer", UUID.class, String.class), type.getMethod("hasLegacyHomes", UUID.class),
+                    type.getMethod("loadHomes", a.identity()), count);
+            } catch (ReflectiveOperationException | LinkageError | SecurityException incompatible) { return null; }
+        }
+    }
+
+    record HomeSide(UUID uuid, String name, Path file, byte[] bytes, boolean indexed) {}
+    record HomeSnapshot(HomeSide source, HomeSide target, int targetLimit, String version) {}
+
+    private TransferAccess transferAccess(Adapter a) { return a == null ? null : TransferAccess.of(a); }
+
+    /** True when the running SimplexHomes exposes everything a journaled transfer needs. */
+    boolean transferAvailable() { return transferAccess(adapter()) != null; }
+
+    /** The storage monitor of SimplexHomes: every SimplexHomes write is synchronized on it. */
+    Object transferLock() { return requireAdapter().storage(); }
+
+    /** Reads both homes.yml files. With {@code prepare} the target gets its SimplexHomes folder and legacy homes are migrated first. */
+    HomeSnapshot transferSnapshot(UUID old, String oldName, UUID current, String currentName, boolean prepare) throws Exception {
+        Adapter a = requireAdapter();
+        TransferAccess access = transferAccess(a);
+        if (access == null) throw new AppApiManager.ApiError(503, "Diese SimplexHomes-Version unterstützt keine Home-Übertragung.");
+        synchronized (a.storage()) {
+            HomeSide source = side(a, access, old, oldName, false);
+            HomeSide target = side(a, access, current, currentName, prepare);
+            Object identity = ((Optional<?>) a.call(a.resolve(), current.toString())).orElse(null);
+            int limit = ((Number) a.call(a.countLimit(), identity)).intValue();
+            return new HomeSnapshot(source, target, limit, a.homes().getDescription().getVersion());
+        }
+    }
+
+    private HomeSide side(Adapter a, TransferAccess access, UUID uuid, String fallback, boolean prepare) throws Exception {
+        Object identity = ((Optional<?>) a.call(a.resolve(), uuid.toString())).orElse(null);
+        if (identity == null && prepare) identity = access.ensure().invoke(a.storage(), uuid, fallback);
+        if (identity != null && Boolean.TRUE.equals(access.legacy().invoke(a.storage(), uuid))) access.load().invoke(a.storage(), identity);
+        String name = identity == null ? fallback : (String) a.identity().getMethod("name").invoke(identity);
+        Path file = identity == null ? null : homesFile(a, uuid);
+        if (file == null && prepare) {
+            access.ensure().invoke(a.storage(), uuid, name);
+            file = homesFile(a, uuid);
+            if (file == null) throw new IOException("SimplexHomes hat keinen Ordner für " + name + " angelegt.");
+        }
+        byte[] bytes = null;
+        if (file != null && Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) > 16L * 1024 * 1024) throw new IOException("Home-Datei ungültig oder zu groß.");
+            bytes = Files.readAllBytes(file);
+        }
+        return new HomeSide(uuid, name, file, bytes, identity != null);
+    }
+
+    /** Lets SimplexHomes recount both players after the files were replaced (its index caches the count). */
+    void transferRefresh(UUID... players) {
+        Adapter a = adapter();
+        TransferAccess access = transferAccess(a);
+        if (access == null) return;
+        synchronized (a.storage()) {
+            for (UUID uuid : players) {
+                try {
+                    Object identity = ((Optional<?>) a.call(a.resolve(), uuid.toString())).orElse(null);
+                    Path file = identity == null ? null : homesFile(a, uuid);
+                    if (file == null) continue;
+                    access.count().invoke(a.storage(), identity, org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file.toFile()));
+                } catch (Exception error) { plugin.getLogger().warning("SimplexHomes-Zähler für " + uuid + " wird beim nächsten Start korrigiert: " + error); }
+            }
+        }
     }
 
     private static YamlConfiguration yaml(Path file) throws IOException {
