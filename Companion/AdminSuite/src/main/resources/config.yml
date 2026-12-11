@@ -109,12 +109,32 @@ anti-spam:
   duplicates:
     enabled: true
     window-millis: 15000
+  # 10.30.0: neuer Link-Filter (LinkGuard). Erkennt Domains mit echter Endung, IP-Adressen (v4/v6, mit Port),
+  # Discord-Einladungen, Links mit http(s)/www und getarnte Schreibweisen ("endrasmp (dot) eu", "e n d r a s m p . e u",
+  # "endrasmp punkt eu", "endrasmp eu"). Normale Sätze wie "gut. Online" oder "z.B." gelten nicht als Link.
+  # Eigene Regex-Muster (blockieren oder erlauben) stehen in link-filter.yml und werden in App/Web-Panel verwaltet.
   links:
     block: true
+    # true: ein erlaubter Link gilt nur genau so; false: erlaubte Links erlauben die ganze Seite.
     strict-only-allowed-urls: true
+    # Domains, die samt Subdomains immer erlaubt sind (z. B. eigene Website).
     allowed-domains: []
     allowed-urls:
       - 'https://discord.gg/2gAsymnXfd'
+    detect-ips: true
+    detect-obfuscated: true
+    detect-server-names: true
+    # Auch /msg, /r, /me, /mail usw. bereinigen und auf Links prüfen.
+    check-private-messages: true
+  # 10.30.0: macht aus jeder Nachricht eine normale Chatnachricht, bevor Filter prüfen.
+  clean-chat:
+    enabled: true
+    unicode-fonts: true     # Mathe-Fett, Vollbreite, eingekreist, Kapitälchen … → normale Buchstaben
+    invisible: true         # Zero-Width, Bidi-Steuerzeichen, Hangul-/Braille-Füller, Tag-Zeichen
+    zalgo: true             # gestapelte/durchstreichende Akzente
+    lookalikes: true        # kyrillisches/griechisches "е" in lateinischen Wörtern → "e"
+    private-use: true       # Ressourcenpaket-Glyphen und unbelegte Zeichen
+    emoji: true             # Emojis erlaubt (false = entfernen)
   log:
     max-entries: 500
   # Player-facing cancellation messages support DE/EN.
@@ -123,6 +143,7 @@ anti-spam:
     burst: 'You are sending too many messages. Please wait a moment.'
     duplicate: 'Please do not repeat the same message.'
     link: 'Links are not allowed in public chat.'
+    empty-after-clean: 'Your message only contained hidden or special characters.'
 
 server-rules:
   require-acceptance: true

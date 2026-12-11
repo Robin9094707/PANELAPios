@@ -1,3 +1,11 @@
+## Panel 5.24.0 und Admin Suite 10.31.0
+
+Account-Transfer mit SimplexHomes: Spielerdaten, nur Homes oder beides übertragen, Homes kopieren oder verschieben, vorhandene Homes des neuen Accounts behalten oder ersetzen, einzelne Homes wählen. [Update-Anleitung](UPDATE-5.24.0.md)
+
+## Panel 5.23.0 und Admin Suite 10.30.0
+
+Anti-Spam komplett überarbeitet: neuer Link-Filter ohne Fehlalarme bei normalen Sätzen mit Punkt, erkennt aber Domains, Server-IPs, Discord-Einladungen und getarnte Schreibweisen. Chat-Bereinigung entfernt unsichtbare Zeichen, Zierschriften, Zalgo und Lookalikes. Eigene Regex-Muster, Testfeld und Protokoll in App und Webpanel. [Update-Anleitung](UPDATE-5.23.0.md)
+
 ## Panel 5.22.0 und Admin Suite 10.29.0
 
 Eigene Server-Website aus dem Plugin: Minecraft-Design für Handy, Tablet und Desktop, Deutsch/Englisch automatisch, Live-Spieler mit Geräten, Status, Statistiken, News, Banner, Geschichte, Galerie, eigene Reiter, eigenes HTML und KI. Bearbeiten mit Vorschau in App und Webpanel, Port und Domain einstellbar. [Update-Anleitung](UPDATE-5.22.0.md)

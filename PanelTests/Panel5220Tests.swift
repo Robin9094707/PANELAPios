@@ -149,7 +149,7 @@ import XCTest
 
 extension Panel5220Tests {
     func testReleaseMetadata() {
-        XCTAssertEqual(WhatsNew.releases.first?.version, "5.22.0")
+        XCTAssertTrue(WhatsNew.releases.contains { $0.version == "5.22.0" })
         XCTAssertTrue(WhatsNew.releases.contains { $0.version == "5.21.2" })
         XCTAssertFalse(WhatsNew.releases.first?.items.isEmpty ?? true)
     }

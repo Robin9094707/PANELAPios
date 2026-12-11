@@ -2,12 +2,12 @@
 
 Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Doku sind Deutsch (Plugin-Spielertexte teils DE/EN).
 
-## Aktueller Stand (07.12.2026)
+## Aktueller Stand (09.12.2026)
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.22.0** (Build 66) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.29.0** | `Companion/AdminSuite/` |
+| iOS-App „Simplex Panel“ | **5.24.0** (Build 68) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **10.31.0** | `Companion/AdminSuite/` |
 | Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
@@ -107,6 +107,19 @@ LiteBans ist abgelöst (`litebans-migration.disable-litebans`, Standard an): `Li
 - Renderer `resources/site/site.js` + `site.css` (Pixel-Icons, Pixelschrift, Landschaft, alle Bausteine). Vorschau = eigenständiges Dokument mit eingebetteten Bildern (`previewDocument`, Budget 10 MB wegen 16-MiB-Grenze der App). Web: `/site-preview/<token>` im Sandbox-iframe; App: `POST website/preview` → `GET website/preview?token=` → `loadHTMLString`.
 - Admin-API `/v1/website*`, Rechte `data.website`/`website.manage`, Feature `website-v1`. Web `web/website.js` (Studio-Gruppe), App `SuiteWebsite.swift` + `Core/SuiteWebsiteModel.swift`.
 - App dekodiert Website-JSON mit `SuiteWebsiteModel.decode` (JSONSerialization + CFBoolean), weil `JSON` 0/1 als Bool liest; das Plugin akzeptiert zusätzlich Bool in Zahlenfeldern.
+
+## 10.30.0 / 5.23.0 – Anti-Spam & Link-Filter
+
+- `ChatCleaner.java` (rein, ohne Bukkit): NFKC, Kapitälchen/negativ eingekreiste Buchstaben, unsichtbare Zeichen (Cf, Hangul-/Braille-Füller), Privatbereich, Zalgo (Akzente auf lateinischer Basis immer weg, sonst ≤2), Lookalikes nur in gemischten Wörtern. Läuft im Chat-Listener nach den Admin-Eingaben (`chatText`), und für `ModerationControl.chatTextCommand`.
+- `LinkGuard.java`: Skelett (Formatcodes/Tags weg, alle Lookalikes gefaltet, Punkt-Ersatz, g e s p e r r t → zusammen), dann Kandidaten + Kontextregeln (Abstand, folgendes Wort, Großschreibung, wortähnliche Endungen, Abkürzungen, Dateiendungen, Servernamen). Erkennung wird auf Skelett mit und ohne entfernte Tags ausgeführt. Fehlalarm-/Tarnungslisten in `Release1300Harness` – bei Änderungen beide Listen grün halten.
+- Eigene Muster: `LinkGuard.Store` → `link-filter.yml`; `validate` probiert Muster gegen ReDoS-Proben (25 ms), `find` hat 4 ms Budget je Muster (`Timed`-CharSequence). Java memoisiert viele klassische ReDoS-Muster; wirklich langsam sind z. B. `((a+)+)+b`, `(.*?,){11}P`.
+- `AntiSpamManager` ist jetzt package-sichtbar (`plugin.antiSpam`), API in `AntiSpamApi.java` (`/v1/anti-spam`, `/v1/anti-spam/test`), Feature `anti-spam-v2`, Rechte `data.anti-spam`/`anti-spam.manage`. Web `web/antispam.js`, App `SuiteAntiSpam.swift` + `Core/SuiteAntiSpamModel.swift` (Zahlen über `SuiteAntiSpamModel.number`, weil `JSON` 0/1 als Bool liest).
+
+## 10.31.0 / 5.24.0 – Homes im Account-Transfer
+
+- `HomeTransfer.java` (rein): plant Kopieren/Verschieben zwischen zwei SimplexHomes-`homes.yml` (merge = eigene behalten, Konflikte `_2`; replace). `AccountTransfer.Options` + `playerData`/`homeMode`/`homeTarget`/`homeNames`; ohne die Felder Verhalten wie vorher.
+- SimplexHomes (eigenes Plugin, Quelle 4.1.0-PREMIUM: `PlayerFolderStorage`, Ordner `player-homes/<Name>_<UUID>/homes.yml`, Index `player-homes-index.yml` mit gecachtem `home-count`) liest Homes bei jedem Zugriff neu. Die Suite schreibt unter `synchronized(storage)` über das Transfer-Journal und ruft danach per Reflection `updateHomeCount`. Optionale Methoden in `HomesAdmin.TransferAccess`.
+- Nur Homes geht auch online. App `SuiteAccountTransfer.swift` + `Core/SuiteHomeTransferModel.swift`, Web `account-transfer.js`, Spielmenü in `AccountTransfer.options`.
 
 ## Zuletzt behoben (10.19.0)
 

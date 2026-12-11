@@ -22,6 +22,7 @@
       { id: "tickets", label: "Tickets", icon: "ticket", perm: "data.tickets", badge: "tickets" },
       { id: "staff-chat", label: "Staff-Chat", icon: "team", perm: "data.staff-chat", feature: "staff-chat-v1" },
       { id: "chat", label: "Serverchat", icon: "chat", perm: "data.chat" },
+      { id: "anti-spam", label: "Anti-Spam & Link-Filter", icon: "filter", perm: "data.anti-spam", feature: "anti-spam-v2", keywords: "Spam Link Links Werbung Domain IP Regex Muster Filter Chat bereinigen Zalgo Unicode Lookalike Discord Einladung" },
       { id: "chat-silence", label: "Chat-Ruhe & Stummschaltung", icon: "bellOff", perm: "data.chat-silence", feature: "chat-silence-v1", keywords: "Töne Sounds stumm ignorieren blockieren Spieler stummschalten" },
       { id: "moderation", label: "Moderation", icon: "gavel", perm: "data.reports" },
       { id: "ban-center", label: "Bann-Zentrale", icon: "shield", perm: "data.ban-center", feature: "ban-center-v1" },

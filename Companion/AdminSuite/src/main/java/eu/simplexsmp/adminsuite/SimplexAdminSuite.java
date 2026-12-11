@@ -140,9 +140,9 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     private static final int DEFAULT_MAX_SNAPSHOTS = 100;
     private static final String[] RIGHTS = new String[]{"chat", "chat-colors", "chat-formatting", "build", "break", "interact", "chest", "doors", "buttons", "levers", "drop", "pickup", "bucket", "commands", "redstone", "pvp", "animals", "villagers", "nether", "end", "elytra", "move", "private-messages", "mentions", "food", "potions", "projectiles", "vehicles", "crafting", "enchanting", "anvils", "brewing", "explosives", "fire", "enderchest", "furnaces", "hoppers", "beacons", "beds", "respawn-anchors", "item-frames", "armor-stands", "signs", "books", "fishing", "teleportation", "jukeboxes", "lecterns", "campfires", "shulkers"};
     private static final Pattern LEGACY_HEX_SEQUENCE = Pattern.compile("(?i)[&§]x(?:[&§][0-9a-f]){6}");
-    private static final Pattern LEGACY_HEX_SHORT = Pattern.compile("(?i)[&§]#[0-9a-f]{6}");
-    private static final Pattern MINI_COLOR_TAG = Pattern.compile("(?i)</?(?:color(?::[^>]+)?|#[0-9a-f]{6}|black|dark_blue|dark_green|dark_aqua|dark_red|dark_purple|gold|gray|grey|dark_gray|dark_grey|blue|green|aqua|red|light_purple|yellow|white|gradient(?::[^>]+)?|rainbow(?::[^>]+)?|transition(?::[^>]+)?)>");
-    private static final Pattern MINI_FORMAT_TAG = Pattern.compile("(?i)</?(?:bold|b|italic|i|underlined|underline|u|strikethrough|st|obfuscated|obf|reset|click(?::[^>]+)?|hover(?::[^>]+)?|insertion(?::[^>]+)?|font(?::[^>]+)?|newline|br|keybind(?::[^>]+)?|key(?::[^>]+)?|translate(?::[^>]+)?|translatable(?::[^>]+)?|lang(?::[^>]+)?|selector(?::[^>]+)?|score(?::[^>]+)?|nbt(?::[^>]+)?|head(?::[^>]+)?|sprite(?::[^>]+)?|shadow(?::[^>]+)?)>");
+    private static final Pattern LEGACY_HEX_SHORT = Pattern.compile("(?i)[&§]#[0-9a-f]{6}|\\{#[0-9a-f]{6}}|<#[0-9a-f]{3}>");
+    private static final Pattern MINI_COLOR_TAG = Pattern.compile("(?i)</?!?(?:pride(?::[^>]+)?|c(?::[^>]+)|colour(?::[^>]+)?|color(?::[^>]+)?|#[0-9a-f]{6}|black|dark_blue|dark_green|dark_aqua|dark_red|dark_purple|gold|gray|grey|dark_gray|dark_grey|blue|green|aqua|red|light_purple|yellow|white|gradient(?::[^>]+)?|rainbow(?::[^>]+)?|transition(?::[^>]+)?)>");
+    private static final Pattern MINI_FORMAT_TAG = Pattern.compile("(?i)</?!?(?:bold|b|italic|i|underlined|underline|u|strikethrough|st|obfuscated|obf|reset|click(?::[^>]+)?|hover(?::[^>]+)?|insertion(?::[^>]+)?|font(?::[^>]+)?|newline|br|keybind(?::[^>]+)?|key(?::[^>]+)?|translate(?::[^>]+)?|translatable(?::[^>]+)?|lang(?::[^>]+)?|selector(?::[^>]+)?|score(?::[^>]+)?|nbt(?::[^>]+)?|head(?::[^>]+)?|sprite(?::[^>]+)?|shadow(?::[^>]+)?)>");
     private static final String[] PUBLIC_REPORT_CATEGORIES = new String[]{
             "Chat abuse / insults", "Griefing / theft", "Cheating / exploits",
             "PvP harassment", "Spam / advertising", "Other"
@@ -243,7 +243,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     private VpnProtectionManager vpnProtection;
     private ReconnectGuard reconnectGuard;
     private WarpManager warps;
-    private AntiSpamManager antiSpam;
+    AntiSpamManager antiSpam;
     private CrossplayUpdateManager crossplayUpdates;
     private AdvancedAltDetection altDetection;
     private WorldTrimManager worldTrimmer;
@@ -870,6 +870,13 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "website", "webseite", "homepage")) {
             if (website == null) { sender.sendMessage(prefix() + "Website nicht geladen."); return true; }
             return website.command(sender, Arrays.copyOfRange(args, 1, args.length));
+        }
+        // 10.30.0: /sas linkfilter [status|test <Nachricht>] – auch in der Konsole.
+        if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "linkfilter", "linktest")) {
+            if (!has(sender, "simplexadminsuite.antispam")) { sender.sendMessage(prefix() + "Dafür fehlt dir simplexadminsuite.antispam."); return true; }
+            if (antiSpam == null) { sender.sendMessage(prefix() + "Anti-Spam nicht geladen."); return true; }
+            antiSpam.command(sender, Arrays.copyOfRange(args, 1, args.length));
+            return true;
         }
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "notfallbann", "emergencyban", "botwelle", "joinshield", "beitrittsschutz")) {
             if (joinShield == null) { sender.sendMessage(prefix() + "Beitrittsschutz nicht geladen."); return true; }
@@ -1960,6 +1967,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if(root.equals("simplexignore")) return playerMutes == null || !(sender instanceof Player player) ? List.of() : playerMutes.complete(player, args);
         if(root.equals("simplexchat")) return chatSilence == null ? List.of() : chatSilence.complete(sender, args);
         if(root.equals("simplexlive")) return liveMode == null || !(sender instanceof Player lp) || !liveMode.allowed(lp) ? List.of() : liveMode.complete(args);
+        if((root.equals("sas")||root.equals("simplexadmin"))&&args.length==2&&is(args[0],"linkfilter","linktest"))return has(sender,"simplexadminsuite.antispam")?filter(List.of("status","test"),args[1]):List.of();
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"website","webseite","homepage"))return website==null||!has(sender,"simplexadminsuite.website")?List.of():website.complete(Arrays.copyOfRange(args,1,args.length));
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"notfallbann","emergencyban","botwelle","joinshield","beitrittsschutz"))return joinShield==null||!has(sender,"simplexadminsuite.joinshield")?List.of():joinShield.complete(Arrays.copyOfRange(args,1,args.length));
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"live"))return liveMode==null||!(sender instanceof Player lp2)||!liveMode.allowed(lp2)?List.of():liveMode.complete(Arrays.copyOfRange(args,1,args.length));
@@ -2004,7 +2012,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (!has(sender, "simplexadminsuite.admin")) return Collections.emptyList();
         if (moderationControl != null) { List<String> suggestions = moderationControl.complete(sender, args); if (suggestions != null) return suggestions; }
         if (args.length >= 1 && args[0].equalsIgnoreCase("app")) return args.length == 2 ? filter(Arrays.asList("status", "enable", "disable", "reload", "create", "user", "users", "setup", "keys", "revoke", "domain", "address", "fingerprint", "owner-reset", "user-reset", "owner-transfer", "unlock", "recovery", "rename", "user-enable", "user-disable", "user-logout", "public-name"), args[1]) : Collections.emptyList();
-        if (args.length == 1) return filter(Arrays.asList("notfallbann", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
+        if (args.length == 1) return filter(Arrays.asList("notfallbann", "linkfilter", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2 && Set.of("adminrights","checkban","checkmute","xraybait").contains(sub)) return filter(database.names(), args[1]);
         if (args.length == 2 && sub.equals("watch")) {
@@ -2501,17 +2509,29 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         // 10.17.0: a player with a chat break cannot write publicly; the notice explains how to turn it off.
         if (chatSilence != null && chatSilence.blockOwnChat(player)) { event.setCancelled(true); return; }
         PlayerProfile profile = database.touch(player);
+        // 10.30.0: nur normale Chatnachrichten – unsichtbare Zeichen, Zierschriften, Zalgo und Lookalikes werden entfernt, bevor irgendein Filter prüft.
+        final String chatText = antiSpam == null ? entered : antiSpam.clean(entered);
+        if (!chatText.equals(entered)) {
+            if (chatText.isEmpty()) {
+                event.setCancelled(true);
+                player.sendMessage(playerUiText(player, prefix() + publicMessage(player, "anti-spam.messages.empty-after-clean", "Your message only contained hidden or special characters.")));
+                profile.addAction("Anti-spam removed a message with only hidden/special characters");
+                database.save(profile);
+                return;
+            }
+            event.setMessage(chatText);
+        }
         PowerBot automod = powerBot;
         boolean usePowerBot = automod != null && !automod.bypass(player);
         if (usePowerBot && serverControls.globalChatEnabled() && !isPubliclyHidden(player)) {
-            var local = automod.preflight(player.getUniqueId().toString(), player.getName(), "Minecraft", stripFormatting(entered), publicAiGerman(player));
-            if (!local.allowed) { event.setCancelled(true); player.sendMessage(prefix() + local.playerMessage); profile.addAction("PowerBot · Nachricht zurückgehalten: " + sanitizeText(stripFormatting(entered), 160)); database.save(profile); return; }
+            var local = automod.preflight(player.getUniqueId().toString(), player.getName(), "Minecraft", stripFormatting(chatText), publicAiGerman(player));
+            if (!local.allowed) { event.setCancelled(true); player.sendMessage(prefix() + local.playerMessage); profile.addAction("PowerBot · Nachricht zurückgehalten: " + sanitizeText(stripFormatting(chatText), 160)); database.save(profile); return; }
         }
         String muteMessage = punishments.activeMuteMessage(profile);
         if (muteMessage != null && !has(player, "simplexadminsuite.admin")) {
             event.setCancelled(true);
             player.sendMessage(playerUiText(player, prefix() + muteMessage));
-            profile.addAction("Blocked chat message while muted: " + sanitizeText(entered, 120));
+            profile.addAction("Blocked chat message while muted: " + sanitizeText(chatText, 120));
             database.save(profile);
             return;
         }
@@ -2543,17 +2563,17 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (profile.isBlocked("chat") && !has(player, "simplexadminsuite.admin")) {
             event.setCancelled(true);
             player.sendMessage(playerUiText(player, prefix() + "Your chat permission is currently disabled on this server."));
-            profile.addAction("Blocked chat message: " + entered);
+            profile.addAction("Blocked chat message: " + chatText);
             database.save(profile);
             return;
         }
-        String processedMessage = entered;
+        String processedMessage = chatText;
         boolean blockChatColors = (profile.isBlocked("chat-colors") && !has(player, "simplexadminsuite.admin")) || getConfig().getBoolean("moderation-control.chat.block-colors", true);
         boolean blockChatFormatting = (profile.isBlocked("chat-formatting") && !has(player, "simplexadminsuite.admin")) || getConfig().getBoolean("moderation-control.chat.block-formatting", true);
         if (blockChatColors || blockChatFormatting) {
-            processedMessage = sanitizePlayerChatFormatting(entered, blockChatColors, blockChatFormatting,
+            processedMessage = sanitizePlayerChatFormatting(chatText, blockChatColors, blockChatFormatting,
                     bedrockMenus != null && bedrockMenus.isBedrock(player));
-            if (!processedMessage.equals(entered)) event.setMessage(processedMessage);
+            if (!processedMessage.equals(chatText)) event.setMessage(processedMessage);
             if (processedMessage.trim().isEmpty()) {
                 event.setCancelled(true);
                 player.sendMessage(playerUiText(player, prefix() + publicMessage(player, "player-controls.chat-formatting-empty",
@@ -2723,6 +2743,26 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                     msg = cleanedCommand;
                     lower = msg.toLowerCase(Locale.ROOT);
                     event.setMessage(msg);
+                }
+            }
+        }
+        // 10.30.0: Text-Befehle (/msg, /r, /me, /mail …) werden wie der Chat bereinigt und auf Links geprüft.
+        if (antiSpam != null && ModerationControl.chatTextCommand(msg)) {
+            int argumentStart = msg.indexOf(' ');
+            if (argumentStart > 1 && argumentStart + 1 < msg.length()) {
+                String cleanedArguments = antiSpam.clean(msg.substring(argumentStart + 1));
+                String cleanedCommand = msg.substring(0, argumentStart + 1) + cleanedArguments;
+                if (!cleanedCommand.equals(msg)) { msg = cleanedCommand; lower = msg.toLowerCase(Locale.ROOT); event.setMessage(msg); }
+                if (antiSpam.privateMessagesChecked() && !has(player, "simplexadminsuite.antispam.bypass")) {
+                    String text = adminSpy.whisper(msg) != null ? whisperText(msg) : cleanedArguments;
+                    AntiSpamResult spam = antiSpam.inspectLinks(player, text, msg.substring(1, argumentStart).toLowerCase(Locale.ROOT));
+                    if (spam.blocked) {
+                        event.setCancelled(true);
+                        player.sendMessage(playerUiText(player, prefix() + spam.publicMessage));
+                        profile.addAction("Anti-spam blocked command text: " + spam.reason);
+                        database.save(profile);
+                        return;
+                    }
                 }
             }
         }
@@ -5381,6 +5421,14 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         inv.setItem(14, item(Material.BARRIER, "&cLink-Filter", "&7Aktuell: " + (antiSpam.linksBlocked() ? "&aAktiv" : "&cAus"), "&7Erlaubte Domains bleiben möglich."));
         inv.setItem(15, item(Material.BOOK, "&bProtokoll öffnen", "&7Gespeicherte Blocks: &f" + antiSpam.logSize(), "&7Einträge enthalten Spieler, Grund und Nachricht."));
         inv.setItem(16, item(Material.RED_DYE, "&cProtokoll löschen", "&7Löscht das Anti-Spam-Protokoll", "&7nach einer Bestätigung."));
+        // 10.30.0: Chat-Bereinigung und Erkennungsarten des neuen Link-Filters.
+        var spamConfig = getConfig();
+        inv.setItem(19, item(antiSpam.cleanEnabled() ? Material.LIME_DYE : Material.GRAY_DYE, "&bChat-Bereinigung", "&7Aktuell: " + (antiSpam.cleanEnabled() ? "&aAktiv" : "&cAus"), "&7Entfernt unsichtbare Zeichen, Zierschriften,", "&7Zalgo und Lookalike-Buchstaben."));
+        inv.setItem(20, item(spamConfig.getBoolean("anti-spam.links.detect-ips", true) ? Material.LIME_DYE : Material.GRAY_DYE, "&eIP-Adressen erkennen", "&7Aktuell: " + (spamConfig.getBoolean("anti-spam.links.detect-ips", true) ? "&aAktiv" : "&cAus"), "&7IPv4/IPv6, auch mit Port."));
+        inv.setItem(21, item(spamConfig.getBoolean("anti-spam.links.detect-obfuscated", true) ? Material.LIME_DYE : Material.GRAY_DYE, "&6Getarnte Links erkennen", "&7Aktuell: " + (spamConfig.getBoolean("anti-spam.links.detect-obfuscated", true) ? "&aAktiv" : "&cAus"), "&7(dot), [.], punkt, g e s p e r r t, . mit Abstand"));
+        inv.setItem(22, item(spamConfig.getBoolean("anti-spam.links.detect-server-names", true) ? Material.LIME_DYE : Material.GRAY_DYE, "&6Servernamen erkennen", "&7Aktuell: " + (spamConfig.getBoolean("anti-spam.links.detect-server-names", true) ? "&aAktiv" : "&cAus"), "&7z. B. „endrasmp eu“ ohne Punkt."));
+        inv.setItem(23, item(Material.WRITABLE_BOOK, "&dEigene Link-Muster", "&7Aktiv: &f" + antiSpam.rules.rules().stream().filter(LinkGuard.Rule::enabled).count(), "&7Verwalten in App oder Web-Panel", "&7(Anti-Spam & Link-Filter)."));
+        inv.setItem(25, item(antiSpam.privateMessagesChecked() ? Material.LIME_DYE : Material.GRAY_DYE, "&dAuch /msg, /me, /mail", "&7Aktuell: " + (antiSpam.privateMessagesChecked() ? "&aGeprüft" : "&cNicht geprüft")));
         inv.setItem(40, item(Material.BARRIER, "&cZurück", "&7Zurück zum Hauptmenü."));
         LiveMenus.show(admin,inv);
     }
@@ -5395,6 +5443,11 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         else if (slot == 14) { antiSpam.setLinksBlocked(!antiSpam.linksBlocked(), admin.getName()); menuNotice(admin,prefix() + "Der Link-Filter wurde erfolgreich " + (antiSpam.linksBlocked() ? "aktiviert" : "deaktiviert") + "."); }
         else if (slot == 15) { openAntiSpamLog(admin, 0); return; }
         else if (slot == 16) { confirm(admin, new PendingAction("clear-antispam-log", null, "", ""), "Anti-Spam-Protokoll löschen", "Gesamtes Protokoll", "Alle Einträge dauerhaft entfernen?"); return; }
+        else if (slot == 19) antiSpam.setFlag("anti-spam.clean-chat.enabled", !antiSpam.cleanEnabled(), admin.getName());
+        else if (slot == 20) antiSpam.setFlag("anti-spam.links.detect-ips", !getConfig().getBoolean("anti-spam.links.detect-ips", true), admin.getName());
+        else if (slot == 21) antiSpam.setFlag("anti-spam.links.detect-obfuscated", !getConfig().getBoolean("anti-spam.links.detect-obfuscated", true), admin.getName());
+        else if (slot == 22) antiSpam.setFlag("anti-spam.links.detect-server-names", !getConfig().getBoolean("anti-spam.links.detect-server-names", true), admin.getName());
+        else if (slot == 25) antiSpam.setFlag("anti-spam.links.check-private-messages", !antiSpam.privateMessagesChecked(), admin.getName());
         else return;
         openAntiSpam(admin);
     }
@@ -10607,7 +10660,10 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                     .slider("§fBurst-Limit", 2F, 12F, 1F, plugin.antiSpam.burstLimit())
                     .toggle("§fDuplikate blockieren", plugin.antiSpam.duplicatesEnabled())
                     .toggle("§fLinks blockieren", plugin.antiSpam.linksBlocked())
-                    .validResultHandler(response -> sync(() -> { plugin.getConfig().set("anti-spam.enabled", response.asToggle(0)); plugin.getConfig().set("anti-spam.minimum-interval-millis", Math.round(response.asSlider(1))); plugin.getConfig().set("anti-spam.burst.limit", Math.round(response.asSlider(2))); plugin.getConfig().set("anti-spam.duplicates.enabled", response.asToggle(3)); plugin.getConfig().set("anti-spam.links.block", response.asToggle(4)); plugin.saveConfig(); plugin.menuNotice(admin,plugin.prefix() + "Die Anti-Spam-Einstellungen wurden erfolgreich gespeichert."); openBedrockAntiSpamActions(admin); }))
+                    .toggle("§fChat-Bereinigung (unsichtbare Zeichen, Zierschriften)", plugin.antiSpam.cleanEnabled())
+                    .toggle("§fIP-Adressen erkennen", plugin.getConfig().getBoolean("anti-spam.links.detect-ips", true))
+                    .toggle("§fGetarnte Links erkennen", plugin.getConfig().getBoolean("anti-spam.links.detect-obfuscated", true))
+                    .validResultHandler(response -> sync(() -> { plugin.getConfig().set("anti-spam.enabled", response.asToggle(0)); plugin.getConfig().set("anti-spam.minimum-interval-millis", Math.round(response.asSlider(1))); plugin.getConfig().set("anti-spam.burst.limit", Math.round(response.asSlider(2))); plugin.getConfig().set("anti-spam.duplicates.enabled", response.asToggle(3)); plugin.getConfig().set("anti-spam.links.block", response.asToggle(4)); plugin.getConfig().set("anti-spam.clean-chat.enabled", response.asToggle(5)); plugin.getConfig().set("anti-spam.links.detect-ips", response.asToggle(6)); plugin.getConfig().set("anti-spam.links.detect-obfuscated", response.asToggle(7)); plugin.saveConfig(); plugin.menuNotice(admin,plugin.prefix() + "Die Anti-Spam-Einstellungen wurden erfolgreich gespeichert."); openBedrockAntiSpamActions(admin); }))
                     .closedOrInvalidResultHandler(() -> sync(() -> openMain(admin))); return send(admin, form);
         }
 
@@ -16048,27 +16104,48 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         private static AntiSpamResult allow() { return new AntiSpamResult(false, "", ""); }
     }
 
-    private static final class AntiSpamLogEntry {
+    static final class AntiSpamLogEntry {
         private final long id; private final long createdAt; private final UUID uuid; private final String player; private final String reason; private final String message;
         private AntiSpamLogEntry(long id, long createdAt, UUID uuid, String player, String reason, String message) { this.id = id; this.createdAt = createdAt; this.uuid = uuid; this.player = player; this.reason = reason; this.message = message; }
     }
 
-    private static final class AntiSpamManager {
-        private static final Pattern LINK = Pattern.compile("(?i)(?:(?:https?://|www\\.)[^\\s]+|(?:[a-z0-9-]+\\s*(?:\\.|\\s+dot\\s+)\\s*)+(?:com|net|org|de|gg|io|me|tv|xyz|online|site|app|dev|eu|uk|us|ru|info|biz)(?:[/?:#][^\\s]*)?)");
+    /** 10.30.0: Anti-Spam mit neuem Link-Filter ({@link LinkGuard}) und Chat-Bereinigung ({@link ChatCleaner}). */
+    static final class AntiSpamManager {
         private final SimplexAdminSuite plugin; private final File file; private final Map<UUID, SpamState> states = new ConcurrentHashMap<>(); private final List<AntiSpamLogEntry> logs = new ArrayList<>(); private final AtomicLong sequence = new AtomicLong(1L); private BukkitTask saveTask;
-        private AntiSpamManager(SimplexAdminSuite plugin) { this.plugin = plugin; this.file = new File(plugin.getDataFolder(), "anti-spam-log.yml"); load(); }
-        private void reload() { stop(); states.clear(); }
-        private void start() { stop(); saveTask = Bukkit.getScheduler().runTaskTimer(plugin, this::save, 1200L, 1200L); }
-        private void stop() { if (saveTask != null) try { saveTask.cancel(); } catch (Exception ignored) { } saveTask = null; save(); }
-        private boolean enabled() { return plugin.getConfig().getBoolean("anti-spam.enabled", true); }
-        private long minIntervalMillis() { return Math.max(0L, plugin.getConfig().getLong("anti-spam.minimum-interval-millis", 900L)); }
-        private int burstLimit() { return Math.max(2, plugin.getConfig().getInt("anti-spam.burst.limit", 5)); }
-        private long burstWindowMillis() { return Math.max(1000L, plugin.getConfig().getLong("anti-spam.burst.window-millis", 5000L)); }
-        private boolean duplicatesEnabled() { return plugin.getConfig().getBoolean("anti-spam.duplicates.enabled", true); }
-        private boolean linksBlocked() { return plugin.getConfig().getBoolean("anti-spam.links.block", true); }
-        private synchronized int logSize() { return logs.size(); }
-        private synchronized List<AntiSpamLogEntry> logsNewest() { List<AntiSpamLogEntry> copy = new ArrayList<>(logs); Collections.reverse(copy); return copy; }
-        private synchronized void clear(String actor) { logs.clear(); save(); plugin.audit.log(actor, null, "Anti-Spam-Protokoll gelöscht", "Alle Einträge"); }
+        final LinkGuard.Store rules;
+        private AntiSpamManager(SimplexAdminSuite plugin) { this.plugin = plugin; this.file = new File(plugin.getDataFolder(), "anti-spam-log.yml"); this.rules = new LinkGuard.Store(new File(plugin.getDataFolder(), "link-filter.yml")); load(); }
+        private void reload() { stop(); states.clear(); rules.load(); }
+        private void start() { stop(); saveTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> { save(); rules.saveIfDirty(); }, 1200L, 1200L); }
+        private void stop() { if (saveTask != null) try { saveTask.cancel(); } catch (Exception ignored) { } saveTask = null; save(); rules.saveIfDirty(); }
+        boolean enabled() { return plugin.getConfig().getBoolean("anti-spam.enabled", true); }
+        long minIntervalMillis() { return Math.max(0L, plugin.getConfig().getLong("anti-spam.minimum-interval-millis", 900L)); }
+        int burstLimit() { return Math.max(2, plugin.getConfig().getInt("anti-spam.burst.limit", 5)); }
+        long burstWindowMillis() { return Math.max(1000L, plugin.getConfig().getLong("anti-spam.burst.window-millis", 5000L)); }
+        boolean duplicatesEnabled() { return plugin.getConfig().getBoolean("anti-spam.duplicates.enabled", true); }
+        long duplicateWindowMillis() { return Math.max(1000L, plugin.getConfig().getLong("anti-spam.duplicates.window-millis", 15000L)); }
+        boolean linksBlocked() { return plugin.getConfig().getBoolean("anti-spam.links.block", true); }
+        boolean cleanEnabled() { return plugin.getConfig().getBoolean("anti-spam.clean-chat.enabled", true); }
+        boolean privateMessagesChecked() { return plugin.getConfig().getBoolean("anti-spam.links.check-private-messages", true); }
+        ChatCleaner.Options cleanOptions() {
+            if (!cleanEnabled()) return ChatCleaner.Options.OFF;
+            var c = plugin.getConfig();
+            return new ChatCleaner.Options(c.getBoolean("anti-spam.clean-chat.unicode-fonts", true), c.getBoolean("anti-spam.clean-chat.invisible", true),
+                    c.getBoolean("anti-spam.clean-chat.zalgo", true), c.getBoolean("anti-spam.clean-chat.lookalikes", true),
+                    c.getBoolean("anti-spam.clean-chat.private-use", true), c.getBoolean("anti-spam.clean-chat.emoji", true));
+        }
+        /** Bereinigt eine Spielernachricht (für jeden, auch Staff – betrifft nur unsichtbare/verkleidete Zeichen). */
+        String clean(String message) { return ChatCleaner.clean(message, cleanOptions()).text(); }
+        LinkGuard.Settings linkSettings() {
+            var c = plugin.getConfig();
+            List<String> allowedUrls = new ArrayList<>(c.getStringList("anti-spam.links.allowed-urls"));
+            if (allowedUrls.isEmpty() && !c.isList("anti-spam.links.allowed-urls")) allowedUrls.add("https://discord.gg/2gAsymnXfd");
+            return new LinkGuard.Settings(c.getBoolean("anti-spam.links.detect-ips", true), c.getBoolean("anti-spam.links.detect-obfuscated", true),
+                    c.getBoolean("anti-spam.links.detect-server-names", true), c.getBoolean("anti-spam.links.strict-only-allowed-urls", true),
+                    List.copyOf(c.getStringList("anti-spam.links.allowed-domains")), List.copyOf(allowedUrls), rules.rules());
+        }
+        synchronized int logSize() { return logs.size(); }
+        synchronized List<AntiSpamLogEntry> logsNewest() { List<AntiSpamLogEntry> copy = new ArrayList<>(logs); Collections.reverse(copy); return copy; }
+        synchronized void clear(String actor) { logs.clear(); save(); plugin.audit.log(actor, null, "Anti-Spam-Protokoll gelöscht", "Alle Einträge"); }
         private AntiSpamResult inspect(Player player, String rawMessage) {
             if (!enabled() || player == null) return AntiSpamResult.allow();
             String message = stripFormatting(rawMessage).trim(), normalized = normalizeMessage(message); long now = System.currentTimeMillis();
@@ -16076,56 +16153,42 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             synchronized (state) {
                 while (!state.sentAt.isEmpty() && now - state.sentAt.peekFirst() > burstWindowMillis()) state.sentAt.removeFirst();
                 String reason = null, response = null;
-                if (linksBlocked() && containsBlockedLink(message)) { reason = "Link/advertising"; response = plugin.getConfig().getString("anti-spam.messages.link", "Links are not allowed in public chat."); }
+                LinkGuard.Finding link = linksBlocked() ? blockedLink(rawMessage) : null;
+                if (link != null) { reason = "Link/advertising: " + link.reason() + " (" + link.canonical() + ")"; response = linkMessage(player); }
                 else if (state.lastAt > 0L && now - state.lastAt < minIntervalMillis()) { reason = "Too fast"; response = plugin.getConfig().getString("anti-spam.messages.too-fast", "You are sending messages too quickly. Please slow down."); }
                 else if (state.sentAt.size() >= burstLimit()) { reason = "Burst spam"; response = plugin.getConfig().getString("anti-spam.messages.burst", "You are sending too many messages. Please wait a moment."); }
-                else if (duplicatesEnabled() && !normalized.isEmpty() && normalized.equals(state.lastNormalized) && now - state.lastAcceptedAt < Math.max(1000L, plugin.getConfig().getLong("anti-spam.duplicates.window-millis", 15000L))) { reason = "Duplicate message"; response = plugin.getConfig().getString("anti-spam.messages.duplicate", "Please do not repeat the same message."); }
+                else if (duplicatesEnabled() && !normalized.isEmpty() && normalized.equals(state.lastNormalized) && now - state.lastAcceptedAt < duplicateWindowMillis()) { reason = "Duplicate message"; response = plugin.getConfig().getString("anti-spam.messages.duplicate", "Please do not repeat the same message."); }
                 if (reason != null) { addLog(player, reason, message); return new AntiSpamResult(true, reason, response); }
                 state.lastAt = now; state.lastAcceptedAt = now; state.lastNormalized = normalized; state.sentAt.addLast(now); return AntiSpamResult.allow();
             }
         }
-        private boolean containsBlockedLink(String message) {
-            List<String> allowed = plugin.getConfig().getStringList("anti-spam.links.allowed-domains");
-            List<String> allowedUrls = new ArrayList<>(plugin.getConfig().getStringList("anti-spam.links.allowed-urls"));
-            boolean exactUrlsOnly = plugin.getConfig().getBoolean("anti-spam.links.strict-only-allowed-urls", true);
-            if (allowedUrls.isEmpty()) allowedUrls.add("https://discord.gg/2gAsymnXfd");
-            return containsBlockedLink(message, allowed, allowedUrls, exactUrlsOnly);
+        /** Nur der Link-Filter – für /msg, /me, /mail usw. */
+        AntiSpamResult inspectLinks(Player player, String text, String source) {
+            if (!enabled() || !linksBlocked() || player == null || text == null || text.isBlank()) return AntiSpamResult.allow();
+            LinkGuard.Finding link = blockedLink(text);
+            if (link == null) return AntiSpamResult.allow();
+            String reason = "Link/advertising (" + source + "): " + link.reason() + " (" + link.canonical() + ")";
+            addLog(player, reason, stripFormatting(text).trim());
+            return new AntiSpamResult(true, reason, linkMessage(player));
         }
-        private static boolean containsBlockedLink(String message, List<String> allowed, List<String> allowedUrls, boolean exactUrlsOnly) {
-            Matcher matcher = LINK.matcher(message == null ? "" : message);
-            while (matcher.find()) {
-                String original = matcher.group().trim();
-                String canonical = original.toLowerCase(Locale.ROOT).replaceAll("\\s+dot\\s+", ".").replaceAll("\\s+", "").replaceAll("[.,!?;:]+$", "");
-                String comparison = canonical.replaceFirst("^https?://", "").replaceFirst("^www\\.", "").replaceAll("/+$", "");
-                boolean exactAllowed = false;
-                for (String url : allowedUrls) {
-                    String allowedUrl = url == null ? "" : url.toLowerCase(Locale.ROOT).trim().replaceFirst("^https?://", "").replaceFirst("^www\\.", "").replaceAll("/+$", "");
-                    if (!allowedUrl.isBlank() && comparison.equals(allowedUrl)) { exactAllowed = true; break; }
-                }
-                if (exactAllowed) continue;
-                if (exactUrlsOnly) return true;
-                String found = comparison;
-                String host = found.split("[/?:#]", 2)[0];
-                boolean ok = false;
-                for (String domain : allowed) {
-                    String allowedHost = domain == null ? "" : domain.toLowerCase(Locale.ROOT).trim().replaceFirst("^https?://", "").replaceFirst("^www\\.", "").split("[/?:#]", 2)[0];
-                    if (!allowedHost.isBlank() && (host.equals(allowedHost) || host.endsWith("." + allowedHost))) { ok = true; break; }
-                }
-                if (!ok) return true;
-            }
-            return false;
+        private String linkMessage(Player player) { return plugin.publicMessage(player, "anti-spam.messages.link", "Links are not allowed in public chat."); }
+        private LinkGuard.Finding blockedLink(String message) {
+            LinkGuard.Verdict verdict = LinkGuard.inspect(message, linkSettings());
+            rules.count(verdict.ruleHits());
+            return verdict.firstBlocked();
         }
         private synchronized void addLog(Player player, String reason, String message) {
             logs.add(new AntiSpamLogEntry(sequence.getAndIncrement(), System.currentTimeMillis(), player.getUniqueId(), player.getName(), reason, message));
             int max = Math.max(20, plugin.getConfig().getInt("anti-spam.log.max-entries", 500)); while (logs.size() > max) logs.remove(0);
             plugin.audit.log(player.getName(), player.getUniqueId(), "Chat durch Anti-Spam blockiert", reason + " | " + message);
         }
-        private void setEnabled(boolean value, String actor) { plugin.getConfig().set("anti-spam.enabled", value); persistConfig(actor, "Aktiv=" + value); }
-        private void setDuplicatesEnabled(boolean value, String actor) { plugin.getConfig().set("anti-spam.duplicates.enabled", value); persistConfig(actor, "Duplikate=" + value); }
-        private void setLinksBlocked(boolean value, String actor) { plugin.getConfig().set("anti-spam.links.block", value); persistConfig(actor, "Links=" + value); }
-        private void cycleMinInterval(String actor) { long[] values = {0L, 500L, 900L, 1250L, 1750L, 2500L}; long current = minIntervalMillis(), next = values[0]; for (int i = 0; i < values.length; i++) if (current == values[i]) { next = values[(i + 1) % values.length]; break; } plugin.getConfig().set("anti-spam.minimum-interval-millis", next); persistConfig(actor, "Intervall=" + next); }
-        private void cycleBurstLimit(String actor) { int[] values = {3, 4, 5, 6, 8, 10}; int current = burstLimit(), next = values[0]; for (int i = 0; i < values.length; i++) if (current == values[i]) { next = values[(i + 1) % values.length]; break; } plugin.getConfig().set("anti-spam.burst.limit", next); persistConfig(actor, "Burst=" + next); }
-        private void persistConfig(String actor, String detail) { plugin.saveConfig(); plugin.audit.log(actor, null, "Anti-Spam geändert", detail); }
+        void setEnabled(boolean value, String actor) { plugin.getConfig().set("anti-spam.enabled", value); persistConfig(actor, "Aktiv=" + value); }
+        void setDuplicatesEnabled(boolean value, String actor) { plugin.getConfig().set("anti-spam.duplicates.enabled", value); persistConfig(actor, "Duplikate=" + value); }
+        void setLinksBlocked(boolean value, String actor) { plugin.getConfig().set("anti-spam.links.block", value); persistConfig(actor, "Links=" + value); }
+        void setFlag(String path, boolean value, String actor) { plugin.getConfig().set(path, value); persistConfig(actor, path + "=" + value); }
+        void cycleMinInterval(String actor) { long[] values = {0L, 500L, 900L, 1250L, 1750L, 2500L}; long current = minIntervalMillis(), next = values[0]; for (int i = 0; i < values.length; i++) if (current == values[i]) { next = values[(i + 1) % values.length]; break; } plugin.getConfig().set("anti-spam.minimum-interval-millis", next); persistConfig(actor, "Intervall=" + next); }
+        void cycleBurstLimit(String actor) { int[] values = {3, 4, 5, 6, 8, 10}; int current = burstLimit(), next = values[0]; for (int i = 0; i < values.length; i++) if (current == values[i]) { next = values[(i + 1) % values.length]; break; } plugin.getConfig().set("anti-spam.burst.limit", next); persistConfig(actor, "Burst=" + next); }
+        void persistConfig(String actor, String detail) { plugin.saveConfig(); plugin.audit.log(actor, null, "Anti-Spam geändert", detail); }
         private synchronized void load() {
             logs.clear(); if (!file.exists()) return; YamlConfiguration y = YamlConfiguration.loadConfiguration(file); int count = y.getInt("count", 0); long next = 1L;
             for (int i = 0; i < count; i++) { String path = "entries." + i; long id = y.getLong(path + ".id", i + 1L); UUID uuid; try { uuid = UUID.fromString(y.getString(path + ".uuid", "")); } catch (Exception ignored) { uuid = new UUID(0L, 0L); }
@@ -16136,8 +16199,108 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             try { YamlConfiguration y = new YamlConfiguration(); y.set("count", logs.size()); for (int i = 0; i < logs.size(); i++) { AntiSpamLogEntry entry = logs.get(i); String path = "entries." + i; y.set(path + ".id", entry.id); y.set(path + ".created-at", entry.createdAt); y.set(path + ".uuid", entry.uuid.toString()); y.set(path + ".player", entry.player); y.set(path + ".reason", entry.reason); y.set(path + ".message", entry.message); } saveYamlAtomically(y, file); }
             catch (Exception error) { plugin.getLogger().warning("Anti-Spam-Protokoll konnte nicht gespeichert werden: " + error.getMessage()); }
         }
-        private static String normalizeMessage(String value) { return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", ""); }
+        /** Für Duplikate: Lookalikes falten, nur Buchstaben/Ziffern – „Hallo!!“, „h a l l o“ und „hаllo“ (kyrillisch) gelten als gleich. */
+        static String normalizeMessage(String value) { return value == null ? "" : ChatCleaner.foldAll(ChatCleaner.clean(value)).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", ""); }
         private static final class SpamState { private final Deque<Long> sentAt = new ArrayDeque<>(); private long lastAt; private long lastAcceptedAt; private String lastNormalized = ""; }
+
+        // ------------------------------------------------------------------ 10.30.0: /sas linkfilter
+        void command(CommandSender sender, String[] args) {
+            String p = plugin.prefix();
+            if (args.length >= 2 && args[0].equalsIgnoreCase("test")) {
+                Map<String, Object> r = test(String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+                sender.sendMessage(p + (Boolean.TRUE.equals(r.get("blocked")) ? "§cWürde blockiert." : "§aWürde durchgelassen.") + (linksBlocked() ? "" : " §7(Link-Filter aus)"));
+                sender.sendMessage("§7Bereinigt: §f" + r.get("cleaned") + " §8(" + (((List<?>) r.get("changes")).isEmpty() ? "keine Änderung" : String.join(", ", ((List<?>) r.get("changes")).stream().map(String::valueOf).toList())) + ")");
+                sender.sendMessage("§7Prüftext: §f" + r.get("skeleton"));
+                for (Object o : (List<?>) r.get("findings")) {
+                    Map<?, ?> f = (Map<?, ?>) o;
+                    sender.sendMessage((Boolean.TRUE.equals(f.get("allowed")) ? " §a✔ " : " §c✖ ") + "§f" + f.get("canonical") + " §7– " + f.get("kindLabel") + ", " + f.get("reason"));
+                }
+                return;
+            }
+            LinkGuard.Settings s = linkSettings();
+            sender.sendMessage(p + "Anti-Spam " + (enabled() ? "§aan" : "§caus") + "§7 · Link-Filter " + (linksBlocked() ? "§aan" : "§caus") + "§7 · Bereinigung " + (cleanEnabled() ? "§aan" : "§caus"));
+            sender.sendMessage("§7IPs " + (s.ips() ? "§aan" : "§caus") + "§7 · getarnte Links " + (s.obfuscated() ? "§aan" : "§caus") + "§7 · Servernamen " + (s.serverNames() ? "§aan" : "§caus")
+                    + "§7 · eigene Muster §f" + rules.rules().stream().filter(LinkGuard.Rule::enabled).count() + "§7 · Protokoll §f" + logSize());
+            sender.sendMessage("§7Testen: §f/sas linkfilter test <Nachricht>§7 · Verwalten: App/Web-Panel → Anti-Spam & Link-Filter");
+        }
+
+        // ------------------------------------------------------------------ 10.30.0: App-/Web-API (/v1/anti-spam)
+        static final String VIEW = "data.anti-spam", MANAGE = "anti-spam.manage";
+        Map<String, Object> status(int logLimit) {
+            var c = plugin.getConfig();
+            Map<String, Object> settings = new LinkedHashMap<>();
+            settings.put("enabled", enabled()); settings.put("minIntervalMillis", minIntervalMillis()); settings.put("burstLimit", burstLimit()); settings.put("burstWindowMillis", burstWindowMillis());
+            settings.put("duplicates", duplicatesEnabled()); settings.put("duplicateWindowMillis", duplicateWindowMillis());
+            settings.put("links", linksBlocked()); settings.put("detectIps", c.getBoolean("anti-spam.links.detect-ips", true)); settings.put("detectObfuscated", c.getBoolean("anti-spam.links.detect-obfuscated", true));
+            settings.put("detectServerNames", c.getBoolean("anti-spam.links.detect-server-names", true)); settings.put("strictUrls", c.getBoolean("anti-spam.links.strict-only-allowed-urls", true));
+            settings.put("checkPrivateMessages", privateMessagesChecked());
+            LinkGuard.Settings link = linkSettings();
+            settings.put("allowedDomains", link.allowedDomains()); settings.put("allowedUrls", link.allowedUrls());
+            settings.put("clean", cleanEnabled());
+            for (String key : List.of("unicode-fonts", "invisible", "zalgo", "lookalikes", "private-use", "emoji")) settings.put("clean_" + key, c.getBoolean("anti-spam.clean-chat." + key, true));
+            Map<String, Object> messages = new LinkedHashMap<>();
+            for (String key : List.of("link", "too-fast", "burst", "duplicate")) messages.put(key, c.getString("anti-spam.messages." + key, ""));
+            settings.put("messages", messages);
+            List<Map<String, Object>> log = new ArrayList<>();
+            for (AntiSpamLogEntry e : logsNewest().stream().limit(Math.max(1, Math.min(500, logLimit))).toList())
+                log.add(appMap("id", e.id, "at", e.createdAt, "uuid", e.uuid.toString(), "player", e.player, "reason", e.reason, "message", e.message));
+            return appMap("settings", settings, "rules", rules.views(), "log", log, "logSize", logSize(), "keywordFilters", plugin.expansion == null ? 0 : plugin.expansion.keywordFilterCount());
+        }
+        Map<String, Object> test(String message) {
+            String text = message == null ? "" : message.length() > 600 ? message.substring(0, 600) : message;
+            ChatCleaner.Result cleaned = ChatCleaner.clean(text, cleanOptions());
+            LinkGuard.Verdict verdict = LinkGuard.inspect(cleaned.text(), linkSettings());
+            List<Map<String, Object>> findings = verdict.findings().stream().map(LinkGuard.Finding::view).toList();
+            return appMap("input", text, "cleaned", cleaned.text(), "changes", cleaned.changes(), "skeleton", verdict.skeleton(), "blocked", linksBlocked() && verdict.blocked(),
+                    "linkFilterOn", linksBlocked(), "findings", findings);
+        }
+        Map<String, Object> apply(String actor, Map<String, Object> body) {
+            String op = String.valueOf(body.getOrDefault("operation", ""));
+            switch (op) {
+                case "settings" -> settings(actor, body);
+                case "rule-add" -> rules.add(actor, String.valueOf(body.getOrDefault("pattern", "")), String.valueOf(body.getOrDefault("mode", "block")), String.valueOf(body.getOrDefault("label", "")));
+                case "rule-update" -> { if (!rules.update(number(body.get("id")), body.get("enabled") instanceof Boolean b ? b : null, body.get("label") == null ? null : String.valueOf(body.get("label")), body.get("pattern") == null ? null : String.valueOf(body.get("pattern")), body.get("mode") == null ? null : String.valueOf(body.get("mode")))) throw new IllegalArgumentException("Muster nicht gefunden"); }
+                case "rule-delete" -> { if (!rules.delete(number(body.get("id")))) throw new IllegalArgumentException("Muster nicht gefunden"); }
+                case "clear-log" -> clear(actor);
+                default -> throw new IllegalArgumentException("Unbekannte Aktion");
+            }
+            if (op.startsWith("rule-")) plugin.audit.log(actor, null, "Link-Filter-Muster geändert", op + " " + body.getOrDefault("id", body.getOrDefault("pattern", "")));
+            return status(100);
+        }
+        private static long number(Object value) { if (value instanceof Number n) return n.longValue(); try { return Long.parseLong(String.valueOf(value)); } catch (Exception e) { return -1L; } }
+        private void settings(String actor, Map<String, Object> body) {
+            var c = plugin.getConfig();
+            List<String> changed = new ArrayList<>();
+            Map<String, String> flags = new LinkedHashMap<>();
+            flags.put("enabled", "anti-spam.enabled"); flags.put("duplicates", "anti-spam.duplicates.enabled"); flags.put("links", "anti-spam.links.block");
+            flags.put("detectIps", "anti-spam.links.detect-ips"); flags.put("detectObfuscated", "anti-spam.links.detect-obfuscated"); flags.put("detectServerNames", "anti-spam.links.detect-server-names");
+            flags.put("strictUrls", "anti-spam.links.strict-only-allowed-urls"); flags.put("checkPrivateMessages", "anti-spam.links.check-private-messages"); flags.put("clean", "anti-spam.clean-chat.enabled");
+            for (String key : List.of("unicode-fonts", "invisible", "zalgo", "lookalikes", "private-use", "emoji")) flags.put("clean_" + key, "anti-spam.clean-chat." + key);
+            for (var e : flags.entrySet()) if (body.get(e.getKey()) instanceof Boolean b) { c.set(e.getValue(), b); changed.add(e.getKey() + "=" + b); }
+            if (body.get("minIntervalMillis") instanceof Number n) { long v = Math.max(0L, Math.min(10_000L, n.longValue())); c.set("anti-spam.minimum-interval-millis", v); changed.add("minInterval=" + v); }
+            if (body.get("burstLimit") instanceof Number n) { int v = (int) Math.max(2, Math.min(30, n.longValue())); c.set("anti-spam.burst.limit", v); changed.add("burst=" + v); }
+            if (body.get("burstWindowMillis") instanceof Number n) { long v = Math.max(1000L, Math.min(60_000L, n.longValue())); c.set("anti-spam.burst.window-millis", v); changed.add("burstWindow=" + v); }
+            if (body.get("duplicateWindowMillis") instanceof Number n) { long v = Math.max(1000L, Math.min(600_000L, n.longValue())); c.set("anti-spam.duplicates.window-millis", v); changed.add("dupWindow=" + v); }
+            if (body.get("allowedDomains") instanceof List<?> list) { List<String> v = cleanList(list, true); c.set("anti-spam.links.allowed-domains", v); changed.add("domains=" + v.size()); }
+            if (body.get("allowedUrls") instanceof List<?> list) { List<String> v = cleanList(list, false); c.set("anti-spam.links.allowed-urls", v); changed.add("urls=" + v.size()); }
+            if (body.get("messages") instanceof Map<?, ?> m) for (String key : List.of("link", "too-fast", "burst", "duplicate")) if (m.get(key) instanceof String s) {
+                String v = stripFormatting(s).trim(); if (v.length() > 200) v = v.substring(0, 200); if (!v.isEmpty()) { c.set("anti-spam.messages." + key, v); changed.add("message." + key); }
+            }
+            if (changed.isEmpty()) throw new IllegalArgumentException("Keine Änderung übergeben");
+            persistConfig(actor, String.join(", ", changed));
+        }
+        private static List<String> cleanList(List<?> list, boolean domains) {
+            LinkedHashSet<String> out = new LinkedHashSet<>();
+            for (Object o : list) {
+                String v = o == null ? "" : String.valueOf(o).trim().replaceAll("\\s", "");
+                if (domains) v = LinkGuard.normalizeAllowed(v).split("[/?#:]", 2)[0];
+                if (v.isEmpty() || v.length() > 200) continue;
+                if (domains && !v.matches("(?i)[\\p{L}\\p{N}.-]+\\.[\\p{L}\\p{N}-]{2,}")) throw new IllegalArgumentException("Ungültige Domain: " + v);
+                out.add(v);
+                if (out.size() >= 100) break;
+            }
+            return List.copyOf(out);
+        }
     }
 
     private static final class CrossplayUpdateManager {
