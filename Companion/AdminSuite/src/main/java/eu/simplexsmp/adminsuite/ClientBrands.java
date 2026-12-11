@@ -26,6 +26,7 @@ final class ClientBrands {
     static String part(String token) {
         String value = token.strip().toLowerCase(Locale.ROOT);
         // Drop versions/builds: "lunarclient:v2.23.11-2644", "labymod 4", "optifine_hd_u_j5", "feather/1.2".
+        if (value.matches("optifine_hd_[a-z0-9_]+")) return "OptiFine";
         value = value.replaceAll("[:/@].*$", "").replaceAll("[\\s_-]+v?\\d.*$", "").replaceAll("[\\s_.-]+", "");
         return KNOWN.getOrDefault(value, "");
     }

@@ -1725,22 +1725,34 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
 
     private void handlePunishment(CommandSender sender, String sub, String[] args) {
         boolean muteAction = sub.contains("mute");
+        if (sub.equals("ban") && args.length >= 3) {
+            if (DurationValue.isValid(args[2])) sub = "tempban";
+            else if (args[2].matches("(?i)[0-9]+[smhdwy].*") || args[2].matches("[0-9]+")) {
+                menuNotice(sender,prefix() + "Dauer unklar. /sas ban <Spieler> 7d <Grund> oder für dauerhaft /sas ban <Spieler> permanent <Grund>");
+                return;
+            }
+        }
         if (!has(sender, "simplexadminsuite.action."+sub)) {
             sender.sendMessage(prefix() + "Dafür fehlt dir die passende Straf-Berechtigung.");
             return;
         }
         if (args.length < 2) {
-            sender.sendMessage(prefix() + "Nutze: /sas " + sub + " <Spieler> [Dauer] [Grund]");
+            sender.sendMessage(prefix() + switch (sub) {
+                case "ban" -> "/sas ban <Spieler> [Grund] · befristet z. B. /sas ban Alex 7d Griefing";
+                case "unban" -> "/sas unban <Spieler> [Grund] · Tab zeigt gebannte Spieler";
+                default -> "/sas " + sub + " <Spieler> [Dauer] [Grund]";
+            });
             return;
         }
-        if (sub.equals("ban") && args.length >= 3 && DurationValue.isValid(args[2])) sub = "tempban";
+
         PlayerProfile target = database.find(args[1]);
         if (target == null && !(sub.equals("unban") || sub.equals("unmute"))) {
             menuNotice(sender,prefix() + "Abgebrochen: Dieser Spieler wurde noch nie protokolliert.");
             return;
         }
         String name = target != null ? target.name : args[1];
-        String reason = sanitizeText(join(args, sub.equals("tempban") || sub.equals("tempmute") ? 3 : 2), getConfig().getInt("punishments.max-reason-length", 240));
+        boolean permanent = sub.equals("ban") && args.length >= 3 && args[2].equalsIgnoreCase("permanent");
+        String reason = sanitizeText(join(args, permanent || sub.equals("tempban") || sub.equals("tempmute") ? 3 : 2), getConfig().getInt("punishments.max-reason-length", 240));
         if (reason.trim().isEmpty()) reason = "No reason provided";
         String duration = (sub.equals("tempban") || sub.equals("tempmute")) && args.length >= 3 ? args[2] : "";
         if ((sub.equals("tempban") || sub.equals("tempmute")) && duration.trim().isEmpty()) duration = getConfig().getString("punishments.default-temp-duration", "1d");
@@ -2040,6 +2052,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             PlayerProfile target=args.length>=3?database.find(args[1]):null;
             if(args.length==3&&target!=null) return filter(new ArrayList<>(target.devices.keySet()),args[2]);
         }
+        if (args.length == 3 && (sub.equals("ban") || sub.equals("tempban")) && has(sender, "simplexadminsuite.action.tempban"))
+            return filter(List.of("30m","6h","1d","7d","14d","30d"), args[2]);
         // 10.28.0: ban autocomplete – unban only offers banned accounts, /sas bans lift offers case ids and their accounts.
         if (banCenter != null && has(sender, "simplexadminsuite.bans") || banCenter != null && has(sender, "simplexadminsuite.action.unban")) {
             if (args.length == 2 && (sub.equals("unban") || sub.equals("ultraunban"))) return filter(banCenter.bannedNames(), args[1]);

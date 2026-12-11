@@ -207,7 +207,45 @@ final class WorldTrimManager {
         loadPersistentPhase();
     }
 
+    private volatile WorldSizeWatch watch;
+    private BukkitTask watchTimer;
+
+    void configureWatch(int gib, String channel) throws IOException {
+        if (watch == null) throw new IllegalStateException("Größenwarnung nicht verfügbar");
+        if (gib > 0 && !channel.equals("bark") && (plugin.discordRelay() == null || !plugin.discordRelay().sizeAlertsReady()))
+            throw new IllegalArgumentException("Bitte zuerst den Discord-Bot und den Alarmkanal einrichten.");
+        watch.configure(gib, channel);
+        if (gib > 0 && phase() == Phase.IDLE) scanAsync(null, false);
+    }
+
+    private void checkSizes(List<WorldTarget> fresh) {
+        if (watch == null || watch.limit() == 0 || shuttingDown || phase() != Phase.IDLE) return;
+        for (WorldTarget t : fresh) try {
+            synchronized (watch) {
+                if (!watch.crossing(t.id, t.bytes)) continue;
+                String channel = watch.channel();
+                String message = t.label + " · " + formatBytes(t.bytes) + " (Grenze " + watch.limit()
+                    + " GiB). Bitte im Welten-Trimmer prüfen. Es wurde nichts gelöscht.";
+                plugin.runAdminTask(() -> {
+                    if (shuttingDown) return;
+                    plugin.getLogger().info(message);
+                    if (!channel.equals("discord") && plugin.appEvents != null)
+                        plugin.appEvents.direct("admin", "Weltgröße erreicht", message,
+                            owner -> plugin.appApi != null && plugin.appApi.diagnosticsNotifiable(owner, "world-size"));
+                    if (!channel.equals("bark") && plugin.discordRelay() != null)
+                        plugin.discordRelay().sizeAlert(message);
+                });
+            }
+        } catch (IOException e) { plugin.getLogger().warning("Größenwarnung: " + e.getMessage()); }
+    }
+
     void start() {
+        try { watch = new WorldSizeWatch(folder.resolve("size-watch.properties")); }
+        catch (IOException | IllegalArgumentException e) { plugin.getLogger().warning("Größenwarnung deaktiviert: " + e.getMessage()); }
+        if (watchTimer != null) watchTimer.cancel();
+        watchTimer = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (watch != null && watch.limit() > 0 && phase() == Phase.IDLE && !shuttingDown) scanAsync(null, false);
+        }, 18000L, 18000L);
         shuttingDown = false;
         scanAsync(null, false);
     }
@@ -218,6 +256,7 @@ final class WorldTrimManager {
 
     void stop() {
         shuttingDown = true;
+        if (watchTimer != null) watchTimer.cancel();
         BukkitTask task = countdownTask;
         countdownTask = null;
         if (task != null) try { task.cancel(); } catch (Throwable ignored) { }
@@ -609,6 +648,10 @@ final class WorldTrimManager {
         }
         out.put("history", rows);
         out.put("totalSaved", totalSavedBytes());
+        if (watch != null) {
+            out.put("watchGiB", Integer.toString(watch.limit()));
+            out.put("watchChannel", watch.channel());
+        }
         return out;
     }
 
@@ -1242,6 +1285,7 @@ final class WorldTrimManager {
                 List<WorldTarget> fresh = discoverCurrentTargets();
                 migrateLegacySessionsIfPending(fresh);
                 targets = fresh;
+                checkSizes(fresh);
                 lastScanAt = System.currentTimeMillis();
                 if (reopenFor != null) plugin.runAdminTask( () -> {
                     reopenFor.sendMessage(plugin.prefix() + targets.size() + " Dimensionen wurden sicher erkannt und vermessen.");

@@ -56,6 +56,8 @@ struct SuiteAdminCenterView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var restartSheet = false
     @State private var adminLogUnread = 0
+    @AppStorage("suite.dashboard.compact") private var compactDashboard = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var toolSearch = ""
     var body: some View {
         Group {
@@ -71,6 +73,12 @@ struct SuiteAdminCenterView: View {
                     }
                 }.panelScreen()
             }
+        }.toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Toggle("Kompakt · Werkzeuge zuerst", isOn: $compactDashboard)
+                } label: { Label("Admin-Ansicht", systemImage: "slider.horizontal.3") }
+            }
         }.searchable(text: $toolSearch, prompt: "Werkzeuge & Einstellungen suchen").navigationTitle("Admin").task { await model.load() }
     }
     func content(_ suite: SuiteAPI) -> some View {
@@ -78,12 +86,13 @@ struct SuiteAdminCenterView: View {
             LazyVStack(alignment: .leading, spacing: 18) {
                 if toolSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     header(suite)
-                    metrics
                     alerts(suite)
+                    if !compactDashboard { metrics }
+                    if compactDashboard { tools(suite) }
                     onlinePlayers(suite)
-                    tools(suite)
+                    if !compactDashboard { tools(suite) }
                     bookmarksCard(suite)
-                    activity(suite)
+                    if !compactDashboard { activity(suite) }
                 } else {
                     tools(suite)
                 }
@@ -110,18 +119,18 @@ struct SuiteAdminCenterView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Admin-Zentrale").font(.title2.bold()).accessibilityIdentifier("adminCenterTitle")
                 HStack(spacing: 6) {
-                    Circle().fill(center.error == nil ? Color.green : .orange).frame(width: 7, height: 7)
+                    Circle().fill(center.error != nil ? Color.orange : (loaded ? Color.green : Color.secondary)).frame(width: 7, height: 7)
                     Text("Suite " + (dashboard["version"].string.isEmpty ? model.health["version"].string : dashboard["version"].string) + " · " + scopeName(suite.scope)).font(.caption).foregroundStyle(.secondary)
                 }
                 if let updated = center.updated { Text("Stand " + updated.formatted(date: .omitted, time: .standard)).font(.caption2).foregroundStyle(.secondary).monospacedDigit() }
             }
             Spacer()
             if center.busy { ProgressView() }
-            else { Button("Admin-Zentrale aktualisieren", systemImage: "arrow.clockwise") { Task { await center.load(suite) } }.labelStyle(.iconOnly).buttonStyle(.glass) }
+            else { Button("Admin-Zentrale aktualisieren", systemImage: "arrow.clockwise") { Task { await center.load(suite); await loadAdminLog(suite) } }.labelStyle(.iconOnly).buttonStyle(.glass) }
         }.card()
     }
     var metrics: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 270 : 150), spacing: 12)], spacing: 12) {
             SuiteMetricTile(title: "Spieler online", symbol: "person.2.fill", value: playersValue, detail: playersDetail, tint: Color.panelAccent, fraction: playersFraction)
             SuiteMetricTile(title: "Server-TPS", symbol: "speedometer", value: tpsValue, detail: tpsDetail, tint: tpsTint, fraction: tpsFraction)
             SuiteMetricTile(title: "Arbeitsspeicher", symbol: "memorychip", value: ramValue, detail: ramDetail, tint: .blue, fraction: SuiteAdminDashboard.ramFraction(dashboard))

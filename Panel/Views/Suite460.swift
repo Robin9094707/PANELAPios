@@ -623,6 +623,8 @@ struct SuiteWorldTrimView: View {
     let suite: SuiteAPI
     @State private var data: JSON = .null
     @State private var selection: Set<String> = []
+    @State private var watchLimit = "0"
+    @State private var watchChannel = "bark"
     @State private var threshold = 1200
     @State private var countdown = 180
     @State private var snapshot = false
@@ -646,6 +648,7 @@ struct SuiteWorldTrimView: View {
             else {
                 statusSection
                 if !messages.isEmpty { Section("Rückmeldung") { ForEach(messages, id: \.self) { Text($0).font(.footnote) } } }
+                if data["watchGiB"] != .null { watchSection }
                 if phase == "IDLE" { planSection; startSection }
                 historySection
             }
@@ -758,12 +761,36 @@ struct SuiteWorldTrimView: View {
         data = result
         if !prepared {
             prepared = true
+            watchLimit = String(result["watchGiB"].int)
+            watchChannel = result["watchChannel"].string
             selection = Set(result["selection"].array.map(\.string))
             threshold = result["threshold"].int
             countdown = result["countdownChoice"].int
             snapshot = result["snapshotDefault"].bool
         }
     }
+    private var watchSection: some View {
+        Section {
+            if canRun {
+                TextField("Grenze in GiB", text: $watchLimit).keyboardType(.numberPad)
+                Picker("Benachrichtigung", selection: $watchChannel) {
+                    Text("Bark").tag("bark")
+                    Text("Discord").tag("discord")
+                    Text("Beide").tag("both")
+                }
+                Button("Warnung speichern", systemImage: "bell.badge") {
+                    Task { await send(["operation": .string("watch"), "gib": .string(watchLimit), "channel": .string(watchChannel)]) }
+                }.disabled(busy || !(0...1000000).contains(Int(watchLimit) ?? -1))
+            } else {
+                Label("Zum Ändern ist das Trimmer-Recht nötig.", systemImage: "lock")
+            }
+        } header: {
+            Text("Größenwarnung · " + (data["watchGiB"].int == 0 ? "Aus" : String(data["watchGiB"].int) + " GiB"))
+        } footer: {
+            Text("Alle 15 Minuten je Dimension prüfen. 0 schaltet die Warnung aus. Für Bark die Admin-Hinweise abonnieren, für Discord den Alarmkanal einrichten. Kein automatisches Löschen.")
+        }
+    }
+
     private func act(_ operation: String) async {
         await send(["operation": .string(operation)])
     }

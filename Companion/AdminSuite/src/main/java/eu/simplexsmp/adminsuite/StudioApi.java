@@ -85,6 +85,16 @@ final class StudioApi {
         List<String> messages = new ArrayList<>();
         Player operator = plugin.appOperator(key.id(), actorName(who), messages);
         switch (op) {
+            case "watch" -> {
+                api.requirePermission(key, TRIM_VIEW);
+                int limit;
+                try { limit = new java.math.BigDecimal(String.valueOf(body.get("gib"))).intValueExact(); }
+                catch (RuntimeException invalid) { throw new IllegalArgumentException("Ganze GiB erforderlich."); }
+                String channel = String.valueOf(body.get("channel"));
+                api.onMain(rev, () -> { trimmer.configureWatch(limit, channel); return null; });
+                audit(who, "Weltgrößenwarnung", limit + " GiB · " + channel);
+                messages.add(limit == 0 ? "Warnung deaktiviert." : "Größenwarnung gespeichert.");
+            }
             case "scan" -> api.onMain(rev, () -> { trimmer.scanAsync(operator, false); return null; });
             case "download" -> api.onMain(rev, () -> { trimmer.downloadLatest(operator); return null; });
             case "start" -> {

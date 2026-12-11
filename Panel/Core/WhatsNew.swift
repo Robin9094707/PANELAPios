@@ -18,6 +18,11 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.25.0", title: "Schneller verwalten", summary: "Updates gezielt auswählen, Rechte prüfen und wachsende Welten im Blick behalten.", items: [
+            .init(symbol: "magnifyingglass", title: "Plugins finden", detail: "Suche nach Name, JAR oder Version. Sammelupdates gelten nur für sichtbare Treffer."),
+            .init(symbol: "shield", title: "Admin-Ansicht", detail: "Schalte die kompakte Ansicht ein oder filtere nach erlaubten und gesperrten Rechten."),
+            .init(symbol: "bell", title: "Weltgrößenwarnung", detail: "Wähle im Trimmer eine Grenze in GiB und Bark oder Discord. Das Löschen bleibt manuell.")
+        ]),
         WhatsNewRelease(version: "5.24.0", title: "Homes übertragen", summary: "Im Account-Transfer kannst du jetzt SimplexHomes mitnehmen – zusammen mit dem Spielstand oder ganz allein.", items: [
             .init(symbol: "person.2.fill", title: "Spielerdaten, Homes oder beides", detail: "Den Spielstand-Tausch abwählen und nur die Homes übertragen – das geht sogar, wenn die Spieler online sind."),
             .init(symbol: "house.fill", title: "Kopieren oder verschieben", detail: "Homes gehen vom alten auf den neuen Account. Beim Verschieben verschwinden sie beim alten Account."),

@@ -172,8 +172,7 @@ final class AltMatchCacheEngine {
                 if (net.startsWith("v6:")) { points += 20; evidence.add("Gleicher IPv6-Anschluss /64 (experimentell)"); }
                 else if (net.startsWith("v4:") && points > 0) { points += 8; evidence.add("Gleiches IPv4-Netz /24 (experimentell)"); }
             }
-            safe = safe || points >= cascadeMinimumScore && evidence.stream().anyMatch(text ->
-                    text.contains("Geräte-ID") || text.contains("XUID") || text.contains("selbstsignierte"));
+            // Only explicit identity signals above can authorize a cascade. Never parse translated evidence.
         }
         boolean confirmed = safe && points >= 95;
         String level = confirmed ? "BESTÄTIGT" : points >= 70 ? "STARK" : points >= 45 ? "WAHRSCHEINLICH"
@@ -287,8 +286,9 @@ final class AltMatchCacheEngine {
     static String networkPrefix(String ip) {
         if (ip == null) return "";
         String v = ip.trim();
+        if (AltIpExclusions.internal(v)) return "";
         if (v.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")) {
-            if (v.startsWith("10.") || v.startsWith("127.") || v.startsWith("192.168.")) return "";
+            if (!VpnIpCheckService.isIpLiteral(v)) return "";
             return "v4:" + v.substring(0, v.lastIndexOf('.'));
         }
         if (v.indexOf(':') < 0 || !v.matches("[0-9A-Fa-f:]{2,39}")) return "";

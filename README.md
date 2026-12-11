@@ -1,3 +1,9 @@
+## Panel 5.25.0 und Admin Suite 10.32.0
+
+Plugins und Updates nach Namen, Dateinamen oder Version durchsuchen. Die Sammelaktion berücksichtigt nur angezeigte Treffer. Die Admin-Zentrale bietet eine kompakte Ansicht, Filter für Spielerrechte und eine Übersicht der Änderungen an App-Rechten.
+
+Im Welten-Trimmer können berechtigte Admins in App und Web eine Warnschwelle je Dimension einstellen. Die Prüfung startet beim Speichern und läuft alle 15 Minuten. Der Trimmer löscht weiterhin nur nach manueller Freigabe.
+
 ## Panel 5.24.0 und Admin Suite 10.31.0
 
 Account-Transfer mit SimplexHomes: Spielerdaten, nur Homes oder beides übertragen, Homes kopieren oder verschieben, vorhandene Homes des neuen Accounts behalten oder ersetzen, einzelne Homes wählen. [Update-Anleitung](UPDATE-5.24.0.md)

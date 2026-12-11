@@ -2,7 +2,16 @@ import SwiftUI
 import WebKit
 import UIKit
 
+extension AddonInventory {
+    func matches(_ query: String) -> Bool {
+        let text = name + " " + filename + " " + version
+        return query.split(whereSeparator: { $0.isWhitespace }).allSatisfy { text.localizedStandardContains(String($0)) }
+    }
+}
+
 struct AddonUpdateCenter: View {
+    @State private var updateQuery = ""
+    private var matchingRows: [AddonInventory] { model.rows.filter { $0.matches(updateQuery) } }
     let api: PanelAPI
     let server: Server
     @ObservedObject var model: AddonUpdateModel
@@ -31,12 +40,13 @@ struct AddonUpdateCenter: View {
                 Button("Jetzt auf Updates prüfen", systemImage: "arrow.clockwise") { Task { await load(force: true) } }.disabled(model.busy || working)
                 if working { ProgressView(batch.isEmpty ? "Download prüfen …" : batch) }
                 if stageVerified != nil && !verified.isEmpty {
-                    Button("Alle \(verified.count) geprüften Updates vormerken", systemImage: "square.and.arrow.down.on.square") { stageAll() }.buttonStyle(.glassProminent).disabled(model.busy || working)
+                    Button("\(verified.count) sichtbare geprüfte Updates vormerken", systemImage: "square.and.arrow.down.on.square") { stageAll() }.buttonStyle(.glassProminent).disabled(model.busy || working)
                     Text("Nur Updates mit Prüfsumme und vom Anbieter bestätigter Minecraft-Version (Modrinth, Hangar, GeyserMC). Jede JAR wird vor dem Vormerken mit der installierten verglichen; Paper übernimmt sie beim nächsten Neustart.").font(.caption).foregroundStyle(.secondary)
                 }
                 if let batchResult { Label(batchResult, systemImage: "checkmark.circle").font(.footnote).foregroundStyle(.secondary) }
             }
-            ForEach(model.rows) { item in
+            if matchingRows.isEmpty && !model.rows.isEmpty { ContentUnavailableView.search(text: updateQuery) }
+            ForEach(matchingRows) { item in
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.name).font(.headline)
@@ -56,7 +66,7 @@ struct AddonUpdateCenter: View {
             if !model.busy && model.rows.isEmpty { ContentUnavailableView("Noch keine lesbaren JARs", systemImage: "shippingbox", description: Text("Serverdateien lesen und bei Bedarf das Serverprofil festlegen. Deaktivierte JARs werden nicht aktualisiert.")) }
             let failures = model.cache.statuses.keys.filter { model.cache.inventory[$0] == nil }.sorted()
             if !failures.isEmpty { Section("Nicht lesbar") { ForEach(failures, id: \.self) { name in VStack(alignment: .leading) { Text(name); Text(model.cache.statuses[name]?.text ?? "").font(.caption).foregroundStyle(.orange) } } } }
-        }.panelScreen().navigationTitle("Updates").navigationBarTitleDisplayMode(.inline).errorAlert($error)
+        }.panelScreen().searchable(text: $updateQuery, prompt: "Name, Version oder JAR").navigationTitle("Updates").navigationBarTitleDisplayMode(.inline).errorAlert($error)
             .task { await load() }.refreshable { await load(force: true) }
             .sheet(isPresented: $settings, onDismiss: { Task { await load() } }) { AddonProviderSettings(api: api, server: server, model: model) }
             .sheet(item: $mapping, onDismiss: { Task { await load() } }) { item in AddonMappingView(model: model, item: item) }
@@ -85,7 +95,7 @@ struct AddonUpdateCenter: View {
             }
     }
     var verified: [AddonReleaseSelection] {
-        model.rows.compactMap { item in
+        matchingRows.compactMap { item in
             guard let release = model.cache.statuses[item.filename]?.release, release.download != nil, release.compatibility,
                   [release.sha1, release.sha256, release.sha512].contains(where: { !($0 ?? "").isEmpty }) else { return nil }
             return AddonReleaseSelection(item: item, release: release)

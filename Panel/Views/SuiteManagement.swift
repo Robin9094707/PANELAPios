@@ -60,11 +60,14 @@ struct SuitePermissionView: View {
     @StateObject private var model: SuiteSecurityModel
     @State private var data: JSON = .null
     @State private var search = ""
+    @State private var rightsFilter = 0
     @State private var maxBan = "259200"
     @State private var altBans = false
     init(suite: SuiteAPI, player: String, admin: Bool = false) { self.suite=suite; self.player=player; self.admin=admin; _model=StateObject(wrappedValue: SuiteSecurityModel(suite)) }
     var groups: [String] { Array(Set(filtered.map { $0["group"].string.isEmpty ? "Berechtigungen" : $0["group"].string })).sorted() }
-    var filtered: [JSON] { data["items"].array.filter { search.isEmpty || ($0["name"].string + $0["description"].string + $0["id"].string).localizedCaseInsensitiveContains(search) } }
+    var filtered: [JSON] { data["items"].array.filter { row in
+        if rightsFilter != 0 && (row["unknown"].bool || row["allowed"].bool != (rightsFilter == 1)) { return false }
+        return search.isEmpty || (row["name"].string + row["description"].string + row["id"].string).localizedCaseInsensitiveContains(search) } }
     var locked: Bool { model.busy || (suite.scope != "full" || !suite.can("action.management.apply")) || data["protected"].bool }
     var body: some View {
         List {
@@ -83,13 +86,21 @@ struct SuitePermissionView: View {
                     Button("Bannschutz speichern") { Task { await model.prepare("management.apply", ["operation":.string("admin-limits"), "player":.string(player), "value":.string(maxBan), "altBans":.string(String(altBans))], summary:"Bannschutz ändern: \(maxBan) Sekunden; Alt-Account-Banns: \(altBans ? "erlaubt" : "gesperrt")") } }
                 }.disabled(locked || data["role"].string.hasPrefix("CUSTOM:"))
             } else { Section { Toggle("Alt-Accounts-Vererbung", isOn: Binding(get: { data["inherit"] == .null || data["inherit"].bool }, set: { change("inherit", value: String($0)) })).disabled(locked) } }
+            Section {
+                Picker("Berechtigungen", selection: $rightsFilter) {
+                    Text("Alle").tag(0)
+                    Text("Erlaubt").tag(1)
+                    Text("Gesperrt").tag(2)
+                }.pickerStyle(.segmented)
+                if filtered.isEmpty { Text("Keine passenden Rechte").foregroundStyle(.secondary) }
+            } header: { Text(player + " · " + String(filtered.count) + " Rechte") }
             ForEach(groups, id: \.self) { group in
                 Section(group) { ForEach(filtered.filter { ($0["group"].string.isEmpty ? "Berechtigungen" : $0["group"].string) == group }, id: \.["id"].string) { row in
                     VStack(alignment: .leading, spacing: 6) {
                         Toggle(row["name"].string, isOn: Binding(get: { row["allowed"].bool }, set: { change(admin ? "admin-right" : "right", node: row["id"].string, value: String($0)) })).disabled(locked)
                         Text(row["description"].string).font(.caption).foregroundStyle(.secondary)
                         if row["unknown"].bool { Text("Geerbte Offline-Rechte noch nicht geprüft").font(.caption).foregroundStyle(.orange) }
-                        if admin { HStack { Text(row["override"].string == "inherit" ? "Von Rolle / LuckPerms" : "Ausdrückliche Einzelregel"); Spacer(); Button("Zurücksetzen") { change("admin-right", node: row["id"].string, value: "inherit") }.disabled(locked) }.font(.caption) }
+                        if admin { HStack { Text(row["override"].string == "inherit" ? "Von Rolle / LuckPerms" : "Ausdrückliche Einzelregel"); Spacer(); Button("Zurücksetzen") { change("admin-right", node: row["id"].string, value: "inherit") }.buttonStyle(.borderless).disabled(locked || row["override"].string == "inherit") }.font(.caption) }
                     }
                 } }
             }

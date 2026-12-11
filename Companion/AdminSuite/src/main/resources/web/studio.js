@@ -216,6 +216,22 @@
   P["world-trim"] = async function (param, query, alive) {
     if (!S.can("data.world-trim")) { S.mount(S.lockedPage("Welten-Trimmer gesperrt", "data.world-trim")); return; }
     var st = await S.api("world-trim"); if (!alive()) return;
+    var watch = { gib: String(st.watchGiB || 0), channel: st.watchChannel || "bark" };
+    function watchCard() {
+      if (st.watchGiB == null) return null;
+      var limit = h("input", { class: "input", type: "number", min: 0, max: 1000000, value: watch.gib, disabled: !st.canRun, "aria-label": "Grenze je Dimension in GiB" });
+      limit.oninput = function () { watch.gib = limit.value; };
+      var channel = h("select", { class: "input", disabled: !st.canRun, "aria-label": "Benachrichtigung" },
+        [["bark","Bark"],["discord","Discord"],["both","Beide"]].map(function (v) { return h("option", { value: v[0], selected: watch.channel === v[0], text: v[1] }); }));
+      channel.onchange = function () { watch.channel = channel.value; };
+      return S.card("Größenwarnung · " + (Number(st.watchGiB) ? st.watchGiB + " GiB" : "Aus"), { icon: "bell" },
+        h("p", { class: "muted", text: "Alle 15 Minuten je Dimension prüfen. 0 GiB deaktiviert die Warnung. Bark benötigt das Abo Admin-Hinweise, Discord einen Alarmkanal. Es wird nichts gelöscht." }),
+        h("div", { class: "row wrap" }, h("label", {}, "Grenze (GiB)", limit), channel,
+          st.canRun ? S.btn("Warnung speichern", { onClick: function () {
+            if (!/^[0-9]+$/.test(watch.gib) || Number(watch.gib) > 1000000) throw new Error("Bitte 0 bis 1.000.000 ganze GiB eingeben.");
+            return act("watch", watch);
+          } }) : null));
+    }
     var sel = {}; (st.selection || []).forEach(function (id) { sel[id] = true; });
     var form = { threshold: st.threshold, countdown: st.countdownChoice, snapshot: !!st.snapshotDefault };
     async function act(op, body) {
@@ -278,7 +294,7 @@
         return h("div", { class: "item" }, h("div", { class: "meta" }, h("b", { text: S.date(e.finishedAt) + " · " + e.actor }), h("small", { text: (e.targets || []).join(", ") + (e.error ? " · " + e.error : "") })), h("span", { class: "mono small", text: e.saved ? "−" + S.bytes(e.saved) : "" }), S.badge(r[0], r[1]));
       })) : S.empty("list", "Noch keine Läufe"));
     }
-    function render() { if (!alive()) return; S.mount(h("div", { class: "stack" }, status(), st.phase === "IDLE" ? planner() : null, history())); }
+    function render() { if (!alive()) return; S.mount(h("div", { class: "stack" }, status(), watchCard(), st.phase === "IDLE" ? planner() : null, history())); }
     S.title("Welten-Trimmer", "Server");
     render();
     S.every(4000, async function () { if (st.phase === "IDLE" && !st.scanning && !st.downloading) return; try { var n = await S.api("world-trim", { quiet: true }); if (!alive()) return; st = n; render(); } catch (e) { /* server restarting */ } });

@@ -797,7 +797,7 @@ final class AdminUpdateMenu implements Listener {
             showSized(p, title, all, page, size);
         }));
       choices.add(new NativeTextDialogs.Choice(adminText(p, "Admin-Zentrale", "Admin hub"), adminText(p, "Zurück zur Übersicht", "Back to overview"), () -> plugin.unifiedMenu.open(p)));
-      String detail = plugin.brandName() + " · " + adminText(p, "Seite ", "Page ") + (page + 1);
+      String detail = plugin.brandName() + " · " + adminText(p, "Seite ", "Page ") + (page + 1) + " / " + Math.max(1, (all.size() + size - 1) / size);
       if (NativeTextDialogs.choice(plugin, p, plugin.brandText(title), detail, choices, () -> permitted(p) && rev == plugin.adminAccess.revision(p.getUniqueId()))) {
         if (plugin.menuAudio != null) plugin.menuAudio.opened(p);
         return;

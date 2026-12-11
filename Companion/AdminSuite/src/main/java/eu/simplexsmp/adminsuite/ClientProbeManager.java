@@ -178,7 +178,7 @@ final class ClientProbeManager {
     private void ignored(Session s,Challenge c,String[] raw,String reason){if(s.diagnosticPackets.incrementAndGet()>512)return;List<String> lines=ClientProbeDiagnostics.safeLines(raw);Bukkit.getScheduler().runTask(plugin,()->log(s,"IGNORED_REPLY",c.batch,lines,lines.size()>3?lines.get(3):"",Map.of(),reason+"; position="+positionKey(c.location.getBlockX(),c.location.getBlockY(),c.location.getBlockZ())+"; lineCount="+raw.length));}
     private void response(Session s,String[] lines){
         if(active.get(s.target.getUniqueId())!=s)return;if(s.timeout!=null)s.timeout.cancel();if(!s.target.isOnline()||s.location==null||!s.target.getWorld().equals(s.location.getWorld())){finish(s,"SESSION_CHANGED");return;}restore(s);
-        boolean validControl=!lines[3].isBlank()&&!lines[3].equalsIgnoreCase(CONTROL);boolean suspected=false;List<ClientProbeDiagnostics.Row> diagnosticRows=new ArrayList<>();
+        boolean validControl=usableReply(lines[3])&&!lines[3].strip().equalsIgnoreCase(CONTROL);boolean suspected=false;List<ClientProbeDiagnostics.Row> diagnosticRows=new ArrayList<>();
         for(int i=0;i<s.batch.size();i++){
             Definition d=s.batch.get(i);Verdict verdict=evaluateDetailed(d,lines[i],validControl);Result r=verdict.result;String stage="FINAL";
             if(s.checkingAgain){boolean confirmed=r==Result.DETECTED&&s.confirmations.getOrDefault(signature(d),0)==1;mergeResult(s.results,d.id,confirmed?Result.DETECTED:Result.PROTECTED);if(confirmed)s.matchedKeys.put(d.id,d.key);stage=confirmed?"CONFIRMED":"CONFIRMATION_FAILED";}
@@ -191,9 +191,14 @@ final class ClientProbeManager {
         else advance(s);
     }
     static Result evaluate(Definition d,String response,boolean validControl){return evaluateDetailed(d,response,validControl).result;}
+    static boolean usableReply(String value) {
+        return value != null && !value.isBlank() && value.length() <= 384
+            && value.codePoints().noneMatch(c -> Character.isISOControl(c) || Character.getType(c) == Character.FORMAT || c == 0xfffd);
+    }
     static Verdict evaluateDetailed(Definition d,String response,boolean validControl){
         if(!validControl)return new Verdict(Result.PROTECTED,"CONTROL_UNTRANSLATED_OR_EMPTY");
         String value=response==null?"":response.strip();if(value.isEmpty())return new Verdict(Result.PROTECTED,"EMPTY_RESPONSE");if(value.length()>384)return new Verdict(Result.PROTECTED,"OVERSIZE_RESPONSE");
+        if (!usableReply(response)) return new Verdict(Result.PROTECTED,"MALFORMED_REPLY");
         if(value.length()==d.key.length()+1&&value.regionMatches(true,0,d.key,0,d.key.length())&&Character.isLetter(value.charAt(value.length()-1)))return new Verdict(Result.PROTECTED,"KEY_WITH_ADDED_LETTER");
         if(d.mode.equals("METEOR")){if(d.fallback.isBlank())return new Verdict(Result.PROTECTED,"INVALID_FALLBACK");if(value.equalsIgnoreCase(d.key))return new Verdict(Result.DETECTED,"METEOR_RAW_KEY_SIGNAL");if(value.regionMatches(true,0,d.fallback,0,d.fallback.length()))return new Verdict(Result.NOT_DETECTED,"METEOR_FALLBACK");return new Verdict(Result.DETECTED,"METEOR_TRANSLATED_SIGNAL");}
         if(d.mode.equals("KEYBIND"))return new Verdict(value.equalsIgnoreCase(d.key)?Result.NOT_DETECTED:Result.DETECTED,value.equalsIgnoreCase(d.key)?"KEYBIND_NOT_REGISTERED":"KEYBIND_RESOLVED");

@@ -299,7 +299,7 @@ final class DiscordBotManager {
         for(int attempt=0;attempt<3;attempt++){
             response=requestSync(method,path,payload);if(response.statusCode()!=429)return response;
             double seconds=1;try{Object parsed=Json.parse(response.body());if(parsed instanceof Map<?,?> m && m.get("retry_after") instanceof Number n)seconds=n.doubleValue();}catch(Exception ignored){}
-            if(seconds>30)return response;Thread.sleep(Math.max(100L,(long)(seconds*1000)+100));
+            if(attempt==2 || !Double.isFinite(seconds) || seconds<0 || seconds>30 || !running.get())return response;Thread.sleep(Math.max(100L,(long)(seconds*1000)+100));
         }return response;
     }
     private static String optionText(Object options,String key){if(!(options instanceof List<?> list))return "";for(Object raw:list)if(raw instanceof Map<?,?> m){if(key.equals(string(m.get("name"))))return string(m.get("value"));String nested=optionText(m.get("options"),key);if(!nested.isBlank())return nested;}return "";}
@@ -1242,6 +1242,17 @@ final class DiscordBotManager {
     }
 
     void playerStateChanged() { updateStatus(false); }
+
+    boolean sizeAlertsReady() {
+        return running.get() && enabled() && configured() && plugin.getConfig().getBoolean("discord-bot.alerts.enabled", true)
+            && plugin.getConfig().getString("discord-bot.alerts.channel-id", "").trim().matches("[0-9]{15,22}");
+    }
+
+    void sizeAlert(String message) {
+        if (!sizeAlertsReady()) { plugin.getLogger().warning("Discord-Alarmkanal nicht verfügbar."); return; }
+        sendEmbed(plugin.getConfig().getString("discord-bot.alerts.channel-id", "").trim(),
+            "Weltgröße erreicht", escapeMarkdown(escapeMassMentions(cleanText(message, 1500))), 0xF5A623);
+    }
 
     void relaySecurityAlert(String title, String description) {
         if (!enabled() || !configured() || !plugin.getConfig().getBoolean("discord-bot.alerts.enabled", true)) return;
@@ -2649,7 +2660,8 @@ final class DiscordBotManager {
         if (!running.get() && !path.startsWith("/interactions/")) return;
         try { executor.execute(() -> {
             try {
-                HttpResponse<String> response = requestSync(method, path, body);
+                HttpResponse<String> response = path.startsWith("/channels/")
+                    ? featureRequest(method, path, body) : requestSync(method, path, body);
                 if (response.statusCode() < 200 || response.statusCode() >= 300) lastError = "Discord HTTP " + response.statusCode();
             } catch (Exception error) {
                 lastError = error.getClass().getSimpleName() + ": " + safe(error.getMessage());

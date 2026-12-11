@@ -20,6 +20,7 @@ struct PluginHubSheet: View {
         _updates = StateObject(wrappedValue: AddonUpdateModel(api: api, server: server, kind: .plugin))
     }
     struct Available: Identifiable { let item: AddonInventory; let release: AddonRelease; var id: String { item.filename } }
+    @State private var pluginQuery = ""
     var available: [Available] { updates.rows.compactMap { row in updates.cache.statuses[row.filename]?.release.map { Available(item: row, release: $0) } } }
     private func pending(for item: AddonInventory) -> JSON {
         pluginStatus["items"].array.first { $0["filename"].string == item.filename }?["pending"] ?? .null
@@ -58,7 +59,8 @@ struct PluginHubSheet: View {
                 Section {
                     if updates.busy || checking { ProgressView(updates.progress.isEmpty ? "Updates prüfen …" : updates.progress).font(.caption) }
                     if available.isEmpty && !updates.busy { Label(updates.rows.isEmpty ? "Noch nicht geprüft" : "Alle zugeordneten Plugins sind aktuell", systemImage: updates.rows.isEmpty ? "questionmark.circle" : "checkmark.seal.fill").foregroundStyle(updates.rows.isEmpty ? Color.secondary : .green) }
-                    ForEach(available) { entry in
+                    if !available.isEmpty && !available.contains(where: { $0.item.matches(pluginQuery) }) { ContentUnavailableView.search(text: pluginQuery) }
+                    ForEach(available.filter { $0.item.matches(pluginQuery) }) { entry in
                         let item = entry.item, release = entry.release
                         NavigationLink { PluginsView(api: api, server: server) } label: {
                             VStack(alignment: .leading, spacing: 3) {
@@ -96,7 +98,7 @@ struct PluginHubSheet: View {
                     NavigationLink { MinecraftPropertiesView(api: api, server: server) } label: { Label("Minecraft-Einstellungen", systemImage: "slider.horizontal.3") }
                     Button("Startseite anpassen", systemImage: "rectangle.3.group") { dismiss(); Task { try? await Task.sleep(for: .milliseconds(450)); editLayout() } }
                 } header: { Text("Schnellzugriffe") } footer: { Text("Shortcuts öffnen den Befehl in der Konsole; gesendet wird erst nach deiner Bestätigung. Alles wird pro Server gespeichert.") }
-            }.panelScreen().navigationTitle("Plugins & Schnellzugriffe").navigationBarTitleDisplayMode(.inline).errorAlert($error)
+            }.panelScreen().searchable(text: $pluginQuery, prompt: "Verfügbare Updates durchsuchen").navigationTitle("Plugins & Schnellzugriffe").navigationBarTitleDisplayMode(.inline).errorAlert($error)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
                 .task { await check(force: false) }
                 .sheet(isPresented: $shortcuts) { CommandLibrary(api: api, server: server) { command in runCommand(command); dismiss() } }

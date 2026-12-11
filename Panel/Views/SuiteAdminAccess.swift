@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SuiteAdminAccessView: View {
     let suite: SuiteAPI
+    @State private var accountSearch = ""
     @State private var own: JSON = .null
     @State private var data: JSON = .null
     @State private var code = ""
@@ -31,7 +32,7 @@ struct SuiteAdminAccessView: View {
             }
             if !data["items"].array.isEmpty {
                 Section(data["owner"].bool ? "Panel-Konten" : "Zugewiesene Admins") {
-                    ForEach(data["items"].array, id: \.["username"].string) { row in
+                    ForEach(data["items"].array.filter { accountSearch.isEmpty || ($0["username"].string + " " + $0["manager"].string).localizedStandardContains(accountSearch) }, id: \.["username"].string) { row in
                         NavigationLink {
                             SuiteAdminAccessEditor(suite: suite, row: row, data: data) { await load() }
                         } label: {
@@ -50,7 +51,7 @@ struct SuiteAdminAccessView: View {
             if busy && own == .null { ProgressView("Konten laden …") }
         }
         .panelScreen()
-        .navigationTitle("Admin-Zugänge")
+        .searchable(text: $accountSearch, prompt: "Konto oder Verwalter").navigationTitle("Admin-Zugänge")
         .task { await load() }
         .refreshable { await load() }
         .errorAlert($error)
@@ -121,6 +122,7 @@ private struct SuiteAdminAccessEditor: View {
     @State private var allowPause: Bool
     @State private var requireMinecraft: Bool
     @State private var requireDiscord: Bool
+    @State private var rightSearch = ""
     @State private var grants: Set<String>
     @State private var rights: Set<String>
     @State private var minecraft: String
@@ -227,7 +229,8 @@ private struct SuiteAdminAccessEditor: View {
             if !manager.isEmpty {
                 Toggle("Vorübergehendes Pausieren erlauben", isOn: $allowPause)
                 DisclosureGroup("Rechte zur Verwaltung freigeben") {
-                    ForEach(catalog, id: \.["id"].string) { item in
+                    TextField("Freigaben suchen", text: $rightSearch)
+                    ForEach(catalog.filter { rightSearch.isEmpty || ($0["title"].string + " " + $0["id"].string).localizedStandardContains(rightSearch) }, id: \.["id"].string) { item in
                         Toggle(item["title"].string, isOn: selected(item["id"].string, in: $grants))
                     }
                 }
@@ -246,7 +249,10 @@ private struct SuiteAdminAccessEditor: View {
     private var delegatedRights: some View {
         let available = row["editableRights"].array.map(\.string)
         return Section("Freigegebene Rechte") {
-            ForEach(available, id: \.self) { right in Toggle(right, isOn: selected(right, in: $rights)) }
+            TextField("Rechte suchen", text: $rightSearch)
+            ForEach(available.filter { rightSearch.isEmpty || $0.localizedStandardContains(rightSearch) }, id: \.self) { right in
+                Toggle(right, isOn: selected(right, in: $rights))
+            }
             Button("Rechte speichern") {
                 Task { await update("rights", fields: ["rights": .array(available.filter { rights.contains($0) }.map(JSON.string))]) }
             }

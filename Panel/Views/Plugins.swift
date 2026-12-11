@@ -20,6 +20,13 @@ struct PluginsView: View {
     @State private var message: String?
     @State private var pluginProgress: Double?
     var prefix: String { "servers/\(server.id)/files" }
+    @State private var pluginQuery = ""
+    var visibleJars: [JSON] {
+        let term = pluginQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return jars }
+        let names = Set(updates.rows.filter { $0.matches(term) }.map(\.filename))
+        return jars.filter { names.contains($0["name"].string) || $0["name"].string.localizedStandardContains(term) }
+    }
     var jars: [JSON] { entries.filter { $0["is_file"].bool && ($0["name"].string.hasSuffix(".jar") || $0["name"].string.hasSuffix(".jar.disabled")) }.sorted { $0["name"].string.localizedStandardCompare($1["name"].string) == .orderedAscending } }
     var body: some View {
         List {
@@ -47,7 +54,8 @@ struct PluginsView: View {
                 Link("Paper-Anleitung für Plugin-Updates", destination: URL(string: "https://docs.papermc.io/paper/updating/#step-2-update-plugins")!)
             } footer: { Text("Der Updatepfad wird aus bukkit.yml gelesen. Standard: /plugins/update. Updates erhalten die Versionsnummer im Dateinamen – Paper übernimmt ihn beim nächsten Start. Neue Plugins lassen sich auch bei laufendem Server hinzufügen.") }
             Section {
-                ForEach(jars, id: \.["name"].string) { entry in
+                if visibleJars.isEmpty && !pluginQuery.isEmpty { ContentUnavailableView.search(text: pluginQuery) }
+                ForEach(visibleJars, id: \.["name"].string) { entry in
                     let name = entry["name"].string
                     if let status = updates.cache.statuses[name], status.release != nil { Label(status.text, systemImage: "arrow.down.circle.fill").font(.caption).foregroundStyle(Color.panelAccent) }
                     PluginListRow(api: api, server: server, entry: entry, pending: pending, updateDirectory: updateDirectory, refreshID: refreshID, busy: busy || upload != nil || candidate != nil, details: {
@@ -56,8 +64,8 @@ struct PluginsView: View {
                         operation = Operation(title: "Plugin löschen", detail: "\(name) wird endgültig gelöscht. Stoppe den Server zuerst. Der Konfigurationsordner bleibt erhalten.", path: prefix + "/delete", fixed: ["root": .string("/plugins"), "files": .array([.string(name)])], destructive: true, submit: "JAR löschen")
                     }, catalog: api.plugins)
                 }
-            } header: { Text("JAR-Dateien · \(jars.count)") } footer: { Text("Versionen werden aus den Server-JARs gelesen, nicht aus Dateinamen geraten. Sichtbare JARs bis 8 MiB werden automatisch gelesen; größere erst beim Öffnen der Details. Bereits geladene Plugins können bis zum Neustart eine andere Version verwenden.") }
-        }.panelScreen().navigationTitle("Plugins").navigationBarTitleDisplayMode(.inline).task { await load(); await updates.scan(api: api, server: server, entries: entries) }.refreshable { api.plugins.clear(server: server.id); await load(); refreshID = UUID() }.errorAlert($error)
+            } header: { Text("JAR-Dateien · \(visibleJars.count) / \(jars.count)") } footer: { Text("Versionen werden aus den Server-JARs gelesen, nicht aus Dateinamen geraten. Sichtbare JARs bis 8 MiB werden automatisch gelesen; größere erst beim Öffnen der Details. Bereits geladene Plugins können bis zum Neustart eine andere Version verwenden.") }
+        }.panelScreen().searchable(text: $pluginQuery, prompt: "Plugin, Version oder JAR").navigationTitle("Plugins").navigationBarTitleDisplayMode(.inline).task { await load(); await updates.scan(api: api, server: server, entries: entries) }.refreshable { api.plugins.clear(server: server.id); await load(); refreshID = UUID() }.errorAlert($error)
             .sheet(item: $detail) { PluginDetailsView(api: api, server: server, entry: $0.entry, catalog: api.plugins) }
             .sheet(item: $operation) { OperationSheet(api: api, operation: $0) { await load() } }
             .sheet(item: $candidate, onDismiss: { if let url = stagedLocal { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }; stagedLocal = nil }) { value in

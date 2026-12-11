@@ -78,21 +78,38 @@ final class NativeTextDialogs {
             for (Choice c : choices) {
                 var click = DialogAction.customClick((view, audience) -> {
                     if (!(audience instanceof Player sender) || sender != player || !generations.remove(owner, generation)) return;
-                    plugin.runAdminTask(() -> { if (player.isOnline() && allowed.getAsBoolean()) c.action().run(); });
+                    plugin.runAdminTask(() -> {
+                        if (!player.isOnline() || active(owner)) return;
+                        try {
+                            if (allowed.getAsBoolean()) c.action().run();
+                        } finally {
+                            // Wait for chained screens. A terminal action must release the waiting client.
+                            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                                if (player.isOnline() && !active(owner)) player.closeDialog();
+                            });
+                        }
+                    });
                 }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build());
                 var b = ActionButton.builder(Component.text(MenuStyle.plain(c.label()))).width(150).action(click);
                 String tip = MenuStyle.plain(c.tooltip() == null ? "" : c.tooltip());
                 if (!tip.isBlank()) b.tooltip(Component.text(tip.length() > 300 ? tip.substring(0, 300) + " …" : tip));
                 buttons.add(b.build());
             }
-            var close = ActionButton.builder(Component.text(plugin.playerText(player, "Schließen", "Close"))).width(150).build();
-            var base = DialogBase.builder(Component.text(MenuStyle.plain(title))).canCloseWithEscape(true);
+            var dismiss = DialogAction.customClick((view, audience) -> {
+                if (audience == player && generations.remove(owner, generation))
+                    plugin.runAdminTask(() -> { if (player.isOnline() && !active(owner)) player.closeDialog(); });
+            }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build());
+            var close = ActionButton.builder(Component.text(plugin.playerText(player, "Schließen", "Close"))).width(150).action(dismiss).build();
+            var base = DialogBase.builder(Component.text(MenuStyle.plain(title))).canCloseWithEscape(true)
+                .afterAction(DialogBase.DialogAfterAction.WAIT_FOR_RESPONSE);
             if (detail != null && !detail.isBlank()) base.body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(Component.text(MenuStyle.plain(detail)))));
             Dialog dialog = Dialog.create(builder -> builder.empty().base(base.build())
-                    .type(DialogType.multiAction(buttons).columns(choices.size() > 6 ? 2 : 1).exitAction(close).build()));
+                    .type(DialogType.multiAction(buttons).columns(choices.size() > 4 ? 2 : 1).exitAction(close).build()));
             if (player.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) player.closeInventory();
             player.showDialog(dialog);
-            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> generations.remove(owner, generation), 12000);
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (generations.remove(owner, generation) && player.isOnline()) player.closeDialog();
+            }, 11980);
             return true;
         } catch (LinkageError | RuntimeException unsupported) {
             generations.remove(owner, generation);

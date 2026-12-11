@@ -95,12 +95,20 @@ struct SuiteUserEditor: View {
     @State private var enabled = true
     @State private var rights: Set<String> = []
     @State private var query = ""
+    @State private var grantedOnly = false
+    private var shownRights: [JSON] { grantedOnly ? catalog.filter { rights.contains($0["id"].string) } : catalog }
     init(suite: SuiteAPI, row: JSON, catalog: [JSON], presets: [JSON] = [], saved: @escaping () async -> Void) { self.suite = suite; self.row = row; self.catalog = catalog; self.presets = presets; self.saved = saved; _model = StateObject(wrappedValue: SuiteUpgradeModel(suite)) }
     var body: some View {
         NavigationStack { Form {
             Section("Benutzer") { if row == .null && suite.can("data.players") { SuiteLivePlayerField(suite: suite, title: "Minecraft-Name – Teil genügt", text: $name) } else { TextField("Minecraft-Benutzername", text: $name).disabled(row != .null).textInputAutocapitalization(.never).autocorrectionDisabled() }; SecureField(row == .null ? "Passwort (mindestens 12 Zeichen)" : "Neues Passwort (leer = behalten)", text: $password); Toggle("Zugang aktiv", isOn: $enabled) }
             Section {
                 TextField("Rechte suchen", text: $query)
+                Toggle("Nur vergebene Rechte", isOn: $grantedOnly)
+                let original = Set(row["permissions"].array.map(\.string))
+                if original != rights {
+                    Text("Neu: " + String(rights.subtracting(original).count) + " · Entzogen: " + String(original.subtracting(rights).count)).font(.caption).foregroundStyle(.secondary)
+                    Button("Rechte zurücksetzen") { rights = original }
+                }
                 if !presets.isEmpty && !row["owner"].bool {
                     Menu {
                         ForEach(presets, id: \.["id"].string) { preset in
@@ -109,7 +117,7 @@ struct SuiteUserEditor: View {
                     } label: { Label("Rollen-Vorlage übernehmen", systemImage: "person.crop.rectangle.stack") }
                 }
             } header: { Text("Rechte") } footer: { Text("Lesen = nur ansehen · Ändern = Aktion mit Bestätigung · Kritisch = kann Zugänge, Server oder Einstellungen verändern. Mit einer Vorlage starten und dann anpassen.") }
-            ForEach(SuiteRightsCatalog.groups(catalog, query: query), id: \.0) { group in
+            ForEach(SuiteRightsCatalog.groups(shownRights, query: query), id: \.0) { group in
                 Section(rightsHeader(group.0, group.1)) {
                     ForEach(group.1, id: \.["id"].string) { item in
                         SuiteRightToggle(item: item, on: Binding(get: { rights.contains(item["id"].string) }, set: { if $0 { rights.insert(item["id"].string) } else { rights.remove(item["id"].string) } }))
