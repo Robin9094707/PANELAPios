@@ -615,12 +615,19 @@ struct SuiteLandsView: View {
             }
         }
     }
+    private func landSummary(_ land: JSON) -> String {
+        let owner = land["ownerName"].string
+        let members = land["members"].string
+        let chunks = land["chunks"].string
+        let balance = land["balance"].double.rounded(.towardZero).formatted(.number.grouping(.never))
+        return "Besitzer \(owner) · \(members) Mitglieder · \(chunks) Chunks · Kasse \(balance)"
+    }
     private var landSection: some View {
         Section("Länder") {
             ForEach(lands, id: \.["id"].string) { land in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack { Text(land["display"].string.isEmpty ? land["name"].string : land["display"].string).font(.subheadline.weight(.semibold)); Spacer(); if !land["level"].string.isEmpty { Text(land["level"].string).font(.caption2).foregroundStyle(.secondary) } }
-                    Text("Besitzer " + land["ownerName"].string + " · " + land["members"].string + " Mitglieder · " + land["chunks"].string + " Chunks · Kasse " + String(Int(land["balance"].double))).font(.caption).foregroundStyle(.secondary)
+                    Text(landSummary(land)).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }

@@ -96,6 +96,12 @@ struct SuiteUserEditor: View {
     @State private var rights: Set<String> = []
     @State private var query = ""
     @State private var grantedOnly = false
+    private var originalRights: Set<String> { Set(row["permissions"].array.map(\.string)) }
+    private var changeSummary: String {
+        let added = rights.subtracting(originalRights).count
+        let removed = originalRights.subtracting(rights).count
+        return "Neu: \(added) · Entzogen: \(removed)"
+    }
     private var shownRights: [JSON] { grantedOnly ? catalog.filter { rights.contains($0["id"].string) } : catalog }
     init(suite: SuiteAPI, row: JSON, catalog: [JSON], presets: [JSON] = [], saved: @escaping () async -> Void) { self.suite = suite; self.row = row; self.catalog = catalog; self.presets = presets; self.saved = saved; _model = StateObject(wrappedValue: SuiteUpgradeModel(suite)) }
     var body: some View {
@@ -104,10 +110,9 @@ struct SuiteUserEditor: View {
             Section {
                 TextField("Rechte suchen", text: $query)
                 Toggle("Nur vergebene Rechte", isOn: $grantedOnly)
-                let original = Set(row["permissions"].array.map(\.string))
-                if original != rights {
-                    Text("Neu: " + String(rights.subtracting(original).count) + " · Entzogen: " + String(original.subtracting(rights).count)).font(.caption).foregroundStyle(.secondary)
-                    Button("Rechte zurücksetzen") { rights = original }
+                if originalRights != rights {
+                    Text(changeSummary).font(.caption).foregroundStyle(.secondary)
+                    Button("Rechte zurücksetzen") { rights = originalRights }
                 }
                 if !presets.isEmpty && !row["owner"].bool {
                     Menu {
