@@ -76,6 +76,14 @@ final class Release1300Harness {
         LinkGuard.Verdict v = LinkGuard.inspect("simplexsmp.eu und endrasmp.eu", domains);
         check(v.blocked() && v.findings().stream().anyMatch(LinkGuard.Finding::allowed), "mixed message: allowed and blocked finding listed");
         check(LinkGuard.normalizeAllowed("HTTPS://www.Example.org/").equals("example.org"), "normalize allowed url");
+
+        LinkGuard.Settings strict = new LinkGuard.Settings(true, true, true, true, List.of(),
+                List.of("https://example.org/x", "https://example.org/watch?v=example.net"), List.of());
+        check(!LinkGuard.inspect("https://www.example.org/x", strict).blocked(), "www host inside an allowed URL is not checked twice");
+        check(!LinkGuard.inspect("https://example.org/watch?v=example.net", strict).blocked(), "allowed URL includes the full query");
+        check(!LinkGuard.inspect("www.example.org/watch?v=example.net", strict).blocked(), "www link includes the full query");
+        LinkGuard.Verdict separate = LinkGuard.inspect("https://example.org/watch?v=example.net other.de", strict);
+        check(separate.blocked() && separate.firstBlocked().canonical().equals("other.de"), "a separate unapproved domain is still blocked");
     }
 
     static void customRules() {

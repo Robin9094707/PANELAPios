@@ -4,6 +4,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -215,18 +216,27 @@ final class LinkGuard {
     }
 
     private static void detect(String text, Settings s, Map<String, Finding> found) {
+        char[] remaining = text.toCharArray();
+        // A delimiter keeps later scans from reclassifying URL parts or matching across a URL.
         Matcher m = SCHEME.matcher(text);
-        while (m.find()) add(found, "url", m.group(), canonicalUrl(m.group(1)), "Link mit Adresse");
-        m = WWW.matcher(text);
-        while (m.find()) add(found, "url", m.group(), canonicalUrl(m.group(1)), "Link mit www.");
-        m = INVITE.matcher(text);
+        while (m.find()) {
+            add(found, "url", m.group(), canonicalUrl(m.group(1)), "Link mit Adresse");
+            Arrays.fill(remaining, m.start(), m.end(), '<');
+        }
+        m = WWW.matcher(new String(remaining));
+        while (m.find()) {
+            add(found, "url", m.group(), canonicalUrl(m.group(1)), "Link mit www.");
+            Arrays.fill(remaining, m.start(), m.end(), '<');
+        }
+        String outsideUrls = new String(remaining);
+        m = INVITE.matcher(outsideUrls);
         while (m.find()) {
             String host = m.group(2).toLowerCase(Locale.ROOT).replaceAll("\\s", "");
             String base = host.startsWith("com") ? "discord.com/invite" : (m.group(1).equalsIgnoreCase("dsc") ? "dsc." : "discord.") + host;
             add(found, "invite", m.group(), base + "/" + m.group(3).toLowerCase(Locale.ROOT), "Discord-Einladung");
         }
         if (s.ips()) {
-            m = IPV4.matcher(text);
+            m = IPV4.matcher(outsideUrls);
             while (m.find()) {
                 boolean spaced = m.group().chars().anyMatch(Character::isWhitespace);
                 int big = 0;
@@ -235,13 +245,13 @@ final class LinkGuard {
                 String ip = m.group(1) + "." + m.group(2) + "." + m.group(3) + "." + m.group(4) + (m.group(5) == null ? "" : ":" + m.group(5));
                 add(found, "ip", m.group(), ip, spaced ? "IP-Adresse mit Abständen" : "IP-Adresse");
             }
-            m = IPV6.matcher(text);
+            m = IPV6.matcher(outsideUrls);
             while (m.find()) if (ipv6(m.group(1))) add(found, "ip", m.group(), m.group(1).toLowerCase(Locale.ROOT), "IPv6-Adresse");
         }
-        m = CHAIN.matcher(text);
+        m = CHAIN.matcher(outsideUrls);
         while (m.find()) domain(text, m, s, found);
         if (s.serverNames()) {
-            m = SERVER_NAME.matcher(text);
+            m = SERVER_NAME.matcher(outsideUrls);
             while (m.find()) {
                 String label = m.group(1), end = m.group(2).toLowerCase(Locale.ROOT);
                 if (!SERVER_NAME_TLDS.contains(end) || !serverName(label) || followedByWord(text, m.end())) continue;
