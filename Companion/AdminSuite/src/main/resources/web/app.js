@@ -40,6 +40,7 @@
       { id: "world", label: "Weltansicht (Karte & 3D)", icon: "map", perm: "data.world-viewer", feature: "world-viewer-v1", keywords: "Karte Map 3D Welt begehen Spielerpositionen live Texturen" },
       { id: "join-shield", label: "Notfallbann & IP-Limit", icon: "shield", perm: "data.join-shield", feature: "join-shield-v1", keywords: "Bot Botwelle Notfall IP Limit Scan Beitritt Schutz" },
       { id: "live-mode", label: "Live-Modus", icon: "bellOff", perm: null, feature: "live-mode-v1", keywords: "Stream Streamer Aufnahme stumm Tickets Staff" },
+      { id: "backups", label: "Simplex Backups", icon: "download", full: true, owner: true, mainAdmin: true, feature: "simplex-backups-v1", keywords: "Google Drive sichern wiederherstellen Zeitplan" },
       { id: "world-trim", label: "Welten-Trimmer", icon: "scissors", perm: "data.world-trim", feature: "world-trim-v1" },
       { id: "plugins", label: "Plugins", icon: "puzzle", perm: "data.plugins" },
       { id: "functions", label: "Alle Funktionen", icon: "grid", perm: null },

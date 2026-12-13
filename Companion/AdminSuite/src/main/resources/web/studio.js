@@ -297,7 +297,7 @@
     function render() { if (!alive()) return; S.mount(h("div", { class: "stack" }, status(), watchCard(), st.phase === "IDLE" ? planner() : null, history())); }
     S.title("Welten-Trimmer", "Server");
     render();
-    S.every(4000, async function () { if (st.phase === "IDLE" && !st.scanning && !st.downloading) return; try { var n = await S.api("world-trim", { quiet: true }); if (!alive()) return; st = n; render(); } catch (e) { /* server restarting */ } });
+    S.every(4000, async function () { if (st.phase === "IDLE" && !st.scanning && !st.downloading) return; try { var n = await S.api("world-trim", { quiet: true }); if (!alive()) return; st = n; render(); } catch (e) { if (st.offlineTrim) { try { var boot = await S.api("backups", { quiet: true, timeout: 5000 }); if (alive() && boot.offline) S.mount(S.notice(boot.detail)); } catch (_) {} } } });
   };
 
   // ============================================================ Player dossier (Steckbrief)

@@ -145,7 +145,7 @@ jobs:
       - name: Upload the JAR as an individual file
         uses: actions/upload-artifact@v7.0.2
         with:
-          path: Companion/AdminSuite/target/SimplexAdminSuite-10.32.0.jar
+          path: Companion/AdminSuite/target/SimplexAdminSuite-10.33.0.jar
           archive: false
           if-no-files-found: error
           retention-days: 30
@@ -154,13 +154,19 @@ jobs:
         run: python3 tools/test-830.py
         env:
           TEST_DATABASE: "1"
+      - name: Verify integrated backup engine and launcher
+        working-directory: Companion/AdminSuite/target
+        run: |
+          bash ../tools/backup-tests/test.sh
+          bash ../tools/backup-tests/integration.sh
+          python3 ../tools/backup-tests/retention.py
       - name: Package companion source and checksums
         working-directory: Companion/AdminSuite
         run: |
           python3 tools/package-source.py
           cp ../../docs/Simplex-Admin-Recovery.pdf target/
           cd target
-          sha256sum SimplexAdminSuite-10.32.0.jar SimplexAdminSuite-10.32.0-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
+          sha256sum SimplexStart.jar SimplexAdminSuite-10.33.0.jar SimplexAdminSuite-10.33.0-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
       - name: Build and test SimplexSentinelBridge (Geyser extension) against the real Geyser API
         working-directory: Companion/SentinelBridge
         run: |
@@ -174,8 +180,9 @@ jobs:
         with:
           name: SimplexAdminSuite-unsigned-plugin
           path: |
-            Companion/AdminSuite/target/SimplexAdminSuite-10.32.0.jar
-            Companion/AdminSuite/target/SimplexAdminSuite-10.32.0-source.zip
+            Companion/AdminSuite/target/SimplexAdminSuite-10.33.0.jar
+            Companion/AdminSuite/target/SimplexStart.jar
+            Companion/AdminSuite/target/SimplexAdminSuite-10.33.0-source.zip
             Companion/AdminSuite/target/Simplex-Admin-Recovery.pdf
             Companion/AdminSuite/target/AdminSuite-SHA256SUMS.txt
           if-no-files-found: error
@@ -235,12 +242,11 @@ jobs:
             exit 1
           fi
           cat > build/release/RELEASE-NOTES.md <<'NOTES'
-          Simplex Panel 5.25.0 (Build 69) und Admin Suite 10.32.0 für Paper 26.3
+          Simplex Panel 5.26.0 (Build 70) und Admin Suite 10.33.0 für Paper 26.3
 
-          - Plugins und Updates durchsuchen, gefilterte Sammelupdates, kompakte Admin-Zentrale und Rechtefilter.
-          - Welten-Trimmer mit optionaler Warnung je Dimension über Bark und Discord. Kein automatisches Löschen.
-          - Java-Dialoge mit flüssigerem Seitenwechsel, Zeitbann-Vorschläge, Client- und Alt-Prüfungen.
-          - Bestehende Datenordner behalten. Die IPA ist unsigniert. Einrichtung und Rückkehr zur vorherigen Version siehe UPDATE-5.25.0.md.
+          - Simplex Backups direkt in der Suite mit Zeitplan, Google Drive, Prüfung und Wiederherstellung.
+          - SimplexStart.jar für Offline-Trim und Wiederherstellung vor Paper. Kein separates Backup-Plugin installieren.
+          - Bestehende Datenordner behalten. Die IPA ist unsigniert. Einrichtung und Rückkehr zur vorherigen Version siehe UPDATE-5.26.0.md.
           NOTES
           (cd build/companion && sha256sum -c AdminSuite-SHA256SUMS.txt)
           (cd build/bridge && sha256sum -c SentinelBridge-SHA256SUMS.txt)

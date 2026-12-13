@@ -247,6 +247,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     private CrossplayUpdateManager crossplayUpdates;
     private AdvancedAltDetection altDetection;
     private WorldTrimManager worldTrimmer;
+    eu.simplex.backups.SimplexBackups backups;
     private AdminQualityManager adminQuality;
     private AdminPowerToolsManager powerTools;
     private FunFeaturesManager funFeatures;
@@ -345,6 +346,9 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     SuitePolicies suitePolicies;
     SurvivalGuard survivalGuard;
     public void onEnable() {
+        backups = new eu.simplex.backups.SimplexBackups(this);
+        backups.onEnable();
+        getCommand("simplexbackups").setExecutor(backups);
         saveDefaultConfig();
         appChat.attach(getDataFolder().toPath().resolve("app-chat.properties"));
         SuiteExpansion.migrateBeforeLoad(this);
@@ -584,6 +588,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     }
 
     public void onDisable() {
+        if (backups != null) backups.onDisable();
         if (adHub != null) { try { adHub.stop(); } catch (Throwable error) { getLogger().warning("Werbe-Zentrale konnte nicht sauber beendet werden: " + error.getClass().getSimpleName()); } }
         if (appApi != null) appApi.stop();
         structures.stop();
@@ -1060,6 +1065,10 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (!(sender instanceof Player)) return onlyPlayer(sender);
             openAdminQualityMenu((Player) sender, sub);
             return true;
+        }
+        if (sub.equals("backups") || sub.equals("backup")) {
+            if (!sender.hasPermission("simplexbackups.admin")) return true;
+            return backups.onCommand(sender,command,label,java.util.Arrays.copyOfRange(args,1,args.length));
         }
         if (sub.equals("trimmer") || sub.equals("trimworld") || sub.equals("weltentrimmer")) {
             if (!(sender instanceof Player)) return onlyPlayer(sender);
@@ -2024,7 +2033,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (!has(sender, "simplexadminsuite.admin")) return Collections.emptyList();
         if (moderationControl != null) { List<String> suggestions = moderationControl.complete(sender, args); if (suggestions != null) return suggestions; }
         if (args.length >= 1 && args[0].equalsIgnoreCase("app")) return args.length == 2 ? filter(Arrays.asList("status", "enable", "disable", "reload", "create", "user", "users", "setup", "keys", "revoke", "domain", "address", "fingerprint", "owner-reset", "user-reset", "owner-transfer", "unlock", "recovery", "rename", "user-enable", "user-disable", "user-logout", "public-name"), args[1]) : Collections.emptyList();
-        if (args.length == 1) return filter(Arrays.asList("notfallbann", "linkfilter", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
+        if (args.length == 1) return filter(Arrays.asList("backups", "notfallbann", "linkfilter", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2 && Set.of("adminrights","checkban","checkmute","xraybait").contains(sub)) return filter(database.names(), args[1]);
         if (args.length == 2 && sub.equals("watch")) {

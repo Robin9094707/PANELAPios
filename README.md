@@ -1,3 +1,7 @@
+## Panel 5.26.0 und Admin Suite 10.33.0
+
+[Simplex Backups und Offline-Trim einrichten](UPDATE-5.26.0.md). Die Sicherung läuft direkt in der Suite.
+
 ## Panel 5.25.0 und Admin Suite 10.32.0
 
 Plugins und Updates nach Namen, Dateinamen oder Version durchsuchen. Die Sammelaktion berücksichtigt nur angezeigte Treffer. Die Admin-Zentrale bietet eine kompakte Ansicht, Filter für Spielerrechte und eine Übersicht der Änderungen an App-Rechten.

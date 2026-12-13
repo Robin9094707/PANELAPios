@@ -4,7 +4,7 @@ import Combine
 /// One directory for the home screen, Admin tab, direct accounts and Shortcuts.
 enum SuiteTool: String, CaseIterable, Identifiable, Codable {
     case overview, briefing, powerBot, players, advertising, tickets, events, adminLog, histories, staffChat, tasks
-    case assistant, diagnostics, lagMap, spark, crashes, console, operations, worldTrim, serverEvents
+    case assistant, diagnostics, lagMap, spark, crashes, console, operations, suiteBackups, worldTrim, serverEvents
     case discordStatus, scoreboard, discord, luckperms, lands, locks, commands
     case management, team, appSettings, settings, access, account, bark, quiet, memory, links, crossplay, functions
     case reports, bans, vpn, alts, ultrabans, statistics, menu, ticketSettings, online, dependencies
@@ -43,6 +43,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .powerBot: return ("PowerBot-Zentrale", "shield.lefthalf.filled", "Moderation & PowerBot", "data.powerbot", "powerbot-v1")
         case .serverEvents: return ("Event-Modus & Lockdown", "calendar.badge.clock", "Server & Diagnose", "data.server-events", "server-events-v1")
         case .operations: return ("Serverbetrieb & Neustart", "arrow.clockwise.circle.fill", "Server & Diagnose", "data.overview", "overview")
+        case .suiteBackups: return ("Simplex Backups", "externaldrive.badge.timemachine", "Server & Diagnose", "", "simplex-backups-v1")
         case .worldTrim: return ("Welten-Trimmer", "scissors", "Server & Diagnose", "data.world-trim", "world-trim-v1")
         case .discordStatus: return ("Discord-Status", "paintpalette.fill", "Kommunikation & Studio", "data.discord-status", "discord-status-designer-v1")
         case .scoreboard: return ("Scoreboard", "list.bullet.rectangle.fill", "Kommunikation & Studio", "data.scoreboard", "scoreboard-designer-v1")

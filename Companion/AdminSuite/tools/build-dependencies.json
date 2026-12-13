@@ -83,5 +83,15 @@
     "name": "mariadb-java-client-3.5.11.jar",
     "url": "https://repo.maven.apache.org/maven2/org/mariadb/jdbc/mariadb-java-client/3.5.11/mariadb-java-client-3.5.11.jar",
     "sha256": "42604178b9e57ec08ee0035079961516f086e455d0141f0b22c6eff29fb2fff4"
+  },
+  {
+    "name": "gson-2.13.2.jar",
+    "url": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar",
+    "sha256": "dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0"
+  },
+  {
+    "name": "jsch-2.28.0.jar",
+    "url": "https://repo.maven.apache.org/maven2/com/github/mwiede/jsch/2.28.0/jsch-2.28.0.jar",
+    "sha256": "916f950708937fa1e7813f1e0b6879854e456c10770033dee54fa4df1de73974"
   }
 ]

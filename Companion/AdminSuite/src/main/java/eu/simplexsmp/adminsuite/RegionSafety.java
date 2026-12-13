@@ -17,14 +17,14 @@ import java.util.stream.Stream;
  * trimmer. Nothing here touches the server tick thread or loaded worlds; it only reads/copies .mca/.mcc files of the
  * dimensions selected for a trim run.
  */
-final class RegionSafety {
+public final class RegionSafety {
     private RegionSafety() { }
 
-    static final List<String> FOLDERS = List.of("region", "poi", "entities");
+    public static final List<String> FOLDERS = List.of("region", "poi", "entities");
 
     /** Result of checking region files: number of files read and the first problems found (bounded). */
-    record Report(int files, int chunks, List<String> problems) {
-        boolean ok() { return problems.isEmpty(); }
+    public record Report(int files, int chunks, List<String> problems) {
+        public boolean ok() { return problems.isEmpty(); }
     }
 
     /**
@@ -32,7 +32,7 @@ final class RegionSafety {
      * A file is valid when its 8 KiB header is complete and each chunk entry points inside the file with a plausible
      * length and a known compression type (GZip, Zlib, none, LZ4, custom; external .mcc chunks allowed).
      */
-    static Report check(List<Path> dimensions, long since, int maxProblems) throws IOException {
+    public static Report check(List<Path> dimensions, long since, int maxProblems) throws IOException {
         int files = 0, chunks = 0;
         List<String> problems = new ArrayList<>();
         for (Path dimension : dimensions) for (String child : FOLDERS) {
@@ -54,7 +54,7 @@ final class RegionSafety {
     }
 
     /** Returns "ok:&lt;chunks&gt;" or a short German reason. */
-    static String checkFile(Path file) throws IOException {
+    public static String checkFile(Path file) throws IOException {
         long length = Files.size(file);
         if (length == 0L) return "ok:0";
         if (length < 8192L) return "Header unvollständig (" + length + " Bytes)";
@@ -97,7 +97,7 @@ final class RegionSafety {
     }
 
     /** Copies region/poi/entities of each dimension into {@code target/<index>/...}. Returns the copied bytes. */
-    static long snapshot(List<Path> dimensions, Path target) throws IOException {
+    public static long snapshot(List<Path> dimensions, Path target) throws IOException {
         long bytes = 0L;
         Files.createDirectories(target);
         for (int index = 0; index < dimensions.size(); index++) {
@@ -121,7 +121,7 @@ final class RegionSafety {
     }
 
     /** Restores a complete snapshot over the dimension folders (files deleted by the trim come back, others are replaced). */
-    static int restore(List<Path> dimensions, Path target) throws IOException {
+    public static int restore(List<Path> dimensions, Path target) throws IOException {
         if (!Files.isRegularFile(target.resolve("complete"))) throw new IOException("Sicherheitskopie unvollständig – nicht wiederhergestellt");
         int restored = 0;
         for (int index = 0; index < dimensions.size(); index++) {
@@ -148,7 +148,7 @@ final class RegionSafety {
         return restored;
     }
 
-    static void delete(Path target) {
+    public static void delete(Path target) {
         if (target == null || !Files.exists(target)) return;
         try (Stream<Path> walk = Files.walk(target)) {
             for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
@@ -161,7 +161,7 @@ final class RegionSafety {
     }
 
     /** Only plain heap sizes like 3G or 2048M reach the child JVM; anything else falls back to 3G. */
-    static String heap(String configured) {
+    public static String heap(String configured) {
         String value = configured == null ? "" : configured.trim();
         return value.matches("[1-9][0-9]{0,5}[MmGg]") ? value.toUpperCase(Locale.ROOT) : "3G";
     }

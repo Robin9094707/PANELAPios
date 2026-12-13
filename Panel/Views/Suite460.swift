@@ -634,6 +634,7 @@ struct SuiteWorldTrimView: View {
     @State private var error: String?
     @State private var messages: [String] = []
     @State private var askOverride = false
+    @State private var bootDetail = ""
     @State private var askRecovery = false
     @State private var prepared = false
     private var phase: String { data["phase"].string }
@@ -647,6 +648,8 @@ struct SuiteWorldTrimView: View {
             if data == .null { Section { ProgressView("Trimmer laden …") } }
             else {
                 statusSection
+                if data["offlineTrim"].bool { Text("MCA Selector läuft nach dem Stoppen vor dem nächsten Paper-Start.") }
+                if !bootDetail.isEmpty { Label(bootDetail, systemImage: "scissors") }
                 if !messages.isEmpty { Section("Rückmeldung") { ForEach(messages, id: \.self) { Text($0).font(.footnote) } } }
                 if data["watchGiB"] != .null { watchSection }
                 if phase == "IDLE" { planSection; startSection }
@@ -754,8 +757,13 @@ struct SuiteWorldTrimView: View {
         }
     }
     private func load() async {
-        do { apply(try await suite.request("world-trim")) }
-        catch { if !RequestFailure.isCancellation(error) && phase != "RUNNING" && phase != "RESTARTING" { self.error = error.localizedDescription } }
+        do { apply(try await suite.request("world-trim", timeout: 7)); bootDetail = "" }
+        catch {
+            if data["offlineTrim"].bool {
+                let result = try? await suite.request("backups", timeout: 6)
+                bootDetail = result?["detail"].string ?? "Warte auf Neustart …"
+            } else if !RequestFailure.isCancellation(error) && phase != "RUNNING" && phase != "RESTARTING" { self.error = error.localizedDescription }
+        }
     }
     private func apply(_ result: JSON) {
         data = result

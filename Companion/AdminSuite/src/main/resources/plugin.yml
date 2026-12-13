@@ -1,6 +1,6 @@
 name: SimplexAdminSuite
 main: eu.simplexsmp.adminsuite.SimplexAdminSuite
-version: 10.32.0
+version: 10.33.0
 api-version: '26.2'
 author: RJ
 website: https://simplexsmp.eu
@@ -27,6 +27,9 @@ softdepend:
   - SimplexTrimmer
   - ViaVersion
 commands:
+  simplexbackups:
+    aliases: [sbackup, sxbackup]
+    permission: simplexbackups.admin
   joinnotify:
     description: Manage Discord join notifications about yourself
     usage: /joinnotify [on|off]
@@ -224,6 +227,14 @@ commands:
     usage: /simplexvpn [menu|status|an|aus|neu-laden|whitelist|spieler|prüfen|protokoll|cache]
     aliases: [svpn]
 permissions:
+  simplexbackups.configure:
+    default: false
+  simplexbackups.admin:
+    default: op
+  simplexbackups.restore:
+    default: false
+  simplexbackups.delete:
+    default: false
   simplexadminsuite.bluemap:
     description: Manage persistent BlueMap visibility.
     default: op

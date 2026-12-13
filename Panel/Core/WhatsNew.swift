@@ -18,6 +18,10 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.26.0", title: "Simplex Backups", summary: "Sicherungen direkt in der Admin Suite verwalten.", items: [
+            .init(symbol: "externaldrive", title: "Sicherungen", detail: "Zeitplan einrichten, Drive verbinden und Sicherungen prüfen oder wiederherstellen."),
+            .init(symbol: "scissors", title: "Offline-Trim", detail: "Mit SimplexStart werden Regionen vor dem Start von Paper bearbeitet.")
+        ]),
         WhatsNewRelease(version: "5.25.0", title: "Schneller verwalten", summary: "Updates gezielt auswählen, Rechte prüfen und wachsende Welten im Blick behalten.", items: [
             .init(symbol: "magnifyingglass", title: "Plugins finden", detail: "Suche nach Name, JAR oder Version. Sammelupdates gelten nur für sichtbare Treffer."),
             .init(symbol: "shield", title: "Admin-Ansicht", detail: "Schalte die kompakte Ansicht ein oder filtere nach erlaubten und gesperrten Rechten."),

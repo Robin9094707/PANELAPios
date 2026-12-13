@@ -618,6 +618,7 @@ final class WorldTrimManager {
         out.put("downloading", downloadRunning.get());
         out.put("lastScanAt", lastScanAt);
         out.put("legacyPlugin", legacyPluginActive());
+        out.put("offlineTrim", BackupBridge.offlineTrim());
         out.put("tool", SimplexAdminSuite.appMap("label", SimplexAdminSuite.stripFormatting(toolLabel()), "ready", toolReadyFast(), "version", toolVersion, "sha256", toolSha256, "minimum", minimumToolVersion()));
         List<Map<String, Object>> dims = new ArrayList<>();
         for (WorldTarget t : targetsSnapshot()) dims.add(SimplexAdminSuite.appMap("id", t.id, "label", t.label, "layout", t.layout, "bytes", t.bytes, "poi", t.hasPoi(), "entities", t.hasEntities()));
@@ -800,6 +801,35 @@ final class WorldTrimManager {
 
     private void beginMaintenance(RunPlan plan) {
         if (shuttingDown) return;
+        if (BackupBridge.offlineTrim()) {
+            try {
+                if (!Boolean.FALSE.equals(BackupBridge.call(plugin,java.util.Map.of(),"").get("busy"))
+                        || Files.exists(BackupBridge.DATA.resolve("restore.request"))
+                        || Files.exists(BackupBridge.DATA.resolve("trim.request"))
+                        || toolSha256.isBlank()) throw new IOException("Backup aktiv, Auftrag offen oder Werkzeug ungeprüft.");
+                var p=new java.util.Properties();
+                p.setProperty("id",operationId);
+                p.setProperty("sha",toolSha256);
+                p.setProperty("ticks",Long.toString(plan.thresholdTicks));
+                p.setProperty("snapshot",Boolean.toString(plan.snapshot));
+                p.setProperty("heap",RegionSafety.heap(plugin.getConfig().getString("world-trimmer.performance.heap","3G")));
+                p.setProperty("count",Integer.toString(plan.targets.size()));
+                Path root=Path.of("").toAbsolutePath().normalize();
+                int index=0;
+                for(var t:plan.targets) {
+                    if(!t.folder.toAbsolutePath().normalize().startsWith(root))throw new IOException("Externe Dimension");
+                    p.setProperty("dim"+index++,normalizePath(root.relativize(t.folder.toAbsolutePath().normalize())));
+                }
+                BackupBridge.store(p,"trim.request");
+            } catch(Exception e) {
+                phase.set(Phase.IDLE); pendingPlan=null; currentTarget="Trim abgebrochen: "+cleanReason(e);persistState();
+                plugin.getLogger().severe(currentTarget);plugin.broadcastPublicText(plugin.prefix()+currentTarget);return;
+            }
+            phase.set(Phase.RESTARTING); currentTarget="Offline-Trim beim nächsten Start";persistState();
+            plugin.broadcastPublicText(plugin.prefix()+currentTarget);
+            Bukkit.shutdown();
+            return;
+        }
         phase.set(Phase.RUNNING);
         countdownRemaining = 0;
         operationStartedAt = System.currentTimeMillis();

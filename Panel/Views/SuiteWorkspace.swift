@@ -21,7 +21,7 @@ struct SuiteToolDirectoryView: View {
             && (!selectedQuery.isEmpty || !SuiteToolCatalog.nested($0, features: suite.features, live: live != nil)) }
     }
     func allowed(_ tool: SuiteTool) -> Bool {
-        if tool == .accountTransfer { return suite.canTransferAccounts }
+        if tool == .accountTransfer || tool == .suiteBackups { return suite.canTransferAccounts }
         if tool == .adminAccess { return suite.account["kind"].string == "user" }
         return tool.permission.isEmpty || suite.can(tool.permission)
     }
@@ -197,6 +197,7 @@ struct SuiteToolDestination: View {
             case .diagnostics: SuiteDiagnosticsView(suite: suite)
             case .lagMap, .spark, .crashes, .console: SuiteDiagnosticsDestination(suite: suite, tool: tool)
             case .operations: SuiteOperationsView(suite: suite, actions: actions)
+            case .suiteBackups: SuiteBackupsView(suite: suite)
             case .worldTrim: SuiteWorldTrimView(suite: suite)
             case .discordStatus: SuiteDiscordStatusDesignerView(suite: suite)
             case .scoreboard: SuiteScoreboardDesignerView(suite: suite)

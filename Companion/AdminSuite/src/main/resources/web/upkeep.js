@@ -220,3 +220,77 @@
     S.every(5000, async function () { data = await S.api("anti-lag", { quiet: true }); paint(); });
   };
 })(window.Simplex);
+
+(function(S) {
+  "use strict";
+  const h=S.h;
+  S.pages.backups=async function(param,query,alive) {
+    let data={}, working=false, edits={}, credentials="", login="";
+    const live=h("div",{class:"stack"}), controls=h("div",{class:"stack"}), root=h("div",{class:"stack"},live,controls);
+    const card=(title,...nodes)=>h("section",{class:"card stack"},h("h2",{text:title}),...nodes);
+    const date=id=>new Date(Number(id)).toLocaleString("de-DE");
+    const btn=(title,fn,danger=false)=>S.btn(title,{kind:danger?"danger":"",onClick:fn});
+    const names={enabled:"Automatisch sichern",backend:"Speicher",vault:"Drive-Ordner",worlds:"Welten",include:"Zusätzliche Pfade (Komma)",exclude:"Ausnahmen (Komma)",intervalMinutes:"Intervall (min)",fullHours:"Vollsicherung nach Stunden",keepDays:"Aufbewahrung (Tage)",readMiBps:"Leselimit (MiB/s)",packMiB:"Paketgröße (MiB)",shutdownWaitSeconds:"Wartezeit beim Stopp (s)",restoreCountdown:"Countdown (s)",maintenanceBind:"Wartungsadresse",maintenancePort:"Wartungsport",port:"SFTP-Port",host:"SFTP-Host",user:"Benutzer",directory:"SFTP-Ordner",mount:"Mount-Pfad",password:"Neues Passwort",passphrase:"Neue Passphrase",discord:"Discord-Hinweis ändern",rehashAll:"Alles neu hashen",sounds:"Töne",actionBar:"Aktionsleiste",bossBar:"Bossleiste"};
+    function field(key) {
+      const value=edits[key]??data.settings[key]??"";
+      const options=key==="backend"?["drive","sftp","mount"]:["enabled","worlds","rehashAll","sounds","actionBar","bossBar"].includes(key)?["true","false"]:null;
+      const props={oninput:e=>{edits[key]=e.target.value;}};
+      const el=options?h("select",props,options.map(v=>h("option",{value:v,selected:v===value,text:v==="true"?"An":v==="false"?"Aus":v}))):
+        h("input",{...props,value,autocomplete:"off",type:["password","passphrase"].includes(key)?"password":"text"});
+      return h("label",{class:"stack"},h("span",{text:names[key]+(data.ranges[key]?" · "+data.ranges[key]:"")}),el);
+    }
+    function render(rebuild) {
+      live.replaceChildren(card(data.offline?"Vor dem Paper-Start":"Simplex Backups",
+        h("strong",{text:data.detail}),h("small",{text:data.last||""}),
+        data.cancel?btn("Wiederherstellung abbrechen",()=>request({operation:"cancel"}),true):null));
+      if(!rebuild)return;
+      controls.replaceChildren();
+      if(data.busy||data.offline)return;
+      const action=op=>()=>request({operation:op});
+      const items=data.snapshots.map(id=>h("details",{},h("summary",{text:date(id)+" · "+id}),
+        h("div",{class:"row"},btn("Prüfen",()=>request({operation:"verify",id})),
+          data.prepared?btn("Wiederherstellen",()=>confirmAction("restore",id),true):null,
+          btn("Löschen",()=>confirmAction("delete",id),true))));
+      controls.append(card("Sicherung erstellen",h("div",{class:"row"},btn("Jetzt sichern",action("now")),btn("Vollsicherung",action("full")),btn("Verbindung testen und Liste laden",action("test"))),
+          !data.prepared?S.notice("Für Wiederherstellungen mit SimplexStart.jar starten."):null),
+        card("Sicherungen · "+items.length,...items),
+        card("Google Drive · "+(data.drive?"Zugang gespeichert":"abgemeldet"),
+          h("p",{text:"Für die erste Anmeldung einen Google-Webclient mit dieser Weiterleitungsadresse einrichten und das JSON einfügen."}),
+          h("code",{text:data.redirect}),
+          h("input",{type:"password",autocomplete:"off",placeholder:"Webclient-JSON oder drive.json",value:credentials,oninput:e=>credentials=e.target.value}),
+          h("div",{class:"row"},btn(data.drive?"Anmeldung erneuern":"Anmeldung vorbereiten",()=>request({operation:"connect",client:credentials})),
+            btn("drive.json importieren",()=>request({operation:"import",client:credentials})),
+            data.drive?btn("Abmelden",()=>confirmAction("disconnect",""),true):null),
+          login?h("a",{href:login,target:"_blank",rel:"noreferrer",text:"Mit Google anmelden ↗"}):null),
+        card("Einstellungen",h("details",{},h("summary",{text:"Zeitplan, Ordner und Speicher"}),h("div",{class:"stack"},Object.keys(names).map(field),
+          h("small",{text:"SFTP benötigt known_hosts auf dem Server. Nur geänderte Felder werden gespeichert."}),
+          btn("Änderungen speichern",()=>request({operation:"save",settings:edits}))))));
+    }
+    async function confirmAction(operation,id) {
+      const msg=operation==="disconnect"?"Lokalen Zugang entfernen? Sicherungen bleiben erhalten.":operation==="restore"?"Stand vom "+date(id)+" einspielen? Die gesicherten Ordner werden ersetzt. Paper stoppt und muss vom Hoster gestartet werden.":"Sicherung vom "+date(id)+" endgültig löschen?";
+      if(await S.confirm("Aktion bestätigen",msg,"Bestätigen"))await request({operation,id,confirm:operation+(id?":"+id:"")});
+    }
+    async function request(body) {
+      if(working||!alive())return;
+      working=true;
+      try {
+        const next=await S.api("backups",body?{body}:{quiet:true,timeout:6500,noRetry:true});
+        if(!alive())return;
+        const rebuild=!!body||!data.detail||data.busy!==next.busy||data.offline!==next.offline||data.drive!==next.drive||String(data.snapshots)!==String(next.snapshots);
+        data=next;
+        if(body?.operation==="save")edits={};
+        if(["connect","import","disconnect"].includes(body?.operation)) {
+          credentials="";
+          login=data.url?.startsWith("https://accounts.google.com/")?data.url:"";
+        }
+        render(rebuild);
+      } catch(e) {
+        if(body) S.toast(e.message,"err");
+        else live.replaceChildren(S.notice(e.message+" · Neuer Versuch folgt."));
+      } finally {working=false;}
+    }
+    S.mount(root);
+    await request();
+    S.every(4000,()=>request());
+  };
+})(window.Simplex);
