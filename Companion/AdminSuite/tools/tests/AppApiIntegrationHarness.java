@@ -77,6 +77,9 @@ public final class AppApiIntegrationHarness {
                 plugin.powerBot = null;
             }
             check(call("/v1/health",null,null).statusCode()==401,"no key denied");check(call("/v1/health","invalid",null).statusCode()==401,"invalid key denied");
+            check(call("/v1/backups",null,null).statusCode()==401,"anonymous backup request denied");
+            check(call("/v1/backups",read.token(),null).statusCode()==403,"backup configuration restricted");
+            check(call("/v1/backups",manage.token(),json(Map.of("operation","full"))).statusCode()==403,"non-owner cannot run backups");
             check(call("/v1/database/inspect",read.token(),"{}").statusCode()==403,"read scope cannot create database connections");
             check(call("/v1/database/inspect",full.token(),"{}").statusCode()==400,"scanner validates fields before connecting");
             var health=call("/v1/health",read.token(),null);check(health.statusCode()==200&&object(DiscordBotManager.Json.parse(health.body())).get("serverId").equals(api.security.serverId()),"authenticated stable server identity");

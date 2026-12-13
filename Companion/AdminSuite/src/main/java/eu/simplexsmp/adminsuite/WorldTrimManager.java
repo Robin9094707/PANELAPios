@@ -205,6 +205,29 @@ final class WorldTrimManager {
         loadToolState();
         importLegacyTrimmer();
         loadPersistentPhase();
+        importOfflineResult();
+    }
+
+    private void importOfflineResult() {
+        Path result=BackupBridge.DATA.resolve("trim.finished");
+        if(!Files.isRegularFile(result) || Files.exists(BackupBridge.DATA.resolve("BLOCKED"))) return;
+        try {
+            var p=new java.util.Properties();
+            try(var r=Files.newBufferedReader(result)){p.load(r);}
+            List<String> dimensions=new ArrayList<>();
+            int count=Integer.parseInt(p.getProperty("count"));
+            if(count<1||count>4096)throw new IOException("Dimensionen");
+            for(int i=0;i<count;i++) dimensions.add(p.getProperty("label"+i,p.getProperty("dim"+i)));
+            HistoryEntry entry=new HistoryEntry(p.getProperty("id"),"SUCCESS",p.getProperty("actor"),dimensions,
+                Long.parseLong(p.getProperty("ticks")),Integer.parseInt(p.getProperty("countdown","0")),
+                Long.parseLong(p.getProperty("started","0")),Long.parseLong(p.getProperty("finished")),
+                Long.parseLong(p.getProperty("before")),Long.parseLong(p.getProperty("after")),p.getProperty("version"),"");
+            addHistory(entry);
+            progress=100;
+            currentTarget="Offline-Trim abgeschlossen";
+            persistState();
+            Files.delete(result);
+        } catch(Exception e) {plugin.getLogger().warning("Offline-Trim Ergebnis: "+e.getMessage());}
     }
 
     private volatile WorldSizeWatch watch;
@@ -809,6 +832,10 @@ final class WorldTrimManager {
                         || toolSha256.isBlank()) throw new IOException("Backup aktiv, Auftrag offen oder Werkzeug ungeprüft.");
                 var p=new java.util.Properties();
                 p.setProperty("id",operationId);
+                p.setProperty("actor",plan.actor);
+                p.setProperty("version",toolVersion);
+                p.setProperty("countdown",Integer.toString(plan.countdownSeconds));
+                p.setProperty("started",Long.toString(operationStartedAt));
                 p.setProperty("sha",toolSha256);
                 p.setProperty("ticks",Long.toString(plan.thresholdTicks));
                 p.setProperty("snapshot",Boolean.toString(plan.snapshot));
@@ -818,6 +845,7 @@ final class WorldTrimManager {
                 int index=0;
                 for(var t:plan.targets) {
                     if(!t.folder.toAbsolutePath().normalize().startsWith(root))throw new IOException("Externe Dimension");
+                    p.setProperty("label"+index,t.label);
                     p.setProperty("dim"+index++,normalizePath(root.relativize(t.folder.toAbsolutePath().normalize())));
                 }
                 BackupBridge.store(p,"trim.request");

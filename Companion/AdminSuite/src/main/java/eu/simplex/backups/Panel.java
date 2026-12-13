@@ -22,7 +22,7 @@ final class Panel {
   private static final Path drive = DATA.resolve("drive.json"), web = DATA.resolve("drive-web.json");
   private String state="", verifier="", callback="";
   private long expires;
-  private boolean exchanging;
+  volatile boolean exchanging;
 
   private Map<String,String> config() throws Exception {
     Properties defaults = new Properties();
@@ -119,6 +119,7 @@ final class Panel {
   }
 
   synchronized Map<String,Object> call(Map<String,Object> in,String redirect) throws Exception {
+    if(app.settings==null) throw new IOException("Backup-Konfiguration prüfen und Server neu starten.");
     String op=Objects.toString(in.get("operation"),"status"),id=Objects.toString(in.get("id"),"");
     String url="";
     if(!op.equals("status")) {

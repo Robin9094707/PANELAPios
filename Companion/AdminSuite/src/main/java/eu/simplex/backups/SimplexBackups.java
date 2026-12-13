@@ -92,10 +92,12 @@ public final class SimplexBackups implements Listener, CommandExecutor {
       Files.deleteIfExists(DATA.resolve("transfer.tmp"));
       owner = read("owner.uuid");
       configure();
+      String restored=read("restore.finished");
+      if(restored.matches(GEN)) last="Letzte Wiederherstellung erfolgreich • "+Instant.ofEpochMilli(Long.parseLong(restored));
       Bukkit.getScheduler().runTaskTimer(plugin, display::tick, 5L, 10L);
       Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 200L, 200L);
     } catch (Exception e) {
-      blocked = Files.exists(BLOCK) || Files.exists(REQUEST) || (settings != null && guard == null);
+      blocked = Files.exists(OfflineTrim.REQUEST) || Files.exists(BLOCK) || Files.exists(REQUEST) || (settings != null && guard == null);
       error(e);
       if (blocked) Bukkit.getScheduler().runTask(plugin, Bukkit::shutdown);
       else {
@@ -179,7 +181,7 @@ public final class SimplexBackups implements Listener, CommandExecutor {
   }
 
   boolean start(String action, String id) {
-    if (Files.exists(DATA.resolve("trim.request")) || blocked || closing || !busy.compareAndSet(false, true)) return false;
+    if (panel.exchanging || Files.exists(DATA.resolve("trim.request")) || blocked || closing || !busy.compareAndSet(false, true)) return false;
     transfer = new Transfer();
     job = action;
     target = id;

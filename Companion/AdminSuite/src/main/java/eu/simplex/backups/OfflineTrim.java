@@ -11,6 +11,17 @@ import static eu.simplex.backups.Settings.*;
 final class OfflineTrim {
   static final Path REQUEST=DATA.resolve("trim.request");
   static final Path BASE=ROOT.resolve("plugins/SimplexAdminSuite/world-trimmer");
+  static long size(List<Path> dims) throws IOException {
+    long total=0;
+    for(Path d:dims)for(String child:RegionSafety.FOLDERS) {
+      Path dir=d.resolve(child);
+      if(!Files.isDirectory(dir))continue;
+      try(var entries=Files.list(dir)){
+        for(Path f:entries.toList())if(f.toString().matches(".*[.]mc[ac]"))total+=Files.size(f);
+      }
+    }
+    return total;
+  }
   static void run() throws Exception {
     Properties p=new Properties();
     try(var r=Files.newBufferedReader(REQUEST)){p.load(r);}
@@ -34,6 +45,7 @@ final class OfflineTrim {
       dims.add(d);
     }
     Path copy=BASE.resolve("snapshots").resolve(id);
+    p.setProperty("before",Long.toString(size(dims)));
     atomic(Restore.BLOCK,"Offline trim "+id+" • inspect snapshots and child processes before unlocking");
     boolean snapshot=Boolean.parseBoolean(p.getProperty("snapshot"));
     BootStatus.show("Regionen prüfen",-1);
@@ -72,8 +84,12 @@ final class OfflineTrim {
     }
     BootStatus.show("Ergebnis prüfen",-1);
     if(!RegionSafety.check(dims,0,20).ok())throw new IOException("Trim integrity failure");
+    p.setProperty("after",Long.toString(size(dims)));
+    p.setProperty("finished",Long.toString(System.currentTimeMillis()));
+    var result=new StringWriter();
+    p.store(result,null);
+    atomic(DATA.resolve("trim.finished"),result.toString());
     Files.delete(REQUEST);
-    atomic(DATA.resolve("trim.finished"),id);
     Files.delete(Restore.BLOCK);
     if(snapshot)RegionSafety.delete(copy);
     new Report().publish("trim",id,"finished","OK",true);

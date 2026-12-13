@@ -131,6 +131,7 @@ public final class Cli {
                     "finished",
                     "Verified",
                     true);
+                atomic(DATA.resolve("restore.finished"),Long.toString(System.currentTimeMillis()));
                 atomic(DATA.resolve("boot.ticket"), "" + System.currentTimeMillis());
               } else {
                 verify(e, snap, null);
