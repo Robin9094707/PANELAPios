@@ -43,7 +43,6 @@ struct PluginHubSheet: View {
             List {
                 Section {
                     NavigationLink { PluginsView(api: api, server: server) } label: { Label("Plugins & Updates", systemImage: "puzzlepiece.extension.fill") }.accessibilityIdentifier("pluginHubPlugins")
-                    NavigationLink { ModsView(api: api, server: server) } label: { Label("Mods & Updates", systemImage: "shippingbox.fill") }
                     NavigationLink { PluginInstallView(api: api, server: server) } label: { Label("Neues Plugin installieren", systemImage: "plus.circle") }
                 } header: { Text("Plugins") }
                 if let suite, suite.features.contains("server-updater-v1"), suite.can("data.server-updater") {
@@ -94,8 +93,6 @@ struct PluginHubSheet: View {
                             .swipeActions { Button("Löschen", role: .destructive) { workspace.removeShortcut(shortcut.id, api, server) } }
                     }
                     Button("Shortcuts verwalten", systemImage: "bolt.badge.clock") { shortcuts = true }
-                    NavigationLink { FilesView(api: api, server: server, root: "/plugins") } label: { Label("Plugin-Ordner", systemImage: "folder") }
-                    NavigationLink { MinecraftPropertiesView(api: api, server: server) } label: { Label("Minecraft-Einstellungen", systemImage: "slider.horizontal.3") }
                     Button("Startseite anpassen", systemImage: "rectangle.3.group") { dismiss(); Task { try? await Task.sleep(for: .milliseconds(450)); editLayout() } }
                 } header: { Text("Schnellzugriffe") } footer: { Text("Shortcuts öffnen den Befehl in der Konsole; gesendet wird erst nach deiner Bestätigung. Alles wird pro Server gespeichert.") }
             }.panelScreen().searchable(text: $pluginQuery, prompt: "Verfügbare Updates durchsuchen").navigationTitle("Plugins & Schnellzugriffe").navigationBarTitleDisplayMode(.inline).errorAlert($error)

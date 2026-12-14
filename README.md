@@ -1,3 +1,7 @@
+## Panel 5.27.0 und Admin Suite 10.34.0
+
+Großes Quality-of-Life-Update: Tab „Verwalten“ als einziger Server-Hub, keine doppelten Menüpunkte mehr, einheitliches Liquid-Glass-Design bis in jede Unterseite. Überarbeitete Bedrock-, Java- und Paper-Menüs sowie einheitliche Discord-Meldungen. [Update-Anleitung](UPDATE-5.27.0.md)
+
 ## Panel 5.26.0 und Admin Suite 10.33.0
 
 [Simplex Backups und Offline-Trim einrichten](UPDATE-5.26.0.md). Die Sicherung läuft direkt in der Suite.

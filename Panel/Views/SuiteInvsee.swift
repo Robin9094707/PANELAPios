@@ -170,7 +170,7 @@ struct SuiteVisualInventoryView: View {
             }
             if !side.editable { Text(side.outdated ? "Spielerdatei aus älterer Version – Spieler muss einmal beitreten." : "Nur Ansicht").font(.caption).foregroundStyle(.secondary) }
         }
-        .padding(14).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal, 12).padding(.bottom, 6)
+        .padding(14).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal, 12).padding(.bottom, 6)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 

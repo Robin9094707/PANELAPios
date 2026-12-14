@@ -319,7 +319,7 @@ struct SuiteStaffNotificationView: View {
                 NavigationLink("Minecraft-Konto verknüpfen") { SuiteAdminAccessView(suite: suite) }
             }
         }
-        .navigationTitle("Staff-Chat-Hinweise")
+        .panelScreen().navigationTitle("Staff-Chat-Hinweise")
         .task { await load() }
         .refreshable { await load() }
         .errorAlert($error)

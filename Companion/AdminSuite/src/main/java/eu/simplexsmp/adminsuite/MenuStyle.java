@@ -2,7 +2,7 @@ package eu.simplexsmp.adminsuite;
 
 import java.util.Locale;
 
-/** Native Bedrock surfaces: black headers/buttons, light body panels; white Java tooltips. */
+/** Native Bedrock surfaces: black headers/buttons, light body panels; structured Java tooltips (10.34.0). */
 final class MenuStyle {
   /** Applied only to navigation windows owned by LiveMenus, never to player inventories. */
   static void uniformInventory(org.bukkit.inventory.Inventory inventory) {
@@ -49,6 +49,35 @@ final class MenuStyle {
     return color + plain(value).replace("\n", "\n" + color);
   }
 
+  /** 10.34.0: item names – bold white headline, bold red for destructive actions. */
+  static String javaName(String value) {
+    String color = danger(value) ? "§c§l" : "§f§l";
+    return color + plain(value).replace("\n", "\n" + color);
+  }
+
+  /**
+   * 10.34.0: tooltip lines with a clear hierarchy – grey details, aqua click hints, yellow sub-headings,
+   * green positive states and red warnings. Formatting codes from callers are ignored, as before.
+   */
+  static String javaLore(String value) {
+    String text = plain(value);
+    String color = loreColor(text);
+    return color + text.replace("\n", "\n" + color);
+  }
+
+  static String loreColor(String text) {
+    String line = plain(text).strip().toLowerCase(Locale.ROOT);
+    if (line.isEmpty()) return "§7";
+    if (danger(text) || line.startsWith("⚠") || line.startsWith("!")) return "§c";
+    if (line.matches("^[»›➜→▶].*")
+        || line.matches("^(?:klick|klicke|click|linksklick|rechtsklick|left[- ]click|right[- ]click|shift|tippe|tap)\\b.*"))
+      return "§b";
+    if (line.startsWith("✔") || line.startsWith("✓") || line.matches(".*\\b(?:aktiv|online|erlaubt|bereit|enabled|allowed|active)$"))
+      return "§a";
+    if (line.endsWith(":") && line.length() <= 48) return "§e";
+    return "§7";
+  }
+
   static boolean danger(String value) {
     String title = plain(value).split("\n", 2)[0].strip().toLowerCase(Locale.ROOT);
     return title.matches(
@@ -76,12 +105,35 @@ final class MenuStyle {
       matcher.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(replacement));
     }
     matcher.appendTail(result);
-    return "§f" + result;
+    return structure("§f" + result);
   }
 
-  /** Every line on light native buttons is black, including status and relative times. */
+  /** 10.34.0: short lines ending in ":" become yellow headings, "- " lists become bullets. */
+  static String structure(String text) {
+    String[] lines = text.split("\n", -1);
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < lines.length; i++) {
+      String line = lines[i], bare = plain(line).strip();
+      if (i > 0) out.append('\n');
+      if (!bare.isEmpty() && bare.endsWith(":") && bare.length() <= 48 && !bare.contains("://"))
+        out.append("§e§l").append(bare).append("§r§f");
+      else if (bare.startsWith("- ") || bare.startsWith("* "))
+        out.append("§7• §f").append(line.replaceFirst("^((?:§.)*)\\s*[-*] ", "$1"));
+      else out.append(line);
+    }
+    return out.toString();
+  }
+
+  /**
+   * Every line on light native buttons stays black (or red for destructive actions). 10.34.0: the first line
+   * is bold, detail lines are regular – the same hierarchy as Java tooltips and Paper dialogs.
+   */
   static String button(String value) {
-    return danger(value) ? "§c" + plain(value).replace("\n", "\n§c") : bedrock(value);
+    String color = danger(value) ? "§c" : "§0";
+    String[] lines = plain(value).split("\n", -1);
+    StringBuilder out = new StringBuilder(color).append("§l").append(lines[0]);
+    for (int i = 1; i < lines.length; i++) out.append("\n§r").append(color).append(lines[i]);
+    return out.toString();
   }
 
   static String dimensionIcon(String environment) {
@@ -109,6 +161,13 @@ final class MenuStyle {
         || title.contains("previous page")) return "textures/ui/chevron_left";
     if (title.contains("nächste") || title.contains("next page"))
       return "textures/ui/chevron_right";
+    // 10.34.0: more distinct native icons for frequent menu entries.
+    if (title.matches(".*\\bhomes?\\b.*") || title.contains("zuhause")) return "textures/items/bed_red";
+    if (title.matches(".*(ticket|support|anliegen).*")) return "textures/items/paper";
+    if (title.matches(".*(shop|punkte|points|münzen|coins|kaufen|angebot).*")) return "textures/items/emerald";
+    if (title.matches(".*(länder|land|grundstück|karte|map).*")) return "textures/items/map_filled";
+    if (title.matches(".*(struktur|schematic|bauwerkzeug).*")) return "textures/blocks/structure_block";
+    if (title.matches(".*(nachricht|schreiben|text|ankündigung|broadcast).*")) return "textures/items/book_writable";
     if (title.contains("nether")) return dimensionIcon("NETHER");
     if (title.matches(".*\\b(end|ende|endwelt)\\b.*")) return dimensionIcon("THE_END");
     if (title.matches(".*(oberwelt|overworld).*")) return dimensionIcon("NORMAL");

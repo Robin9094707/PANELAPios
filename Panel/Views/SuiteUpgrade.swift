@@ -41,7 +41,7 @@ private struct UpgradeConfirmation: View {
     @ObservedObject var model: SuiteUpgradeModel
     let route: String
     var body: some View {
-        NavigationStack { List { Text(model.plan?["summary"].string ?? ""); Button("Bestätigen & speichern", role: .destructive) { Task { await model.execute(route) } }.disabled(model.busy); if model.busy { ProgressView() } }.navigationTitle("Änderung bestätigen").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { model.plan = nil }.disabled(model.busy) } } }.interactiveDismissDisabled(model.busy)
+        NavigationStack { List { Text(model.plan?["summary"].string ?? ""); Button("Bestätigen & speichern", role: .destructive) { Task { await model.execute(route) } }.disabled(model.busy); if model.busy { ProgressView() } }.panelScreen().navigationTitle("Änderung bestätigen").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { model.plan = nil }.disabled(model.busy) } } }.interactiveDismissDisabled(model.busy)
     }
 }
 private struct UpgradeFeedback: ViewModifier {
@@ -138,7 +138,7 @@ struct SuiteUserEditor: View {
                 } header: { Text("Hilfe & Sicherheit") } footer: { Text(row["owner"].bool ? "Hauptadmin-Zugang: hat immer Vollzugriff und kann nicht gelöscht werden." : "Hilft, wenn jemand sein Handy verloren hat. Geräte siehst du unter Geräte & Sitzungen.") }
             }
             if !model.notice.isEmpty { Text(model.notice).foregroundStyle(.green) }
-        }.navigationTitle(row == .null ? "Neuer App-Benutzer" : name).toolbar { Button("Fertig") { Task { await saved(); dismiss() } }.disabled(model.busy) }.task { name = row["username"].string; enabled = row == .null || row["enabled"].bool; rights = Set(row["permissions"].array.map(\.string)) }.modifier(UpgradeFeedback(model: model, route: "access")) }.interactiveDismissDisabled(model.busy)
+        }.panelScreen().navigationTitle(row == .null ? "Neuer App-Benutzer" : name).toolbar { Button("Fertig") { Task { await saved(); dismiss() } }.disabled(model.busy) }.task { name = row["username"].string; enabled = row == .null || row["enabled"].bool; rights = Set(row["permissions"].array.map(\.string)) }.modifier(UpgradeFeedback(model: model, route: "access")) }.interactiveDismissDisabled(model.busy)
     }
     func rightsHeader(_ name: String, _ items: [JSON]) -> String {
         let on = items.filter { rights.contains($0["id"].string) }.count
@@ -179,7 +179,7 @@ private struct SuiteLinkPlayerPicker: View {
     @State private var query = ""
     @State private var rows: [JSON] = []
     @State private var error: String?
-    var body: some View { List(rows, id: \.["id"].string) { row in Button(row["name"].string) { picked(row) } }.navigationTitle("Minecraft-Spieler").searchable(text: $query).task(id: query) { do { try await Task.sleep(for: .milliseconds(250)); rows = try await suite.data("players", query: ["q": query, "limit": "100", "filter": "all"])["items"].array } catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } } }.errorAlert($error) }
+    var body: some View { List(rows, id: \.["id"].string) { row in Button(row["name"].string) { picked(row) } }.panelScreen().navigationTitle("Minecraft-Spieler").searchable(text: $query).task(id: query) { do { try await Task.sleep(for: .milliseconds(250)); rows = try await suite.data("players", query: ["q": query, "limit": "100", "filter": "all"])["items"].array } catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } } }.errorAlert($error) }
 }
 
 struct SuiteMemoryGuardView: View {

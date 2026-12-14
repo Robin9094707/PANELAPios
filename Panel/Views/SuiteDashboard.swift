@@ -48,7 +48,8 @@ struct SuiteDashboardCard: View {
                 Button("Erneut verbinden", systemImage: "arrow.clockwise") { Task { await model.load(force: true) } }.disabled(model.busy)
             }
             if model.api != nil, let issue = model.error { Label(issue, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(.orange) }
-            NavigationLink { SuiteHubView(panel: model.panel, server: model.server, model: model) } label: { Label("Kopplung & Verbindung", systemImage: "key.horizontal.fill") }
+            // 5.27.0: pairing lives in „Verwalten → Admin Suite“; the card only offers it while something is wrong.
+            if model.error != nil { NavigationLink { SuiteHubView(panel: model.panel, server: model.server, model: model) } label: { Label("Kopplung prüfen", systemImage: "key.horizontal.fill") } }
         }.card()
     }
     @ViewBuilder func shortcuts(_ suite: SuiteAPI) -> some View {

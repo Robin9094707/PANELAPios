@@ -64,6 +64,6 @@ final class Panel230Tests: XCTestCase {
         let layout = DashboardLayouts(defaults: defaults)
         layout.set([.identity, .health], key: "old-server", scope: .server)
         XCTAssertEqual(DashboardLayouts(defaults: defaults).cards("old-server", scope: .server), [.identity, .health])
-        XCTAssertTrue(DashboardCard.available(.server).contains(.minecraftTools)); XCTAssertTrue(DashboardCard.available(.home).contains(.transfers))
+        XCTAssertFalse(DashboardCard.available(.server).contains(.minecraftTools), "5.27.0: lives in Verwalten"); XCTAssertTrue(DashboardCard.available(.home).contains(.transfers))
     }
 }

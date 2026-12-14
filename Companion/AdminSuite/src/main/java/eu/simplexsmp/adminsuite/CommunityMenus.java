@@ -42,7 +42,7 @@ final class CommunityMenus implements Listener {
         h.inv.setItem(4,plugin.item(Material.BOOK,title,wrap(body)));
         for(int n=0;n<rows.size();n++) {
             Row r=rows.get(n);int slot=10+n+n/7*2;ItemStack icon=r.icon.clone();var meta=icon.getItemMeta();
-            if(meta!=null){meta.setDisplayName(MenuStyle.javaText(r.title));meta.setLore(Arrays.stream(wrap(r.detail)).map(MenuStyle::javaText).toList());icon.setItemMeta(meta);}
+            if(meta!=null){meta.setDisplayName(MenuStyle.javaName(r.title));meta.setLore(Arrays.stream(wrap(r.detail)).map(MenuStyle::javaLore).toList());icon.setItemMeta(meta);}
             h.inv.setItem(slot,icon);h.actions.put(slot,r.action);
         }
         LiveMenus.show(p,h.inv);return true;

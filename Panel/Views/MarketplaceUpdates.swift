@@ -156,7 +156,7 @@ struct AddonUpdateCenter: View {
                     }
                     Text("Der Download wird zuerst geprüft und danach im vorhandenen Installationsdialog bestätigt. Plugins werden für den Neustart vorgemerkt. Mods benötigen einen gestoppten Server und behalten eine Sicherung der bisherigen JAR.").font(.caption).foregroundStyle(.secondary)
                 }
-            }.navigationTitle("Update prüfen").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { release = nil } } }
+            }.panelScreen().navigationTitle("Update prüfen").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { release = nil } } }
         }
     }
     func fetch(_ selection: AddonReleaseSelection) {
@@ -209,7 +209,7 @@ struct AddonMappingView: View {
                 }
                 Button("Zuordnung speichern") { do { try model.bind(item, provider: provider, project: project); dismiss() } catch { self.error = error.localizedDescription } }.disabled(project.isEmpty)
                 Button("Zuordnung entfernen", role: .destructive) { model.cache.links[item.filename] = nil; model.cache.statuses[item.filename] = nil; model.save(); dismiss() }
-            }.navigationTitle("Quelle zuordnen").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }.errorAlert($error)
+            }.panelScreen().navigationTitle("Quelle zuordnen").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }.errorAlert($error)
                 .onChange(of: provider) { _, _ in results = []; project = "" }
         }
     }
@@ -257,7 +257,7 @@ struct AddonProviderSettings: View {
                     guard target.valid else { error = "Eine vollständige Minecraft-Version eingeben, zum Beispiel 26.3 oder 1.21.8."; return }
                     do { if key.isEmpty { Vault.delete(MarketplaceClient.curseKeyID) } else { try Vault.save(key, id: MarketplaceClient.curseKeyID) }; model.setTarget(target); dismiss() } catch { self.error = error.localizedDescription }
                 }
-            }.navigationTitle("Anbieter & Serverprofil").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }.errorAlert($error)
+            }.panelScreen().navigationTitle("Anbieter & Serverprofil").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }.errorAlert($error)
                 .onAppear { target = model.cache.target; key = (try? Vault.read(MarketplaceClient.curseKeyID)) ?? "" }
                 .sheet(isPresented: $login) { AddonDownloadBrowser(url: URL(string: "https://www.spigotmc.org/login/")!) { result in if case .success(let url) = result { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }; login = false } }
                 .confirmationDialog("Spigot auf diesem iPhone abmelden?", isPresented: $logout, titleVisibility: .visible) {

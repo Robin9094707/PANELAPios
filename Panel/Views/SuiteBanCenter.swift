@@ -5,6 +5,7 @@ import SwiftUI
 /// All bans the Suite enforces, grouped into cases: one main ban plus every blocked alternative account.
 struct SuiteBanCenterView: View {
     let suite: SuiteAPI
+    var actions: [SuiteAction] = []
     @State private var data: JSON = .null
     @State private var tab = "cases"
     @State private var filter = "all"
@@ -14,6 +15,7 @@ struct SuiteBanCenterView: View {
     @State private var lifting: SuiteBanLiftTarget?
     @State private var ipSheet: SuiteBanIPTarget?
     @State private var showMigration = false
+    @State private var showUltra = false
 
     private var manage: Bool { data["manage"].bool && !suite.demo }
     private var cases: [JSON] { data["items"].array }
@@ -49,11 +51,16 @@ struct SuiteBanCenterView: View {
                     if suite.features.contains(SuiteBanText.migrationFeature) {
                         Button { showMigration = true } label: { Label("LiteBans-Migration", systemImage: "arrow.down.doc.fill") }
                     }
+                    // 5.27.0: Ultrabanns live inside the Bann-Zentrale instead of a second directory tile.
+                    if suite.can("data.ultrabans") {
+                        Button { showUltra = true } label: { Label("Ultrabanns", systemImage: "shield.slash.fill") }
+                    }
                 } label: { Label("Filter", systemImage: filter == "all" ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
             }
         }
         .onChange(of: filter) { _, _ in Task { await load() } }
         .navigationDestination(isPresented: $showMigration) { SuiteBanMigrationView(suite: suite) }
+        .navigationDestination(isPresented: $showUltra) { SuiteUltraView(suite: suite, actions: actions) }
         .sheet(item: $lifting) { target in
             SuiteBanLiftSheet(suite: suite, target: target) { await load() }
         }
@@ -338,7 +345,7 @@ struct SuiteBanLiftSheet: View {
                     Section { Label(result["description"].string, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
                 }
             }
-            .navigationTitle(isAlt ? "Alt-Konto entsperren" : "Bann aufheben")
+            .panelScreen().navigationTitle(isAlt ? "Alt-Konto entsperren" : "Bann aufheben")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(result == .null ? "Abbrechen" : "Fertig") { dismiss() } }
@@ -407,7 +414,7 @@ struct SuiteBanIPSheet: View {
                     }
                 }
             }
-            .navigationTitle("IP-Fehlbann")
+            .panelScreen().navigationTitle("IP-Fehlbann")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
             .confirmationDialog("Alles über \(preview["ip"].string) aufheben?", isPresented: $confirm, titleVisibility: .visible) {

@@ -243,7 +243,7 @@ struct HomeView: View {
     }
     func quickTileLabel(_ title: String, _ symbol: String, _ tint: Color) -> some View {
         VStack(spacing: 6) { Image(systemName: symbol).font(.title3).foregroundStyle(tint); Text(title).font(.caption.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8) }
-            .frame(maxWidth: .infinity, minHeight: 64).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(0.18)) }
+            .frame(maxWidth: .infinity, minHeight: 64).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(0.18)) }
     }
     func quickTile(_ title: String, _ symbol: String, _ tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) { quickTileLabel(title, symbol, tint) }.buttonStyle(.plain)
@@ -259,7 +259,7 @@ struct HomeView: View {
                 ForEach(pins) { pin in
                     if let server = store.visibleServers.first(where: { $0.id == pin.serverID }) {
                         NavigationLink { ServerView(api: api, server: server, initialFolder: pin.path) } label: {
-                            HStack { Image(systemName: "folder.fill").foregroundStyle(Color.panelAccent); VStack(alignment: .leading) { Text(pin.path); Text(server.name).font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "chevron.right").font(.caption) }.padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                            HStack { Image(systemName: "folder.fill").foregroundStyle(Color.panelAccent); VStack(alignment: .leading) { Text(pin.path); Text(server.name).font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "chevron.right").font(.caption) }.padding(12).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
                         }.buttonStyle(.plain).contextMenu { Button("Lösen", systemImage: "pin.slash") { workspace.toggleFolder(api, server, pin.path) } }
                     }
                 }

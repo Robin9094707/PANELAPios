@@ -692,9 +692,9 @@ final class NativeScoreboardManager implements Listener {
         ItemStack stack = new ItemStack(MenuStyle.actionMaterial(name,material));
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(MenuStyle.javaText(name));
+            meta.setDisplayName(MenuStyle.javaName(name));
             List<String> lines = new ArrayList<>();
-            for (String line : lore) lines.add(MenuStyle.javaText(line));
+            for (String line : lore) lines.add(MenuStyle.javaLore(line));
             meta.setLore(lines); stack.setItemMeta(meta);
         }
         return stack;

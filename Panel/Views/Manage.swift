@@ -11,42 +11,41 @@ struct ManageView: View {
     var prefix: String { "servers/\(server.id)" }
     var body: some View {
         List {
-            if api.amp == nil {
-            Section("Simplex Admin Suite") {
-                if suite.configured, let live {
-                    NavigationLink { IntegratedPlayersView(model: suite, live: live, initialFilter: .online) } label: { Label("Online-Spieler & Geräte", systemImage: "person.2.fill") }
-                    NavigationLink { IntegratedPlayersView(model: suite, live: live) } label: { Label("Spieler suchen & Aktion ausführen", systemImage: "magnifyingglass") }
-                    NavigationLink { IntegratedPlayersView(model: suite, live: live, initialFilter: .recent) } label: { Label("Zuletzt online", systemImage: "clock.arrow.circlepath") }
-                    NavigationLink { SuiteStatisticsView(model: suite, live: live) } label: { Label("Statistiken & Geräteverteilung", systemImage: "chart.bar.xaxis").fixedSize(horizontal: false, vertical: true) }.accessibilityIdentifier("serverStatistics")
+            // 5.27.0: single hub – every server function appears exactly once. Players, statistics and all
+            // Admin-Suite tools live in the "Admin" tab; this section only keeps the pairing.
+            Section {
+                NavigationLink { AccessBoundary(access: api.access, server: server.id, permission: "backup.read") { if api.amp != nil { AMPBackupsView(api: api, server: server) } else { BackupsView(api: api, server: server) } } } label: { ManageRow(title: "Backups", detail: api.isUltraServers ? "Manuell & automatisch (alle 6 Std.)" : "Erstellen, schützen, herunterladen", symbol: "externaldrive.badge.timemachine", tint: .blue) }
+                if api.amp == nil {
+                    NavigationLink { DatabasesView(api: api, server: server) } label: { ManageRow(title: "Datenbanken", detail: "Zugangsdaten, Passwörter & Scanner", symbol: "cylinder.split.1x2", tint: .indigo) }.requiresAccess(api, server.id, "database.read")
+                    NavigationLink { SchedulesView(api: api, server: server) } label: { ManageRow(title: "Zeitpläne", detail: "Automatische Befehle, Neustarts & Backups", symbol: "calendar.badge.clock", tint: .orange) }.requiresAccess(api, server.id, "schedule.read")
                 }
-                NavigationLink { SuiteHubView(panel: api, server: server, model: suite) } label: { Label("Admin Suite", systemImage: "shield.lefthalf.filled") }.accessibilityIdentifier("adminSuiteHub")
-            }
-            }
+                if let live { NavigationLink { ServerActivitySettings(api: api, server: server, live: live, suite: suite) } label: { ManageRow(title: "Live-Aktivität", detail: "Sperrbildschirm & Dynamic Island", symbol: "livephoto", tint: .pink) } }
+            } header: { Text("Daten & Automatik") }
             if api.amp == nil || workspace.isMinecraft(api, server) {
-            Section("Minecraft") {
-                NavigationLink { WorldsView(api: api, server: server) } label: { Label("Java-Welten & Speicheranalyse", systemImage: "globe.europe.africa") }.requiresAccess(api, server.id, "file.read")
-                if !suite.configured, let live { NavigationLink { PlayerManagerView(api: api, server: server, live: live) } label: { Label("Spieler-Manager", systemImage: "person.crop.circle.badge.checkmark") } }
-                NavigationLink { ModsView(api: api, server: server) } label: { Label("Mods & Mod-Updates", systemImage: "shippingbox") }.requiresAccess(api, server.id, "file.read")
-                NavigationLink { PluginsView(api: api, server: server) } label: { Label("Plugins & JAR-Dateien", systemImage: "puzzlepiece.extension") }.requiresAccess(api, server.id, "file.read")
-                NavigationLink { MinecraftPropertiesView(api: api, server: server) } label: { Label("Minecraft & Welt-Einstellungen", systemImage: "globe") }.requiresAccess(api, server.id, "file.read-content")
+            Section {
+                NavigationLink { WorldsView(api: api, server: server) } label: { ManageRow(title: "Welten & Speicher", detail: "Java-Welten analysieren und aufräumen", symbol: "globe.europe.africa.fill", tint: .green) }.requiresAccess(api, server.id, "file.read")
+                NavigationLink { MinecraftPropertiesView(api: api, server: server) } label: { ManageRow(title: "Minecraft-Einstellungen", detail: "server.properties mit Schaltern", symbol: "slider.horizontal.3", tint: .teal) }.requiresAccess(api, server.id, "file.read-content")
+                NavigationLink { PluginsView(api: api, server: server) } label: { ManageRow(title: "Plugins & Updates", detail: "JAR-Dateien, Quellen, Installation", symbol: "puzzlepiece.extension.fill", tint: .purple) }.requiresAccess(api, server.id, "file.read")
+                NavigationLink { ModsView(api: api, server: server) } label: { ManageRow(title: "Mods & Updates", detail: "Fabric, Forge & NeoForge", symbol: "shippingbox.fill", tint: .brown) }.requiresAccess(api, server.id, "file.read")
+                if !suite.configured, let live { NavigationLink { PlayerManagerView(api: api, server: server, live: live) } label: { ManageRow(title: "Spieler-Manager", detail: "OPs, Whitelist & Banns per Konsole", symbol: "person.crop.circle.badge.checkmark", tint: .mint) } }
+            } header: { Text("Minecraft") }
             }
-            }
-            if api.isUltraServers || api.demo {
-            Section("UltraServers") {
-                NavigationLink { UltraServersHub(api: api, server: server, live: live) } label: { Label("UltraServers-Funktionen", systemImage: "bolt.horizontal.circle.fill") }.accessibilityIdentifier("ultraServersHub")
-                NavigationLink { SystemBackupsView(api: api, server: server) } label: { Label("Automatische Backups (alle 6 Std.)", systemImage: "clock.arrow.2.circlepath") }
-            }
-            }
-            if api.amp != nil { Section("AMP") { NavigationLink { AMPManageView(api: api, server: server) } label: { Label("Instanz, Einstellungen & Aufgaben", systemImage: "server.rack") } } }
             if api.amp == nil {
-            Section("Server verwalten") {
-                NavigationLink { SchedulesView(api: api, server: server) } label: { Label("Zeitpläne", systemImage: "calendar.badge.clock") }.requiresAccess(api, server.id, "schedule.read")
-                NavigationLink { DatabasesView(api: api, server: server) } label: { Label("Datenbanken", systemImage: "externaldrive.connected.to.line.below") }.requiresAccess(api, server.id, "database.read")
-                NavigationLink { ResourcesView(api: api, server: server, kind: .network) } label: { Label("Netzwerk & Ports", systemImage: "network") }.requiresAccess(api, server.id, "allocation.read")
-                NavigationLink { ResourcesView(api: api, server: server, kind: .users) } label: { Label("Mitbenutzer", systemImage: "person.2") }.requiresAccess(api, server.id, "user.read")
-                NavigationLink { StartupView(api: api, server: server) } label: { Label("Startparameter", systemImage: "play.rectangle") }.requiresAccess(api, server.id, "startup.read")
-                NavigationLink { ActivityView(api: api, path: prefix + "/activity") } label: { Label("Aktivitäten", systemImage: "clock.arrow.circlepath") }.requiresAccess(api, server.id, "activity.read")
+            Section {
+                NavigationLink { SuiteHubView(panel: api, server: server, model: suite) } label: { ManageRow(title: "Admin Suite", detail: suite.configured ? "Kopplung & Verbindung · Werkzeuge im Tab „Admin“" : "Plugin koppeln und Admin-Werkzeuge freischalten", symbol: "shield.lefthalf.filled", tint: Color.panelAccent) }.accessibilityIdentifier("adminSuiteHub")
+                if api.isUltraServers || api.demo {
+                    NavigationLink { UltraServersHub(api: api, server: server, live: live) } label: { ManageRow(title: "UltraServers", detail: "Subdomains, Proxy, Installer & Player Manager", symbol: "bolt.horizontal.circle.fill", tint: .yellow) }.accessibilityIdentifier("ultraServersHub")
+                }
+            } header: { Text("Erweiterungen") }
             }
+            if api.amp != nil { Section("AMP") { NavigationLink { AMPManageView(api: api, server: server) } label: { ManageRow(title: "AMP-Instanz", detail: "Einstellungen & Aufgaben", symbol: "server.rack", tint: .orange) } } }
+            if api.amp == nil {
+            Section {
+                NavigationLink { ResourcesView(api: api, server: server, kind: .network) } label: { ManageRow(title: "Netzwerk & Ports", detail: "Allocations, Notizen, primärer Port", symbol: "network", tint: .cyan) }.requiresAccess(api, server.id, "allocation.read")
+                NavigationLink { ResourcesView(api: api, server: server, kind: .users) } label: { ManageRow(title: "Mitbenutzer", detail: "Zugänge und Rechte im Panel", symbol: "person.2.fill", tint: .blue) }.requiresAccess(api, server.id, "user.read")
+                NavigationLink { StartupView(api: api, server: server) } label: { ManageRow(title: "Startparameter", detail: "Variablen & Startbefehl", symbol: "play.rectangle.fill", tint: .green) }.requiresAccess(api, server.id, "startup.read")
+                NavigationLink { ActivityView(api: api, path: prefix + "/activity") } label: { ManageRow(title: "Aktivitäten", detail: "Wer hat wann was geändert", symbol: "clock.arrow.circlepath", tint: .gray) }.requiresAccess(api, server.id, "activity.read")
+            } header: { Text("Server") }
             Section("Einstellungen") {
                 Button("Name & Beschreibung", systemImage: "pencil") { operation = Operation(title: "Server umbenennen", path: prefix + "/settings/rename", fields: [Field(key: "name", label: "Name", value: server.name), Field(key: "description", label: "Beschreibung", value: server.data["description"].string, kind: .multiline)]) }.requiresRequest(api, prefix + "/settings/rename", method: "POST")
                 Button("Docker-Image ändern", systemImage: "shippingbox") { operation = Operation(title: "Docker-Image ändern", detail: "Verwende ein vom Provider für diesen Server freigegebenes Image. Änderungen greifen beim nächsten Start.", path: prefix + "/settings/docker-image", method: "PUT", fields: [Field(key: "docker_image", label: "Docker-Image", value: server.data["docker_image"].string)], destructive: true) }.requiresRequest(api, prefix + "/settings/docker-image", method: "PUT")
@@ -187,5 +186,29 @@ struct ActivityView: View {
             let pages = result["meta"]["pagination"]["total_pages"].int
             more = requested < pages; page = requested + 1
         } catch is CancellationError {} catch { self.error = error.localizedDescription }
+    }
+}
+
+/// 5.27.0: uniform hub row – tinted glass icon, title and one-line explanation (used by every hub list).
+struct ManageRow: View {
+    let title: String
+    var detail: String = ""
+    let symbol: String
+    var tint: Color = .panelAccent
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(.primary)
+                if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

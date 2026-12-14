@@ -286,13 +286,16 @@ struct SuiteToolTile<Destination: View>: View {
     @ViewBuilder let destination: () -> Destination
     var body: some View {
         NavigationLink { destination() } label: {
+            // 5.27.0: same Liquid Glass tile as everywhere else – gradient icon chip, glass surface.
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.title3).foregroundStyle(tint).frame(width: 28)
+                Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 30, height: 30).background(tint.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if badge > 0 { Text(String(badge)).font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2).background(.orange, in: Capsule()).foregroundStyle(.white) }
             }.padding(12).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }.buttonStyle(.plain).accessibilityIdentifier(identifier.isEmpty ? "adminTool-" + title : identifier)
     }
 }

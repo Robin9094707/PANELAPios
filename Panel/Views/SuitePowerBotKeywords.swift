@@ -130,7 +130,7 @@ struct SuitePowerBotKeywordsView: View {
                         Text("Beschreibe, wann PowerBot durchlassen, warnen oder blockieren soll. Leer verwendet die allgemeinen Moderationsregeln.")
                     }
                 }
-                .navigationTitle(draft.id.isEmpty ? "Stichwort hinzufügen" : "Stichwort bearbeiten")
+                .panelScreen().navigationTitle(draft.id.isEmpty ? "Stichwort hinzufügen" : "Stichwort bearbeiten")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() }.disabled(saving) }
                     ToolbarItem(placement: .confirmationAction) {

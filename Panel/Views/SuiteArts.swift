@@ -96,7 +96,7 @@ struct SuiteServerEventsView: View {
                     NavigationLink("Erkannte Befehle") {
                         List(suggestions, id: \.self) { command in
                             Button(command) { chosenCommand = command }.foregroundStyle(chosenCommand == command ? Color.accentColor : Color.primary)
-                        }.navigationTitle("Befehle")
+                        }.panelScreen().navigationTitle("Befehle")
                     }
                     if !chosenCommand.isEmpty {
                         Button("Hinzufügen: " + chosenCommand) {

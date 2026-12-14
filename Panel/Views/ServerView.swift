@@ -51,13 +51,8 @@ struct ServerView: View {
             if suite.configured {
                 Tab("Admin", systemImage: "shield.lefthalf.filled", value: 5) { SuiteAdminCenterView(model: suite, live: live) }
             }
-            Tab("Mehr", systemImage: "ellipsis", value: 4) {
-                List {
-                    NavigationLink("Backups") { AccessBoundary(access: api.access, server: server.id, permission: "backup.read") { if api.amp != nil { AMPBackupsView(api: api, server: server) } else { BackupsView(api: api, server: server) } } }
-                    NavigationLink("Verwalten") { ManageView(api: api, server: server, suite: suite, live: live) }
-                    NavigationLink("Server-Live-Aktivität") { ServerActivitySettings(api: api, server: server, live: live, suite: suite) }
-                }.panelScreen()
-            }
+            // 5.27.0: one hub instead of "Mehr" → "Verwalten" – every server function is listed exactly once.
+            Tab("Verwalten", systemImage: "slider.horizontal.3", value: 4) { ManageView(api: api, server: server, suite: suite, live: live) }
         }.navigationTitle(server.name).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Workspace anpassen", systemImage: "rectangle.3.group") { editLayout = true }.accessibilityIdentifier("editServerLayout") }; ToolbarItem(placement: .topBarTrailing) { Button("Server aktualisieren", systemImage: "arrow.clockwise") { Task { await refreshServer() } } }; ToolbarItem(placement: .topBarTrailing) { powerMenu } }
             .task(id: "\(scenePhase)-\(workspace.isMinecraft(api, server))") {
@@ -116,21 +111,7 @@ struct ServerView: View {
     var commandEntries: [String] { consoleHistory.entries(historyKey) }
     @ViewBuilder func overviewCard(_ card: DashboardCard) -> some View {
         switch card {
-        case .minecraftTools:
-            VStack(alignment: .leading, spacing: 14) {
-                Label("Minecraft-Werkzeuge", systemImage: card.symbol).font(.headline)
-                NavigationLink("Java-Welten & Speicheranalyse") { WorldsView(api: api, server: server) }
-                NavigationLink("Minecraft-Einstellungen") { MinecraftPropertiesView(api: api, server: server) }
-                NavigationLink("Plugins & Updates") { PluginsView(api: api, server: server) }
-                NavigationLink("Mods & Updates") { ModsView(api: api, server: server) }
-            }.frame(maxWidth: .infinity, alignment: .leading).card()
-        case .storageTools:
-            VStack(alignment: .leading, spacing: 14) {
-                Label("Speicher & Sicherung", systemImage: card.symbol).font(.headline)
-                NavigationLink("Dateien") { FilesView(api: api, server: server, root: "/") }
-                if api.amp == nil { NavigationLink("Datenbanken & Scanner") { DatabasesView(api: api, server: server) }; NavigationLink("Backups") { BackupsView(api: api, server: server) } }
-                else { NavigationLink("Backups") { AMPBackupsView(api: api, server: server) } }
-            }.frame(maxWidth: .infinity, alignment: .leading).card()
+        // 5.27.0: Minecraft-/Speicher-Karten entfernt – diese Ziele liegen nur noch im Tab „Verwalten“.
         case .identity: identityCard
         case .combinedHistory: combinedCard
         case .quickActions: quickActionsCard

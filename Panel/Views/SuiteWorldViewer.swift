@@ -49,7 +49,7 @@ struct SuiteWorldViewerView: View {
             Text("Die Suite lädt den offiziellen Minecraft-Client \(textures["version"].string) von Mojang (ca. 30 MB), entnimmt nur die Blocktexturen und löscht die Datei danach. Es gelten die Mojang-Nutzungsbedingungen (EULA).")
         }
         .overlay(alignment: .top) {
-            if let notice { Text(notice).font(.footnote.weight(.semibold)).padding(10).background(.ultraThinMaterial, in: Capsule()).padding(.top, 60).transition(.opacity) }
+            if let notice { Text(notice).font(.footnote.weight(.semibold)).padding(10).glassEffect(.regular, in: Capsule()).padding(.top, 60).transition(.opacity) }
         }
         .task { await load() }
     }

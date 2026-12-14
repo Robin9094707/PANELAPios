@@ -2,12 +2,12 @@
 
 Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Doku sind Deutsch (Plugin-Spielertexte teils DE/EN).
 
-## Aktueller Stand (11.12.2026)
+## Aktueller Stand (14.12.2026)
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.26.0** (Build 70) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.33.0** | `Companion/AdminSuite/` |
+| iOS-App „Simplex Panel“ | **5.27.0** (Build 71) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **10.34.0** | `Companion/AdminSuite/` |
 | Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
@@ -120,6 +120,13 @@ LiteBans ist abgelöst (`litebans-migration.disable-litebans`, Standard an): `Li
 - `HomeTransfer.java` (rein): plant Kopieren/Verschieben zwischen zwei SimplexHomes-`homes.yml` (merge = eigene behalten, Konflikte `_2`; replace). `AccountTransfer.Options` + `playerData`/`homeMode`/`homeTarget`/`homeNames`; ohne die Felder Verhalten wie vorher.
 - SimplexHomes (eigenes Plugin, Quelle 4.1.0-PREMIUM: `PlayerFolderStorage`, Ordner `player-homes/<Name>_<UUID>/homes.yml`, Index `player-homes-index.yml` mit gecachtem `home-count`) liest Homes bei jedem Zugriff neu. Die Suite schreibt unter `synchronized(storage)` über das Transfer-Journal und ruft danach per Reflection `updateHomeCount`. Optionale Methoden in `HomesAdmin.TransferAccess`.
 - Nur Homes geht auch online. App `SuiteAccountTransfer.swift` + `Core/SuiteHomeTransferModel.swift`, Web `account-transfer.js`, Spielmenü in `AccountTransfer.options`.
+
+## 10.34.0 / 5.27.0 – Design & Aufräumen
+
+- App: Tab „Verwalten“ (`ManageView`, Zeilen über `ManageRow`) ersetzt „Mehr“ – einziger Einstieg für Backups, Datenbanken, Zeitpläne, Welten, Plugins, Mods, Minecraft-Einstellungen usw. Keine Querverweise auf diese Ziele aus Unterseiten (Worlds, PluginHub, UltraServersHub). Dashboard-Karten `minecraftTools`/`storageTools` bleiben dekodierbar, werden aber nicht mehr angeboten.
+- Werkzeugfarben je Gruppe: `SuiteTool.tint` (in `SuiteWorkspace.swift`). Kacheln immer Liquid Glass; neue Listen/Formulare immer mit `.panelScreen()`, keine `.background(.xMaterial)`.
+- Ultrabanns: `SuiteToolCatalog.nested(.ultrabans)` bei `ban-center-v1`, Einstieg im Filter-Menü der Bann-Zentrale.
+- Plugin: `MenuStyle.javaName`/`javaLore` (Java-Tooltips), `button` (fette erste Zeile), `body`→`structure` (Überschriften/Aufzählungen), neue Bedrock-Icons. `NativeTextDialogs.title/body/label/multiline` für Paper-Dialoge. `DiscordStyle` = Farbpalette + Fußzeile für alle Bot-Embeds.
 
 ## Zuletzt behoben (10.19.0)
 

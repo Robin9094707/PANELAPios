@@ -18,7 +18,6 @@ struct WorldsView: View {
                 TextField("Ordnerpfad", text: $requestedRoot).autocorrectionDisabled().textInputAutocapitalization(.never)
                 Button("Ordner öffnen") { root = requestedRoot; Task { await load() } }.disabled(busy)
                 NavigationLink { WorldDetailView(api: api, server: server, root: root) } label: { Label("Diesen Ordner analysieren", systemImage: "chart.pie") }
-                NavigationLink { MinecraftPropertiesView(api: api, server: server) } label: { Label("Weltname & Minecraft-Einstellungen", systemImage: "slider.horizontal.3") }
             }
             Section(root) {
                 if busy { ProgressView() }
@@ -76,7 +75,6 @@ struct WorldDetailView: View {
             Section("Verwalten") {
                 NavigationLink { FilesView(api: api, server: server, root: root) } label: { Label("Weltdateien öffnen", systemImage: "folder") }
                 NavigationLink { WorldsView(api: api, server: server, initialRoot: root) } label: { Label("Unterordner durchsuchen", systemImage: "folder.badge.plus") }
-                NavigationLink { if api.amp == nil { BackupsView(api: api, server: server) } else { AMPBackupsView(api: api, server: server) } } label: { Label("Server-Backups", systemImage: "externaldrive") }
             }
         }.panelScreen().navigationTitle((root as NSString).lastPathComponent).errorAlert($error)
             .onDisappear { scanTask?.cancel() }

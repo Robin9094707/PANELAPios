@@ -1394,13 +1394,13 @@ final class PlayerCommunityManager implements Listener {
     ItemStack stack = new ItemStack(m);
     ItemMeta meta = stack.getItemMeta();
     if (meta != null) {
-      meta.setDisplayName(MenuStyle.javaText(name));
+      meta.setDisplayName(MenuStyle.javaName(name));
       List<String> lore = new ArrayList<>();
       for (String line : detail.split("\n")) {
         for (int n = 0; n < line.length(); n += 65)
           lore.add("§7" + line.substring(n, Math.min(line.length(), n + 65)));
       }
-      meta.setLore(lore.stream().map(MenuStyle::javaText).toList());
+      meta.setLore(lore.stream().map(MenuStyle::javaLore).toList());
       stack.setItemMeta(meta);
     }
     return stack;

@@ -136,7 +136,7 @@ enum SuiteToolCatalog {
     static func nested(_ tool: SuiteTool, features: Set<String>, live: Bool) -> Bool {
         switch tool {
         case .lagMap, .spark, .crashes, .console: return features.contains("diagnostics-v1")   // inside Diagnose
-        case .bans: return features.contains("ban-center-v1")                                  // replaced by the Bann-Zentrale
+        case .bans, .ultrabans: return features.contains("ban-center-v1")                      // inside the Bann-Zentrale (5.27.0: Ultrabanns too)
         case .statistics: return !live                                                         // identical to Serverbetrieb without live data
         default: return false
         }

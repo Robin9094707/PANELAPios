@@ -4,6 +4,10 @@ import java.time.Duration;
 import java.util.function.*;
 import org.bukkit.entity.Player;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.event.ClickCallback;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.*;
@@ -15,6 +19,37 @@ final class NativeTextDialogs {
     private static final Map<UUID,UUID> generations=new java.util.concurrent.ConcurrentHashMap<>();
     static boolean active(UUID player) { return generations.containsKey(player); }
 
+    /** 10.34.0: Simplex accent (the app's mint) for dialog headers. */
+    static final TextColor ACCENT = TextColor.color(0x4DE0BD);
+
+    /** 10.34.0: bold accent header – identical on every Paper dialog. */
+    static Component title(String value) {
+        return Component.text(MenuStyle.plain(value == null ? "" : value).strip(), ACCENT, TextDecoration.BOLD);
+    }
+
+    /** 10.34.0: body text with the same structure as Bedrock forms – yellow headings, bullets, normal text. */
+    static Component body(String value) {
+        List<Component> lines = new ArrayList<>();
+        for (String raw : MenuStyle.plain(value == null ? "" : value).split("\n", -1)) {
+            String line = raw.strip();
+            if (!line.isEmpty() && line.endsWith(":") && line.length() <= 48 && !line.contains("://"))
+                lines.add(Component.text(line, NamedTextColor.YELLOW, TextDecoration.BOLD));
+            else if (line.startsWith("- ") || line.startsWith("* "))
+                lines.add(Component.text("• ", NamedTextColor.GRAY).append(Component.text(line.substring(2).strip())));
+            else lines.add(Component.text(raw));
+        }
+        return Component.join(JoinConfiguration.newlines(), lines);
+    }
+
+    /** 10.34.0: destructive buttons are red, everything else keeps the native button colour. */
+    static Component label(String value) {
+        String text = MenuStyle.plain(value == null ? "" : value).strip();
+        return MenuStyle.danger(text) ? Component.text(text, NamedTextColor.RED) : Component.text(text);
+    }
+
+    /** Long or multi-line values get a multi-line field instead of one cramped line. */
+    static boolean multiline(String value) { return value != null && (value.indexOf('\n') >= 0 || value.length() > 80); }
+
     static boolean prompt(SimplexAdminSuite plugin,Player p,String title,String initial,BooleanSupplier allowed,Consumer<String> action){
         if(plugin.isBedrockClient(p))return false;
         try{
@@ -23,8 +58,10 @@ final class NativeTextDialogs {
                 if(!(audience instanceof Player sender)||!sender.getUniqueId().equals(owner)||!generations.remove(owner,generation))return;
                 String value=view.getText("value");plugin.runAdminTask(()->{if(p.isOnline()&&allowed.getAsBoolean()&&value!=null&&value.length()<=4000)action.accept(value);});
             },ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(5)).build());
-            Dialog dialog=Dialog.create(builder->builder.empty().base(DialogBase.builder(Component.text(title)).inputs(List.of(DialogInput.text("value",Component.text(plugin.playerText(p,"Neuer Wert","New value"))).initial(previous.substring(0,Math.min(4000,previous.length()))).maxLength(4000).width(300).build())).build()).type(DialogType.confirmation(
-                ActionButton.builder(Component.text(plugin.playerText(p,"Übernehmen","Apply"))).action(callback).build(),
+            var input=DialogInput.text("value",Component.text(plugin.playerText(p,"Neuer Wert","New value"),NamedTextColor.GRAY)).initial(previous.substring(0,Math.min(4000,previous.length()))).maxLength(4000).width(320);
+            if(multiline(previous))input.multiline(io.papermc.paper.registry.data.dialog.input.TextDialogInput.MultilineOptions.create(12,120));
+            Dialog dialog=Dialog.create(builder->builder.empty().base(DialogBase.builder(title(title)).canCloseWithEscape(true).inputs(List.of(input.build())).build()).type(DialogType.confirmation(
+                ActionButton.builder(Component.text(plugin.playerText(p,"Übernehmen","Apply"),ACCENT)).action(callback).build(),
                 ActionButton.builder(Component.text(plugin.playerText(p,"Abbrechen","Cancel"))).build())));
             p.closeInventory();p.showDialog(dialog);org.bukkit.Bukkit.getScheduler().runTaskLater(plugin,()->generations.remove(owner,generation),6000);return true;
         }catch(LinkageError|RuntimeException unsupported){generations.remove(p.getUniqueId());return false;}
@@ -48,9 +85,9 @@ final class NativeTextDialogs {
                 if (!(audience instanceof Player sender) || sender != player || !generations.remove(owner, generation)) return;
                 plugin.runAdminTask(() -> { if (cancel != null && player.isOnline() && allowed.getAsBoolean()) cancel.run(); });
             }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(2)).build());
-            Dialog dialog = Dialog.create(builder -> builder.empty().base(DialogBase.builder(Component.text(title))
-                .body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(Component.text(detail)))).build())
-                .type(DialogType.confirmation(ActionButton.builder(Component.text(label)).action(callback).build(),
+            Dialog dialog = Dialog.create(builder -> builder.empty().base(DialogBase.builder(title(title)).canCloseWithEscape(true)
+                .body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(body(detail)))).build())
+                .type(DialogType.confirmation(ActionButton.builder(MenuStyle.danger(label) ? label(label) : Component.text(MenuStyle.plain(label), ACCENT)).action(callback).build(),
                     ActionButton.builder(Component.text(plugin.playerText(player, "Schließen", "Close"))).action(dismiss).build())));
             if (player.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) player.closeInventory();
             player.showDialog(dialog);
@@ -90,7 +127,7 @@ final class NativeTextDialogs {
                         }
                     });
                 }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build());
-                var b = ActionButton.builder(Component.text(MenuStyle.plain(c.label()))).width(150).action(click);
+                var b = ActionButton.builder(label(c.label())).width(choices.size() > 4 ? 150 : 240).action(click);
                 String tip = MenuStyle.plain(c.tooltip() == null ? "" : c.tooltip());
                 if (!tip.isBlank()) b.tooltip(Component.text(tip.length() > 300 ? tip.substring(0, 300) + " …" : tip));
                 buttons.add(b.build());
@@ -99,10 +136,10 @@ final class NativeTextDialogs {
                 if (audience == player && generations.remove(owner, generation))
                     plugin.runAdminTask(() -> { if (player.isOnline() && !active(owner)) player.closeDialog(); });
             }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build());
-            var close = ActionButton.builder(Component.text(plugin.playerText(player, "Schließen", "Close"))).width(150).action(dismiss).build();
-            var base = DialogBase.builder(Component.text(MenuStyle.plain(title))).canCloseWithEscape(true)
+            var close = ActionButton.builder(Component.text(plugin.playerText(player, "Schließen", "Close"), NamedTextColor.GRAY)).width(choices.size() > 4 ? 150 : 240).action(dismiss).build();
+            var base = DialogBase.builder(title(title)).canCloseWithEscape(true)
                 .afterAction(DialogBase.DialogAfterAction.WAIT_FOR_RESPONSE);
-            if (detail != null && !detail.isBlank()) base.body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(Component.text(MenuStyle.plain(detail)))));
+            if (detail != null && !detail.isBlank()) base.body(List.of(io.papermc.paper.registry.data.dialog.body.DialogBody.plainMessage(body(detail))));
             Dialog dialog = Dialog.create(builder -> builder.empty().base(base.build())
                     .type(DialogType.multiAction(buttons).columns(choices.size() > 4 ? 2 : 1).exitAction(close).build()));
             if (player.getOpenInventory().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) player.closeInventory();

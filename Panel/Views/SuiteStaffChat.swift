@@ -146,7 +146,7 @@ struct SuiteStaffChatView: View {
         if model.info != .null && !model.info["discord"].bool {
             Label("Kein Discord-Kanal festgelegt. App und Minecraft teilen den Staff-Chat; in den Einstellungen oben rechts verbindest du Discord.", systemImage: "info.circle")
                 .font(.caption).foregroundStyle(.secondary).padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
         }
         if !model.info["lastError"].string.isEmpty { Label(model.info["lastError"].string, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
         if model.items.isEmpty && model.info != .null {
@@ -286,7 +286,7 @@ struct SuiteStaffAttachment: View {
                     }.padding(.horizontal, 12).padding(.vertical, 9).background(Color.panelAccent.opacity(0.14), in: Capsule())
                 }.buttonStyle(.plain).foregroundStyle(Color.panelAccent)
             } else {
-                Button { share() } label: { Label(file["name"].string + " · " + ByteCountFormatter.string(fromByteCount: Int64(file["size"].int), countStyle: .file), systemImage: "doc.fill").font(.subheadline).padding(.horizontal, 12).padding(.vertical, 9).background(.thinMaterial, in: Capsule()) }.buttonStyle(.plain)
+                Button { share() } label: { Label(file["name"].string + " · " + ByteCountFormatter.string(fromByteCount: Int64(file["size"].int), countStyle: .file), systemImage: "doc.fill").font(.subheadline).padding(.horizontal, 12).padding(.vertical, 9).glassEffect(.regular, in: Capsule()) }.buttonStyle(.plain)
             }
         }
         .task(id: id) { if file["image"].bool { await fetch(); if let data { image = UIImage(data: data) } } }

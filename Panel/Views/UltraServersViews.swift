@@ -14,13 +14,9 @@ struct UltraServersHub: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("UltraServers", systemImage: "bolt.horizontal.circle.fill").font(.title2.bold()).foregroundStyle(Color.panelAccent)
-                    Text("Automatische Backups, Player Manager, Subdomains, Reverse Proxy und die Installer deines Hosters – direkt über die Panel-API mit deinem Client-Schlüssel.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Player Manager, Subdomains, Reverse Proxy und die Installer deines Hosters. Backups, Ports, Datenbanken und Minecraft-Einstellungen findest du direkt unter „Verwalten“.").font(.footnote).foregroundStyle(.secondary)
                 }.padding(.vertical, 4)
                 Link(destination: UltraServers.webURL(base: api.base, server: server.id)) { Label("Server im Web-Panel öffnen", systemImage: "safari") }
-            }
-            Section("Backups") {
-                NavigationLink { SystemBackupsView(api: api, server: server) } label: { row("Automatische Backups", "Alle 6 Stunden · ca. 2 Wochen", "clock.arrow.2.circlepath") }
-                NavigationLink { BackupsView(api: api, server: server).navigationTitle("Backups") } label: { row("Manuelle Backups", "Erstellen, schützen, herunterladen", "externaldrive.badge.timemachine") }.requiresAccess(api, server.id, "backup.read")
             }
             Section("Spieler") {
                 NavigationLink { UltraPlayersView(api: api, server: server, live: live) } label: { row("Player Manager", "Online, OPs, Whitelist, Banns, Offline", "person.2.badge.gearshape") }
@@ -28,15 +24,12 @@ struct UltraServersHub: View {
             Section("Netzwerk") {
                 NavigationLink { UltraSubdomainsView(api: api, server: server) } label: { row("Subdomains", "play.deinedomain … ohne Port", "link") }
                 NavigationLink { UltraProxyView(api: api, server: server) } label: { row("Reverse Proxy", "Domain mit SSL für Web-Plugins (Dynmap, BlueMap …)", "arrow.triangle.branch") }
-                NavigationLink { ResourcesView(api: api, server: server, kind: .network) } label: { row("Ports & Allocations", "Ports hinzufügen, Notizen, primärer Port", "network") }.requiresAccess(api, server.id, "allocation.read")
             }
             Section("Software") {
                 NavigationLink { UltraCatalogView(api: api, server: server, kind: .plugins) } label: { row("Plugin-Installer", "Plugins suchen und mit einer Version installieren", "puzzlepiece.extension") }
                 NavigationLink { UltraCatalogView(api: api, server: server, kind: .modpacks) } label: { row("Modpacks", "Modpack suchen und installieren", "shippingbox.fill") }
-                NavigationLink { MinecraftPropertiesView(api: api, server: server) } label: { row("Config-Editor", "server.properties mit Schaltern bearbeiten", "slider.horizontal.3") }.requiresAccess(api, server.id, "file.read-content")
             }
             Section("Datenbanken") {
-                NavigationLink { ResourcesView(api: api, server: server, kind: .databases) } label: { row("MySQL-Datenbanken", "Erstellen, Zugangsdaten, Passwort erneuern", "externaldrive.connected.to.line.below") }.requiresAccess(api, server.id, "database.read")
                 Button { importDatabase() } label: { row("Datenbank importieren", "Von einem anderen Host übernehmen", "square.and.arrow.down.on.square") }.requiresAccess(api, server.id, "database.create")
             }
             Section {
@@ -53,7 +46,7 @@ struct UltraServersHub: View {
             .sheet(item: $operation) { OperationSheet(api: api, operation: $0) }
     }
     func row(_ title: String, _ detail: String, _ symbol: String) -> some View {
-        Label { VStack(alignment: .leading, spacing: 2) { Text(title); Text(detail).font(.caption).foregroundStyle(.secondary) } } icon: { Image(systemName: symbol).foregroundStyle(Color.panelAccent) }
+        ManageRow(title: title, detail: detail, symbol: symbol, tint: .yellow)
     }
     func web(_ title: String, _ symbol: String) -> some View {
         Link(destination: UltraServers.webURL(base: api.base, server: server.id)) { HStack { Label(title, systemImage: symbol); Spacer(); Image(systemName: "arrow.up.right.square").foregroundStyle(.secondary) } }

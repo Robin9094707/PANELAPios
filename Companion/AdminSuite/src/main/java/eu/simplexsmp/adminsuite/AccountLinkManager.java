@@ -83,7 +83,7 @@ final class AccountLinkManager implements Listener {
         inv.setItem(11,item(Material.LIME_DYE,german?"§cEntknüpfen":"§cUnlink",warning));
         inv.setItem(15,item(Material.BARRIER,german?"§aAbbrechen":"§aCancel",l.name()));LiveMenus.show(p,inv);
     }
-    private static ItemStack item(Material material,String title,String detail){ItemStack i=new ItemStack(material);var m=i.getItemMeta();m.setDisplayName(MenuStyle.javaText(title));m.setLore(List.of(MenuStyle.javaText(detail)));i.setItemMeta(m);return i;}
+    private static ItemStack item(Material material,String title,String detail){ItemStack i=new ItemStack(material);var m=i.getItemMeta();m.setDisplayName(MenuStyle.javaName(title));m.setLore(List.of(MenuStyle.javaLore(detail)));i.setItemMeta(m);return i;}
     private void unlink(Player p,AccountLinks.Link l,boolean administrative){
         if(administrative?!admin(p):!p.getUniqueId().equals(l.minecraft()))return;
         submit(()->{try{boolean changed=store.unlink(l.minecraft(),l.discord());plugin.runAdminTask(()->{plugin.suiteAudit(p.getName(),"Discord entknüpft",l.name()+" / "+l.discord());if(p.isOnline())p.sendMessage(changed?(administrative?"§aVerknüpfung entfernt.":text(p,"§aDein Discord-Konto wurde entknüpft.","§aYour Discord account has been unlinked.")):text(p,"§eVerknüpfung bereits geändert; kein Konto entfernt.","§eLink changed already; no account was removed."));if(administrative&&p.isOnline())openAdmin(p);});}catch(Exception e){plugin.runAdminTask(()->p.sendMessage(text(p,"§cEntknüpfung konnte nicht gespeichert werden. Bitte das Team informieren.","§cCould not save unlink. Please contact staff.")));}});

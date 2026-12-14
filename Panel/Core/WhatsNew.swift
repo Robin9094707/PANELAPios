@@ -18,6 +18,12 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.27.0", title: "Alles an einem Ort", summary: "Ein Design für jede Seite und jeder Menüpunkt nur noch einmal.", items: [
+            .init(symbol: "slider.horizontal.3", title: "Tab „Verwalten“", detail: "Backups, Datenbanken, Zeitpläne, Welten, Plugins und Einstellungen direkt in einem Tab – ohne Umweg über „Mehr“."),
+            .init(symbol: "square.grid.2x2", title: "Farbige Werkzeuggruppen", detail: "Jede Gruppe im Admin-Verzeichnis hat eine eigene Farbe und Kacheln im Liquid-Glass-Stil."),
+            .init(symbol: "sparkles", title: "Einheitlich bis zur letzten Seite", detail: "Auch Formulare, Editoren und Unterseiten nutzen jetzt denselben Glas-Hintergrund."),
+            .init(symbol: "gamecontroller", title: "Neue Menüs im Spiel", detail: "Admin Suite 10.34.0 bringt überarbeitete Bedrock-, Java- und Paper-Menüs sowie einheitliche Discord-Meldungen.")
+        ]),
         WhatsNewRelease(version: "5.26.0", title: "Simplex Backups", summary: "Sicherungen direkt in der Admin Suite verwalten.", items: [
             .init(symbol: "externaldrive", title: "Sicherungen", detail: "Zeitplan einrichten, Drive verbinden und Sicherungen prüfen oder wiederherstellen."),
             .init(symbol: "scissors", title: "Offline-Trim", detail: "Mit SimplexStart werden Regionen vor dem Start von Paper bearbeitet.")

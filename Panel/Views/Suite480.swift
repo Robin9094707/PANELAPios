@@ -259,7 +259,7 @@ struct AdPostPromptView: View {
                 }
                 Section { Toggle("Vor dem Öffnen fragen", isOn: $inbox.askOnOpen) } footer: { Text("Aus: Ein Tipp auf die Bark-Mitteilung kopiert sofort und öffnet den Ort.") }
             }
-            .navigationTitle("Werbung fällig").navigationBarTitleDisplayMode(.inline)
+            .panelScreen().navigationTitle("Werbung fällig").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
             .overlay { if inbox.busy { ProgressView() } }
         }
@@ -640,7 +640,7 @@ struct SuiteAdHubPlaceEditor: View {
                     Section("So sieht es aus") { AdHubPreview(text: text["content"].string, format: text["format"].string, platform: effectivePlatform, name: name).listRowInsets(EdgeInsets()) }
                 }
             }
-            .navigationTitle(place == nil ? "Werbe-Ort hinzufügen" : "Werbe-Ort").navigationBarTitleDisplayMode(.inline)
+            .panelScreen().navigationTitle(place == nil ? "Werbe-Ort hinzufügen" : "Werbe-Ort").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button { Task { await save() } } label: { if busy { ProgressView() } else { Text("Speichern").bold() } }.disabled(busy || link.isEmpty || textId.isEmpty) }
@@ -709,7 +709,7 @@ struct SuiteAdHubTextEditor: View {
                 } footer: { Text("Platzhalter {online}, {max} und {date} werden beim Kopieren mit echten Werten gefüllt.") }
                 Section { Button { Clipboard.copy(content) } label: { Label("Text kopieren", systemImage: "doc.on.doc") } }
             }
-            .navigationTitle(text == nil ? "Neuer Werbetext" : "Werbetext").navigationBarTitleDisplayMode(.inline)
+            .panelScreen().navigationTitle(text == nil ? "Neuer Werbetext" : "Werbetext").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button { Task { await save() } } label: { if busy { ProgressView() } else { Text("Speichern").bold() } }.disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty || content.isEmpty) }

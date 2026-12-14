@@ -198,7 +198,7 @@ private struct SuiteHomeEditor: View {
             }
         }
         .disabled(busy)
-        .navigationTitle(row["name"].string)
+        .panelScreen().navigationTitle(row["name"].string)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
         .onAppear {
             if fields.isEmpty {

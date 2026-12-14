@@ -152,7 +152,7 @@ struct SuiteAIAssistantView: View {
                     }
                     if !pending.isEmpty { bubble(pending, mine: true, at: .null).transition(.move(edge: .bottom).combined(with: .opacity)) }
                     if busy && !pending.isEmpty { SuiteTypingBubble().transition(.opacity) }
-                    if result != .null { answer.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16)) }
+                    if result != .null { answer.padding(12).frame(maxWidth: .infinity, alignment: .leading).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16)) }
                     Color.clear.frame(height: 1).id("assistant-bottom")
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
@@ -182,7 +182,7 @@ struct SuiteAIAssistantView: View {
         .sheet(isPresented: $showOwner) {
             NavigationStack {
                 List { ownerControls }
-                    .navigationTitle("Freigaben & Limits")
+                    .panelScreen().navigationTitle("Freigaben & Limits")
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fertig") { showOwner = false } } }
             }
         }

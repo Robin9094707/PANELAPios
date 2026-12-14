@@ -518,7 +518,7 @@ struct SuiteStaffTasksView: View {
                         TextField("Titel", text: $title)
                         TextField("Details", text: $details, axis: .vertical).lineLimit(2...5)
                         Picker("Priorität", selection: $priority) { ForEach(["LOW", "NORMAL", "HIGH", "URGENT"], id: \.self) { Text(priorityTitle($0)).tag($0) } }
-                    }.navigationTitle("Neue Aufgabe").navigationBarTitleDisplayMode(.inline)
+                    }.panelScreen().navigationTitle("Neue Aufgabe").navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { adding = false } }
                             ToolbarItem(placement: .confirmationAction) { Button("Erstellen") { Task { if await runner.run("tasks.update", ["operation": .string("create"), "title": .string(title), "details": .string(details), "priority": .string(priority)]) != nil { title = ""; details = ""; adding = false; await load() } } }.disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || runner.busy) }

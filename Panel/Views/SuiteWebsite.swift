@@ -469,7 +469,7 @@ struct SuiteWebsiteBlockPicker: View {
                     .padding(.vertical, 2)
                 }
             }
-            .navigationTitle("Baustein hinzufügen")
+            .panelScreen().navigationTitle("Baustein hinzufügen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }
@@ -561,7 +561,7 @@ struct SuiteWebsiteAISheet: View {
                     }
                 }
             }
-            .navigationTitle(html ? "HTML mit KI" : "Text mit KI")
+            .panelScreen().navigationTitle(html ? "HTML mit KI" : "Text mit KI")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
@@ -1122,7 +1122,7 @@ struct SuiteWebsitePreviewSheet: View {
                         } else if let error {
                             ContentUnavailableView("Vorschau fehlgeschlagen", systemImage: "exclamationmark.triangle", description: Text(error))
                         }
-                        if loading { ProgressView().padding(12).background(.ultraThinMaterial, in: Capsule()).padding(.top, 12) }
+                        if loading { ProgressView().padding(12).glassEffect(.regular, in: Capsule()).padding(.top, 12) }
                     }
                     .frame(width: geometry.size.width, height: geometry.size.height)
                 }

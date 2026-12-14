@@ -338,7 +338,7 @@ final class PanelUITests: XCTestCase {
         capture("29-Java-Weltspeicher")
         selectTab("Übersicht")
         app.buttons["editServerLayout"].tap()
-        let tools = app.buttons["add-card-minecraftTools"]
+        let tools = app.buttons["add-card-health"]
         for _ in 0..<8 { if tools.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(tools.waitForExistence(timeout: 10)); tools.tap()
         capture("30-Workspace-Karten")

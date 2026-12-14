@@ -105,11 +105,16 @@ struct SuiteToolDirectoryView: View {
     @ViewBuilder func toolGroup(_ title: String, tools: [SuiteTool], pinned: Bool = false) -> some View {
         if !tools.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text(title).font(.headline)
+                HStack(spacing: 8) {
+                    Circle().fill(pinned ? Color.orange : (tools.first?.tint ?? .panelAccent)).frame(width: 8, height: 8)
+                    Text(title).font(.headline)
+                    Spacer()
+                    Text("\(tools.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }.accessibilityElement(children: .combine)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                     ForEach(tools) { tool in
                         if editingPins { pinTile(tool, pinned: pinned) } else {
-                        SuiteToolTile(title: tool.title, symbol: tool.symbol, tint: tool == .advertising ? .orange : Color.panelAccent, badge: badges[tool] ?? 0, identifier: "suiteTool-" + tool.id) {
+                        SuiteToolTile(title: tool.title, symbol: tool.symbol, tint: tool.tint, badge: badges[tool] ?? 0, identifier: "suiteTool-" + tool.id) {
                             SuiteToolDestination(suite: suite, tool: tool, actions: actions, panel: panel, server: server, live: live)
                         }.contextMenu {
                             Button(SuiteToolPins.isPinned(favorites, tool.rawValue) ? "Lösen" : "Anheften", systemImage: "pin") { toggle(tool) }
@@ -128,7 +133,8 @@ struct SuiteToolDirectoryView: View {
         HStack(spacing: 8) {
             Button { toggle(tool) } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: tool.symbol).font(.title3).foregroundStyle(Color.panelAccent).frame(width: 28)
+                    Image(systemName: tool.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: 30, height: 30).background(tool.tint.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     Text(tool.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     Image(systemName: isPinned ? "pin.fill" : "pin").foregroundStyle(isPinned ? .orange : .secondary)
@@ -181,7 +187,7 @@ struct SuiteToolDestination: View {
             case .automations: SuiteAutomationsView(suite: suite)
             case .quickCenter: SuiteQuickCenterEditor(record: suite.connection)
             case .chatSilence: SuiteChatSilenceView(suite: suite)
-            case .banCenter: SuiteBanCenterView(suite: suite)
+            case .banCenter: SuiteBanCenterView(suite: suite, actions: actions)
             case .communityTools: SuiteCommunityToolsView(suite: suite)
             case .accountTransfer: SuiteAccountTransferView(suite: suite)
             case .serverUpdater: SuiteServerUpdaterView(suite: suite)
@@ -448,5 +454,20 @@ struct SuiteStandalonePlayersView: View {
                 do { try await Task.sleep(for: .milliseconds(250)); rows = try await suite.data("players", query: ["q": query, "limit": "50"])["items"].array }
                 catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } }
             }.errorAlert($error)
+    }
+}
+
+/// 5.27.0: one colour per directory group, so every tile, pin and search result is recognisable at a glance.
+extension SuiteTool {
+    var tint: Color {
+        switch group {
+        case "Übersicht & Verläufe": return .blue
+        case "Spieler & Rechte": return .green
+        case "Moderation & PowerBot": return .red
+        case "Kommunikation & Studio": return .purple
+        case "Server & Diagnose": return .orange
+        case "Einstellungen & Zugänge": return .gray
+        default: return .panelAccent
+        }
     }
 }

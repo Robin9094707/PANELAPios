@@ -56,8 +56,10 @@ enum DashboardCard: String, Codable, CaseIterable, Identifiable {
         case .shortcuts: return "terminal"
         }
     }
+    /// 5.27.0: `minecraftTools` and `storageTools` stay decodable for saved layouts but are no longer offered –
+    /// their links live only in „Verwalten“.
     static func available(_ scope: DashboardScope) -> [Self] {
-        scope == .home ? [.welcome, .quickMenu, .suitePulse, .folders, .servers, .fleet, .favorites, .account, .transfers] : [.identity, .quickActions, .players, .resources, .combinedHistory, .cpuHistory, .network, .health, .memoryHistory, .shortcuts, .minecraftTools, .storageTools]
+        scope == .home ? [.welcome, .quickMenu, .suitePulse, .folders, .servers, .fleet, .favorites, .account, .transfers] : [.identity, .quickActions, .players, .resources, .combinedHistory, .cpuHistory, .network, .health, .memoryHistory, .shortcuts]
     }
     static func defaults(_ scope: DashboardScope) -> [Self] {
         scope == .home ? [.welcome, .quickMenu, .suitePulse, .folders, .servers] : [.identity, .players, .resources, .combinedHistory, .cpuHistory, .network]

@@ -383,7 +383,7 @@ struct SuiteBarkSettingsView: View {
             }
             Text("Wiederholungen lassen sich in der Ereignisglocke bestätigen. Bark und iOS können die Zustellung begrenzen.")
                 .font(.footnote).foregroundStyle(.secondary)
-        }.navigationTitle(event.1)
+        }.panelScreen().navigationTitle(event.1)
     }
 
     private func load() async {

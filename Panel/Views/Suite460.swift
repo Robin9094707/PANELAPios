@@ -420,7 +420,7 @@ struct SuiteStudioPresetCard: View {
             }
             .frame(width: 150, alignment: .leading)
             .padding(10)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Color.panelAccent : Color.clear, lineWidth: 2) }
         }
         .buttonStyle(.plain)

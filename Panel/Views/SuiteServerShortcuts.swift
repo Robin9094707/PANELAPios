@@ -44,7 +44,7 @@ struct SuiteServerShortcuts: View {
                 Button("Schnellzugriffe auswählen") { editing = true }
             }
             if !preferences.actions(for: record.id).isEmpty { SuiteQuickCenterRow(record: record) }
-        }.padding(preferences.compact(record.id) ? 10 : 16).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        }.padding(preferences.compact(record.id) ? 10 : 16).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
     }
     func serverHeader(_ record: SuiteConnection) -> some View {
         let title = preferences.name(record, store: store)

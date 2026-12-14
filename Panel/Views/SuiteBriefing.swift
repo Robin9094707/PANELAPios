@@ -89,7 +89,7 @@ struct SuiteBriefingCard: View {
                 }
                 Spacer(minLength: 0)
                 notificationButton
-                Button { store.dismiss(suite.connection.id) } label: { Image(systemName: "xmark").font(.caption.bold()).padding(8).background(.thinMaterial, in: Circle()) }
+                Button { store.dismiss(suite.connection.id) } label: { Image(systemName: "xmark").font(.caption.bold()).padding(8).glassEffect(.regular, in: Circle()) }
                     .buttonStyle(.plain).accessibilityLabel("Rückblick ausblenden")
             }
             Text(SuiteBriefingModel.headline(pending.data, sections: sections)).font(.subheadline.weight(.medium))
@@ -115,7 +115,7 @@ struct SuiteBriefingCard: View {
 
     @ViewBuilder private var notificationButton: some View {
         let tool: SuiteTool = suite.can("action.notifications.update") && suite.features.contains("events-v1") ? .bark : .events
-        link(tool) { Image(systemName: "bell.badge.fill").font(.caption.bold()).foregroundStyle(Color.panelAccent).padding(8).background(.thinMaterial, in: Circle()) }
+        link(tool) { Image(systemName: "bell.badge.fill").font(.caption.bold()).foregroundStyle(Color.panelAccent).padding(8).glassEffect(.regular, in: Circle()) }
             .accessibilityLabel("Benachrichtigungen der Admin Suite")
     }
 

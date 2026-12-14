@@ -1025,8 +1025,8 @@ final class DiscordBotManager {
             mapOf("name", "Nachricht / Versuch", "value", escapeMassMentions(escapeMarkdown(cleanMultiline(message.isBlank() ? "—" : message, 1000))), "inline", false),
             mapOf("name", "Zeitpunkt", "value", "<t:" + seconds + ":F> • <t:" + seconds + ":R>", "inline", false));
         Map<String,Object> embed = mapOf("title", type.equals("ai") ? "🤖 KI-Moderationsprotokoll" : "👻 Ghost-Bann-Protokoll", "fields", fields,
-            "color", type.equals("ai") ? 0xFEE75C : 0x9B59B6, "timestamp", java.time.Instant.ofEpochMilli(timestamp).toString(),
-            "footer", mapOf("text", plugin.brandName()+" " + plugin.getDescription().getVersion() + " • Privates Moderationsprotokoll"));
+            "color", type.equals("ai") ? DiscordStyle.AI : DiscordStyle.WARNING, "timestamp", java.time.Instant.ofEpochMilli(timestamp).toString(),
+            "footer", DiscordStyle.footerMap(plugin, "Privates Moderationsprotokoll"));
         if (!running.get()) return;
         synchronized (moderationQueue) {
             if (moderationQueue.size() >= 200) { droppedModerationLogs.incrementAndGet(); return; }
@@ -1044,7 +1044,7 @@ final class DiscordBotManager {
             mapOf("name","Ziel","value",escapeMassMentions(cleanText(target,80)),"inline",true),
             mapOf("name","Aktion / Änderung","value",escapeMassMentions(escapeMarkdown(cleanMultiline(action+"\n"+detail,1000))),"inline",false),
             mapOf("name","Zeitpunkt","value","<t:"+(timestamp/1000)+":F> • <t:"+(timestamp/1000)+":R>","inline",false));
-        var embed=mapOf("title",ModerationControl.logLabel(type),"fields",fields,"color",0x5865F2,"timestamp",java.time.Instant.ofEpochMilli(timestamp).toString());
+        var embed=mapOf("title",ModerationControl.logLabel(type),"fields",fields,"color",DiscordStyle.INFO,"timestamp",java.time.Instant.ofEpochMilli(timestamp).toString(),"footer",DiscordStyle.footerMap(plugin,"Moderationsprotokoll"));
         synchronized(moderationQueue){if(moderationQueue.size()>=200){droppedModerationLogs.incrementAndGet();return;}moderationQueue.addLast(new ModerationEnvelope(channel,Json.stringify(mapOf("embeds",List.of(embed),"allowed_mentions",mapOf("parse",List.of()))),0));}
     }
     // Called only from the App API worker; all network requests are bounded.
@@ -1261,8 +1261,8 @@ final class DiscordBotManager {
         if (channel.isBlank()) return;
         String role = plugin.getConfig().getString("discord-bot.alerts.role-id", "").replaceAll("[^0-9]", "");
         String content = role.isBlank() ? "" : "<@&" + role + ">";
-        Map<String, Object> embed = mapOf("title", "🚨 " + cleanText(title, 240), "description", truncate(escapeMassMentions(cleanMultiline(description, 3800)), 4000), "color", 0xED4245,
-                "footer", mapOf("text", "Simplex SMP • Security alert"));
+        Map<String, Object> embed = mapOf("title", "🚨 " + cleanText(title, 240), "description", truncate(escapeMassMentions(cleanMultiline(description, 3800)), 4000), "color", DiscordStyle.DANGER,
+                "timestamp", DiscordStyle.now(), "footer", DiscordStyle.footerMap(plugin, "Sicherheitswarnung"));
         Map<String, Object> allowed = role.isBlank() ? mapOf("parse", List.of()) : mapOf("parse", List.of(), "roles", List.of(role));
         Map<String, Object> body = mapOf("content", content, "embeds", List.of(embed), "allowed_mentions", allowed);
         request("POST", "/channels/" + channel + "/messages", Json.stringify(body));
@@ -1287,10 +1287,10 @@ final class DiscordBotManager {
         Map<String, Object> embed = mapOf(
                 "title", detection.blocked() ? "🛡️ VPN-/Proxy-Verbindung blockiert" : "⚠️ Auffällige VPN-Prüfung",
                 "description", "**Entscheidung:** " + vpnDecisionGerman(detection.decision()),
-                "color", detection.blocked() ? 0xED4245 : 0xFEE75C,
+                "color", detection.blocked() ? DiscordStyle.DANGER : DiscordStyle.WARNING,
                 "fields", fields,
                 "timestamp", java.time.Instant.ofEpochMilli(detection.timestamp()).toString(),
-                "footer", mapOf("text", plugin.brandName()+" " + plugin.getDescription().getVersion() + " • VPN-Protokoll"));
+                "footer", DiscordStyle.footerMap(plugin, "VPN-Protokoll"));
         String role = plugin.getConfig().getString("discord-bot.vpn-log.role-id", "").replaceAll("[^0-9]", "");
         String mention = detection.blocked() && !role.isBlank() ? "<@&" + role + ">" : "";
         Map<String, Object> allowed = mention.isBlank() ? mapOf("parse", List.of()) : mapOf("parse", List.of(), "roles", List.of(role));
@@ -2131,7 +2131,7 @@ final class DiscordBotManager {
         Map<String, Object> embed = mapOf("title", "Kritische Admin-Aktion bestätigen",
                 "description", truncate(adminController.confirmationSummary(adminRequest)
                         + "\n\nNur **" + cleanText(actor.name, 80) + "** kann diese Einmal-Bestätigung innerhalb von " + seconds + " Sekunden verwenden.", 4000),
-                "color", 0xFEE75C, "footer", mapOf("text", plugin.brandName()+" " + plugin.getDescription().getVersion() + " • Account-bound confirmation"));
+                "color", DiscordStyle.WARNING, "timestamp", DiscordStyle.now(), "footer", DiscordStyle.footerMap(plugin, "Kontogebundene Bestätigung"));
         List<Object> buttons = List.of(mapOf("type", 2, "style", 4, "label", "Verbindlich ausführen", "custom_id", "sas:confirm:" + nonce, "emoji", mapOf("name", "✅")),
                 mapOf("type", 2, "style", 2, "label", "Abbrechen", "custom_id", "sas:cancel:" + nonce, "emoji", mapOf("name", "✖️")));
         Map<String, Object> data = mapOf("embeds", List.of(embed), "components", List.of(mapOf("type", 1, "components", buttons)),
@@ -2305,7 +2305,7 @@ final class DiscordBotManager {
         List<Map<String, Object>> components = sanitizeComponents(reply.components);
         Map<String, Object> embed = mapOf("title", truncate(plugin.brandText(reply.title), 256),
                 "description", truncate(escapeMassMentions(reply.description), 4000), "color", reply.color,
-                "footer", mapOf("text", plugin.brandName()+" " + plugin.getDescription().getVersion() + " • Native Discord administration"));
+                "timestamp", DiscordStyle.now(), "footer", DiscordStyle.footerMap(plugin, "Discord-Administration"));
         Map<String, Object> data = mapOf("embeds", List.of(embed), "components", components,
                 "allowed_mentions", mapOf("parse", List.of()));
         if (ephemeral) data.put("flags", 64);
@@ -2371,7 +2371,7 @@ final class DiscordBotManager {
         if (channelId.isBlank()) return;
         Map<String, Object> embed = mapOf("title", title, "description", truncate(description, 4000), "color", color,
                 "timestamp", java.time.Instant.now().toString(),
-                "footer", mapOf("text", "Simplex SMP • Simplex Admin Suite " + plugin.getDescription().getVersion() + ""));
+                "footer", DiscordStyle.footerMap(plugin, "Admin Suite"));
         Map<String, Object> body = mapOf("embeds", List.of(embed), "allowed_mentions", mapOf("parse", List.of()));
         DiscordPlayerRelay relay = playerRelay;
         if (relay != null && channelId.equals(relayChannelId())) relay.bot(body);
