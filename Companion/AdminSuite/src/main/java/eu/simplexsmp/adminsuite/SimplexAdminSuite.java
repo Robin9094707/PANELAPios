@@ -273,6 +273,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     SmartAntiLag antiLag;
     /** 10.28.0 */
     JoinShield joinShield;
+    ClientGuard clientGuard;
     LiveMode liveMode;
     CommandVisibility commandVisibility;
     WorldViewer worldViewer;
@@ -567,6 +568,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         register("simplexlive");
         try { joinShield = new JoinShield(this); Bukkit.getPluginManager().registerEvents(joinShield, this); joinShield.start(); }
         catch (Exception error) { joinShield = null; getLogger().warning("Beitrittsschutz konnte nicht geladen werden: " + error.getMessage()); }
+        try { clientGuard = new ClientGuard(this); Bukkit.getPluginManager().registerEvents(clientGuard, this); clientGuard.start(); }
+        catch (Exception error) { clientGuard = null; getLogger().warning("Client-Schutz konnte nicht geladen werden: " + error.getMessage()); }
         try { liveMode = new LiveMode(this); Bukkit.getPluginManager().registerEvents(liveMode, this); liveMode.start(); }
         catch (Exception error) { liveMode = null; getLogger().warning("Live-Modus konnte nicht geladen werden: " + error.getMessage()); }
         try { commandVisibility = new CommandVisibility(this); Bukkit.getPluginManager().registerEvents(commandVisibility, this); commandVisibility.start(); }
@@ -593,6 +596,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (appApi != null) appApi.stop();
         structures.stop();
         if (joinShield != null) joinShield.stop();
+        if (clientGuard != null) clientGuard.stop();
         if (liveMode != null) liveMode.stop();
         if (worldViewer != null) worldViewer.stop();
         if (website != null) website.stop();
@@ -882,6 +886,10 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (antiSpam == null) { sender.sendMessage(prefix() + "Anti-Spam nicht geladen."); return true; }
             antiSpam.command(sender, Arrays.copyOfRange(args, 1, args.length));
             return true;
+        }
+        if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "vanilla", "vanillapflicht", "clientguard", "clientschutz")) {
+            if (clientGuard == null) { sender.sendMessage(prefix() + "Client-Schutz nicht geladen."); return true; }
+            return clientGuard.command(sender, Arrays.copyOfRange(args, 1, args.length));
         }
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && is(args[0], "notfallbann", "emergencyban", "botwelle", "joinshield", "beitrittsschutz")) {
             if (joinShield == null) { sender.sendMessage(prefix() + "Beitrittsschutz nicht geladen."); return true; }
@@ -1990,6 +1998,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if(root.equals("simplexlive")) return liveMode == null || !(sender instanceof Player lp) || !liveMode.allowed(lp) ? List.of() : liveMode.complete(args);
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length==2&&is(args[0],"linkfilter","linktest"))return has(sender,"simplexadminsuite.antispam")?filter(List.of("status","test"),args[1]):List.of();
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"website","webseite","homepage"))return website==null||!has(sender,"simplexadminsuite.website")?List.of():website.complete(Arrays.copyOfRange(args,1,args.length));
+        if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"vanilla","vanillapflicht","clientguard","clientschutz"))return clientGuard==null||!has(sender,ClientGuard.PERMISSION)?List.of():clientGuard.complete(Arrays.copyOfRange(args,1,args.length));
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"notfallbann","emergencyban","botwelle","joinshield","beitrittsschutz"))return joinShield==null||!has(sender,"simplexadminsuite.joinshield")?List.of():joinShield.complete(Arrays.copyOfRange(args,1,args.length));
         if((root.equals("sas")||root.equals("simplexadmin"))&&args.length>1&&is(args[0],"live"))return liveMode==null||!(sender instanceof Player lp2)||!liveMode.allowed(lp2)?List.of():liveMode.complete(Arrays.copyOfRange(args,1,args.length));
         if(root.equals("simplexprofile")) return args.length==1?filter(List.of("settings","history","stats","feedback"),args[0]):List.of();
@@ -2033,7 +2042,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (!has(sender, "simplexadminsuite.admin")) return Collections.emptyList();
         if (moderationControl != null) { List<String> suggestions = moderationControl.complete(sender, args); if (suggestions != null) return suggestions; }
         if (args.length >= 1 && args[0].equalsIgnoreCase("app")) return args.length == 2 ? filter(Arrays.asList("status", "enable", "disable", "reload", "create", "user", "users", "setup", "keys", "revoke", "domain", "address", "fingerprint", "owner-reset", "user-reset", "owner-transfer", "unlock", "recovery", "rename", "user-enable", "user-disable", "user-logout", "public-name"), args[1]) : Collections.emptyList();
-        if (args.length == 1) return filter(Arrays.asList("backups", "notfallbann", "linkfilter", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
+        if (args.length == 1) return filter(Arrays.asList("backups", "notfallbann", "vanilla", "linkfilter", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2 && Set.of("adminrights","checkban","checkmute","xraybait").contains(sub)) return filter(database.names(), args[1]);
         if (args.length == 2 && sub.equals("watch")) {

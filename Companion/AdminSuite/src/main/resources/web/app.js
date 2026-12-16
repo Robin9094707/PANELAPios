@@ -39,6 +39,7 @@
       { id: "worlds", label: "Welten", icon: "globe", perm: "data.worlds" },
       { id: "world", label: "Weltansicht (Karte & 3D)", icon: "map", perm: "data.world-viewer", feature: "world-viewer-v1", keywords: "Karte Map 3D Welt begehen Spielerpositionen live Texturen" },
       { id: "join-shield", label: "Notfallbann & IP-Limit", icon: "shield", perm: "data.join-shield", feature: "join-shield-v1", keywords: "Bot Botwelle Notfall IP Limit Scan Beitritt Schutz" },
+      { id: "client-guard", label: "Client-Schutz & Vanilla-Pflicht", icon: "shieldCheck", perm: "data.client-guard", feature: "client-guard-v1", keywords: "Meteor Wurst Cheat Hack Mods Fabric Forge Vanilla Pflicht Brand Kanal Voice Chat Fingerabdruck Probe" },
       { id: "live-mode", label: "Live-Modus", icon: "bellOff", perm: null, feature: "live-mode-v1", keywords: "Stream Streamer Aufnahme stumm Tickets Staff" },
       { id: "backups", label: "Simplex Backups", icon: "download", full: true, owner: true, mainAdmin: true, feature: "simplex-backups-v1", keywords: "Google Drive sichern wiederherstellen Zeitplan" },
       { id: "world-trim", label: "Welten-Trimmer", icon: "scissors", perm: "data.world-trim", feature: "world-trim-v1" },

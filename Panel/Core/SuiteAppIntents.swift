@@ -8,6 +8,7 @@ enum SuiteShortcutTool: String, AppEnum {
     case worldViewer, joinShield, liveMode
     case website
     case antiSpam
+    case clientGuard
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Admin-Werkzeug"
     static var caseDisplayRepresentations: [Self: DisplayRepresentation] = [
         .overview: "Admin Suite", .advertising: "Werbe-Zentrale", .tickets: "Tickets",
@@ -21,7 +22,8 @@ enum SuiteShortcutTool: String, AppEnum {
         .serverUpdater: "Server-Updater", .antiLag: "Smart Anti-Lag",
         .worldViewer: "Weltansicht", .joinShield: "Notfallbann & IP-Limit", .liveMode: "Live-Modus",
         .website: "Website",
-        .antiSpam: "Anti-Spam & Link-Filter"
+        .antiSpam: "Anti-Spam & Link-Filter",
+        .clientGuard: "Client-Schutz & Vanilla-Pflicht"
     ]
 }
 

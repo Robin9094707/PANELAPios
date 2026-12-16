@@ -1,4 +1,4 @@
-/* Simplex Panel Web 10.28.0 – Beitrittsschutz (IP-Limit, Notfall-Scan, Notfallbann), Live-Modus und Befehls-Sichtbarkeit. */
+/* Simplex Panel Web 10.35.0 – Beitrittsschutz (IP-Limit, Notfall-Scan, Notfallbann), Client-Schutz & Vanilla-Pflicht, Live-Modus und Befehls-Sichtbarkeit. */
 (function (S) {
   "use strict";
   var h = S.h, P = S.pages = S.pages || {};
@@ -46,7 +46,7 @@
       // Einstellungen
       var settings = h("div", { class: "stack" },
         h("div", { class: "row wrap" }, h("b", { class: "grow", text: "IP-Limit" }), S.sw(!!st.ipLimit, function (v) { post({ operation: "settings", ipLimit: v }, "Gespeichert."); }, !manage)),
-        number("Höchstens gleichzeitig online je IP", st.maxPerIp || 5, 1, 100, function (v) { post({ operation: "settings", maxPerIp: v }, "Gespeichert."); }),
+        number("Höchstens gleichzeitig online je IP", st.maxPerIp || 10, 1, 100, function (v) { post({ operation: "settings", maxPerIp: v }, "Gespeichert."); }),
         h("div", { class: "row wrap" }, h("b", { class: "grow", text: "Notfall-Scan bei Überschreitung" }), S.sw(!!st.scan, function (v) { post({ operation: "settings", scan: v }, "Gespeichert."); }, !manage)),
         number("Neue Konten dieser IP sperren (Minuten)", st.scanLockMinutes || 30, 1, 1440, function (v) { post({ operation: "settings", scanLockMinutes: v }, "Gespeichert."); }),
         number("Als „neu“ gilt ein Konto bis (Stunden)", st.newAccountHours || 24, 1, 720, function (v) { post({ operation: "settings", newAccountHours: v }, "Gespeichert."); }),
@@ -140,5 +140,79 @@
     }
     S.mount(S.h("h1", { text: "Befehls-Sichtbarkeit" }), box);
     try { await load(); } catch (e) { S.mount(S.errorView(e)); }
+  };
+
+  // ------------------------------------------------------------------ Client-Schutz & Vanilla-Pflicht (10.35.0)
+  var ACTIONS = [["none", "Nichts"], ["notify", "Team benachrichtigen"], ["kick", "Trennen"], ["vanilla", "Vanilla-Pflicht auferlegen"], ["ban", "Bannen"]];
+  var DURATIONS = [["30m", "30 Minuten"], ["6h", "6 Stunden"], ["1d", "1 Tag"], ["3d", "3 Tage"], ["7d", "7 Tage"], ["30d", "30 Tage"], ["0", "Dauerhaft"]];
+  function tone(v) { return v === "VANILLA" ? "ok" : v === "MODDED" ? "warn" : v === "CHEAT" || v === "TAMPERED" ? "danger" : "info"; }
+  function remaining(r) { if (r.permanent) return "dauerhaft"; var m = r.remainingMinutes || 0; return m >= 2880 ? "noch " + Math.floor(m / 1440) + " Tage" : m >= 120 ? "noch " + Math.floor(m / 60) + " h" : "noch " + Math.max(1, m) + " min"; }
+  function choose(options, value, onChange, disabled) {
+    var sel = h("select", { class: "input", disabled: !!disabled }, options.map(function (o) { return h("option", { value: o[0], text: o[1], selected: o[0] === value }); }));
+    sel.addEventListener("change", function () { onChange(sel.value); });
+    return sel;
+  }
+  P["client-guard"] = async function (param, query, alive) {
+    if (!S.has("client-guard-v1") || !S.can("data.client-guard")) { S.mount(S.lockedPage("Client-Schutz gesperrt", "data.client-guard")); return; }
+    var data, box = h("div", { class: "stack" }), timer;
+    async function load() { data = await S.api("client-guard", { quiet: true }); if (alive()) paint(); }
+    async function post(body, done) {
+      try { await S.api("client-guard", { body: body }); S.toast(done, "ok"); await load(); } catch (e) { fail(e); }
+    }
+    async function restrict(uuid, name) {
+      var minutes = await S.prompt("Vanilla-Pflicht für " + name, "Dauer in Minuten (0 = dauerhaft, 10080 = 7 Tage)", "10080", "Weiter", { type: "number", min: 0, max: 5256000 });
+      if (minutes === null || minutes === undefined) return;
+      var reason = await S.prompt("Grund", "Wird dem Spieler beim Trennen angezeigt", "Nur Vanilla-Client erlaubt", "Auferlegen");
+      if (reason === null || reason === undefined) return;
+      post({ operation: "restrict", player: uuid, minutes: Math.max(0, parseInt(minutes, 10) || 0), reason: String(reason) }, "Vanilla-Pflicht gesetzt.");
+    }
+    function paint() {
+      S.clear(box);
+      var st = data.settings || {}, manage = !!data.manage;
+      box.append(S.card("Client-Schutz", { icon: "shield" }, h("div", { class: "stack" },
+        h("p", { class: "muted", text: "Erkennt modifizierte Clients über Client-Brand, registrierte Mod-Kanäle (z. B. Voice Chat, Fabric API) und Schild-Proben auf Mod-Tastenbelegungen – auch Meteor mit Selbstschutz und Anti-Erkennungs-Mods (OpSec, Hidden-Meteor). Mit der Vanilla-Pflicht dürfen einzelne Java-Spieler nur noch mit unverändertem Client spielen." }),
+        data.integrity && data.integrity.reliable === false ? S.notice("Integritätsproben pausiert: Auch Vanilla-Clients bestehen sie gerade nicht (neue Minecraft-Version?).", "warn") : null)));
+      var rows = data.restrictions || [];
+      box.append(S.card("Vanilla-Pflicht (" + rows.length + ")", { icon: "lock" }, rows.length ? h("div", { class: "list" }, rows.map(function (r) {
+        return h("div", { class: "item" }, h("div", { class: "meta grow" }, h("b", { text: r.name + (r.online ? " ●" : "") }), h("small", { text: remaining(r) + " · " + r.reason + " · von " + r.actor })),
+          manage ? S.btn("Aufheben", { size: "sm", icon: "check", onClick: function () { post({ operation: "lift", player: r.uuid }, "Vanilla-Pflicht aufgehoben."); } }) : null);
+      })) : h("p", { class: "muted", text: "Für niemanden gilt die Vanilla-Pflicht. Im Spiel: /sas vanilla <Spieler> [7d|dauerhaft] [Grund]" })));
+      var online = data.online || [];
+      box.append(S.card("Java-Spieler online", { icon: "users" }, online.length ? h("div", { class: "list" }, online.map(function (p) {
+        return h("div", { class: "item" },
+          h("div", { class: "meta grow" }, h("b", { text: p.name }), h("small", { text: "Brand: " + (p.brand || "–") + ((p.mods || []).length ? " · " + p.mods.join(", ") : "") })),
+          S.badge(p.title, tone(p.verdict)), p.restricted ? S.badge("Vanilla-Pflicht", "warn") : null,
+          manage ? S.btn("Prüfen", { size: "sm", onClick: function () { post({ operation: "probe", player: p.uuid }, "Prüfung gestartet."); } }) : null,
+          manage && !p.restricted ? S.btn("Vanilla-Pflicht", { size: "sm", icon: "lock", onClick: function () { restrict(p.uuid, p.name); } }) : null);
+      })) : h("p", { class: "muted", text: "Keine Java-Spieler online." })));
+      function auto(label, kind) {
+        var a = st[kind + "Action"], d = st[kind + "Duration"];
+        return h("div", { class: "row wrap" }, h("b", { class: "grow", text: label }),
+          choose(ACTIONS, a, function (v) { var b = { operation: "settings" }; b[kind + "Action"] = v; post(b, "Gespeichert."); }, !manage),
+          a === "vanilla" || a === "ban" ? choose(DURATIONS.some(function (o) { return o[0] === d; }) ? DURATIONS : DURATIONS.concat([[d, d]]), d, function (v) { var b = { operation: "settings" }; b[kind + "Duration"] = v; post(b, "Gespeichert."); }, !manage) : null);
+      }
+      box.append(S.card("Automatische Maßnahmen (alle Spieler)", { icon: "alert" }, h("div", { class: "stack" },
+        auto("Cheat-Client (Meteor, Wurst, Baritone …)", "cheat"), auto("Manipulierter Client (gefälschter Brand, Anti-Erkennung)", "tampered"), auto("Mods allgemein", "modded"),
+        h("p", { class: "small muted", text: "Standard: nur Hinweise ans Team. Kick, Vanilla-Pflicht oder Bann lassen sich jederzeit einschalten." }))));
+      var channels = h("input", { class: "input", placeholder: "Erlaubter Kanal, z. B. voicechat:*", disabled: !manage });
+      box.append(S.card("Einstellungen", { icon: "settings" }, h("div", { class: "stack" },
+        h("div", { class: "row wrap" }, h("b", { class: "grow", text: "Client-Schutz aktiv" }), S.sw(!!st.enabled, function (v) { post({ operation: "settings", enabled: v }, "Gespeichert."); }, !manage)),
+        h("div", { class: "row wrap" }, h("b", { class: "grow", text: "Integritätsproben gegen Anti-Erkennungs-Mods" }), S.sw(!!st.integrityProbes, function (v) { post({ operation: "settings", integrityProbes: v }, "Gespeichert."); }, !manage)),
+        h("div", { class: "row wrap" }, h("b", { class: "grow", text: "Vanilla-Pflicht: unbeantwortete Prüfung = trennen" }), S.sw(!!st.requireVerification, function (v) { post({ operation: "settings", requireVerification: v }, "Gespeichert."); }, !manage)),
+        h("div", { class: "row wrap" }, (st.allowedChannels || []).map(function (c) {
+          return S.btn(c + " ✕", { size: "sm", disabled: !manage, onClick: function () { post({ operation: "settings", allowedChannels: (st.allowedChannels || []).filter(function (x) { return x !== c; }) }, "Entfernt."); } });
+        })),
+        h("div", { class: "row wrap" }, channels, S.btn("Erlauben", { size: "sm", disabled: !manage, onClick: function () {
+          var v = channels.value.trim().toLowerCase(); if (!v) return;
+          post({ operation: "settings", allowedChannels: (st.allowedChannels || []).concat([v]) }, "Gespeichert.");
+        } })),
+        h("p", { class: "small muted", text: "Erlaubte Kanäle gelten trotz Vanilla-Pflicht nicht als Mod (Format namespace:pfad oder namespace:*)." }))));
+      var events = data.events || [];
+      box.append(S.card("Letzte Ereignisse", { icon: "clock" }, events.length ? h("div", { class: "list" }, events.slice(0, 40).map(function (e) {
+        return h("div", { class: "item" }, h("div", { class: "meta grow" }, h("b", { text: (e.name || "") + " · " + e.title }), h("small", { text: (e.detail ? e.detail + " · " : "") + when(e.at) })));
+      })) : h("p", { class: "muted", text: "Noch keine Ereignisse." })));
+    }
+    S.mount(S.h("h1", { text: "Client-Schutz & Vanilla-Pflicht" }), box);
+    try { await load(); timer = setInterval(function () { if (!alive()) { clearInterval(timer); return; } load().catch(function () {}); }, 15000); } catch (e) { S.mount(S.errorView(e)); }
   };
 })(window.Simplex);

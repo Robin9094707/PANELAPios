@@ -1,3 +1,7 @@
+## Panel 5.28.0 und Admin Suite 10.35.0
+
+Neuer NBT-Editor (Inventar, Werte, Position, Suche, Rückgängig, Sicherungen; Offline-Spieler auch bei laufendem Server), Client-Schutz gegen Meteor & Co. mit vielen Fingerabdrücken, Vanilla-Pflicht für einzelne Java-Spieler und IP-Limit 10 als Standard. [Update-Anleitung](UPDATE-5.28.0.md)
+
 ## Panel 5.27.0 und Admin Suite 10.34.0
 
 Großes Quality-of-Life-Update: Tab „Verwalten“ als einziger Server-Hub, keine doppelten Menüpunkte mehr, einheitliches Liquid-Glass-Design bis in jede Unterseite. Überarbeitete Bedrock-, Java- und Paper-Menüs sowie einheitliche Discord-Meldungen. [Update-Anleitung](UPDATE-5.27.0.md)

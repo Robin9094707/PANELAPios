@@ -2,12 +2,12 @@
 
 Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Doku sind Deutsch (Plugin-Spielertexte teils DE/EN).
 
-## Aktueller Stand (14.12.2026)
+## Aktueller Stand (16.12.2026)
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.27.0** (Build 71) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.34.0** | `Companion/AdminSuite/` |
+| iOS-App „Simplex Panel“ | **5.28.0** (Build 72) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **10.35.0** | `Companion/AdminSuite/` |
 | Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
@@ -127,6 +127,13 @@ LiteBans ist abgelöst (`litebans-migration.disable-litebans`, Standard an): `Li
 - Werkzeugfarben je Gruppe: `SuiteTool.tint` (in `SuiteWorkspace.swift`). Kacheln immer Liquid Glass; neue Listen/Formulare immer mit `.panelScreen()`, keine `.background(.xMaterial)`.
 - Ultrabanns: `SuiteToolCatalog.nested(.ultrabans)` bei `ban-center-v1`, Einstieg im Filter-Menü der Bann-Zentrale.
 - Plugin: `MenuStyle.javaName`/`javaLore` (Java-Tooltips), `button` (fette erste Zeile), `body`→`structure` (Überschriften/Aufzählungen), neue Bedrock-Icons. `NativeTextDialogs.title/body/label/multiline` für Paper-Dialoge. `DiscordStyle` = Farbpalette + Fußzeile für alle Bot-Embeds.
+
+## 10.35.0 / 5.28.0 – NBT-Editor, Client-Schutz, IP-Limit 10
+
+- NBT: reine Logik in `Panel/Core/NBTEditing.swift` (`NBTEdit`, `NBTSearch`, `NBTDiff`, `NBTInventory`, `NBTPlayerFields`), Ansicht `NBTEditor.swift`. `NBTModel.adoptSuite()` schaltet `playerdata/<UUID>.dat` auf die Suite-Route (`offline-player-nbt-v1`), Server- und Spielerstatus getrennt (früher „player-offline“ im Server-Feld → „Unbekannt“). Plugin `PlayerNbtAccess`: Sicherung `<Datei>.panel-<ms>-<uuid>.bak` vor jedem Schreiben, `/v1/player-nbt/backups|restore` (`player-nbt-backups-v1`).
+- `ClientFingerprint.java` (rein): Brand, Kanäle, Probenergebnisse → Urteil VANILLA/LIKELY_VANILLA/UNVERIFIED/MODDED/TAMPERED/CHEAT. `ClientGuard.java`: Vanilla-Pflicht (`client-guard.yml`), automatische Maßnahmen (`client-guard.auto.*`, Standard nur notify), `/v1/client-guard`, `/sas vanilla`. Integritätsproben in `ClientProbeManager.integrity()` (Kanarienschlüssel mit Fallback + `key.jump`-Kontrolle) erkennen Anti-Erkennungs-Mods; selbstabschaltend über `ClientFingerprint.reliable`. Ids mit `sas-` sind intern (Regel „none“).
+- `JoinShield.DEFAULT_MAX_PER_IP = 10`, einmalige Migration 5 → 10 (`default-10-migrated`). Ausgeschlossene/interne IPs zählen nie.
+- App `SuiteClientGuard.swift` + `Core/SuiteClientGuardModel.swift`, Web `P["client-guard"]` in `shield.js`. Tests `Panel5280Tests`, `Release1350Harness`.
 
 ## Zuletzt behoben (10.19.0)
 

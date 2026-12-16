@@ -1364,11 +1364,36 @@ anti-lag:
   notify-staff: true
 # 10.28.0: Beitrittsschutz – IP-Limit, Notfall-Scan und Notfallbann (/sas notfallbann).
 # Ausgeschlossene IPs (Bann-Zentrale → Alt-Ausnahmen) zählen nie – weder für das Limit noch für Alts oder Banns.
+# 10.35.0: Client-Schutz – Fingerabdruck aus Client-Brand, registrierten Plugin-Kanälen und Schild-Proben
+# (Mod-Tastenbelegungen/Übersetzungen plus zwei Integritätsproben gegen Anti-Erkennungs-Mods wie OpSec).
+# Vanilla-Pflicht: /sas vanilla <Spieler> [Dauer|dauerhaft] [Grund] – betroffene Java-Spieler dürfen nur mit
+# unverändertem Client spielen. Bedrock-Spieler sind ausgenommen. Zustand in client-guard.yml.
+client-guard:
+  enabled: true
+  # Zwei zusätzliche Schild-Zeilen je Prüfung: ein unbekannter Schlüssel muss als Fallback zurückkommen,
+  # ein Vanilla-Schlüssel muss übersetzt werden. Schaltet sich selbst ab, falls Vanilla-Clients sie nicht bestehen.
+  integrity-probes: true
+  vanilla-only:
+    # Bleibt die Schild-Probe zweimal unbeantwortet, wird der Spieler getrennt (gilt nur bei Vanilla-Pflicht).
+    require-verification: true
+    # Kanäle, die trotz Vanilla-Pflicht erlaubt sind, z. B. "voicechat:*" oder "minecraft:example".
+    allowed-channels: []
+  # Optionale automatische Maßnahmen für ALLE Java-Spieler: none, notify, kick, vanilla (Vanilla-Pflicht), ban.
+  # Dauer für vanilla/ban: z. B. 30m, 12h, 7d; 0 = dauerhaft. Standard: nur Hinweise an das Team.
+  auto:
+    cheat-action: notify
+    cheat-duration: 7d
+    tampered-action: notify
+    tampered-duration: 1d
+    modded-action: none
+    modded-duration: 1d
+
 join-shield:
   ip-limit:
     enabled: true
-    # Höchstens so viele Konten gleichzeitig online je IP (1–100).
-    max-online-per-ip: 5
+    # Höchstens so viele Konten gleichzeitig online je IP (1–100). Ausgeschlossene IPs (Alt-Erkennung → IP-Ausschlüsse,
+    # z. B. die interne Server-IP) und interne Adressen zählen nie mit.
+    max-online-per-ip: 10
   emergency-scan:
     # Beim Überschreiten prüft ein Scan neue Konten, schnelle Beitritte und ähnliche Namen.
     enabled: true

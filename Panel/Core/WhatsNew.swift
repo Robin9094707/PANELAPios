@@ -18,6 +18,13 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.28.0", title: "NBT-Editor & Client-Schutz", summary: "Spielerdaten komfortabel bearbeiten – auch bei laufendem Server – und Cheat-Clients zuverlässig erkennen.", items: [
+            .init(symbol: "shippingbox.fill", title: "Neuer NBT-Editor", detail: "Inventar und Endertruhe, Leben, Hunger, XP, Spielmodus, Dimension und Position direkt bearbeiten. Mit Suche, Rückgängig, Änderungsliste und Sicherungen."),
+            .init(symbol: "person.crop.circle.badge.moon", title: "Offline-Spieler bei laufendem Server", detail: "Mit gekoppelter Admin Suite lassen sich Spieler bearbeiten, die gerade offline sind – nur während der Spieler online ist, bleibt Anwenden gesperrt."),
+            .init(symbol: "circle.fill", title: "Richtiger Server-Status", detail: "Der Editor zeigt Server und Spieler getrennt an – kein gelbes „Unbekannt“ mehr."),
+            .init(symbol: "checkmark.shield.fill", title: "Client-Schutz & Vanilla-Pflicht", detail: "Admin Suite 10.35.0 erkennt Meteor & Co. über viele Fingerabdrücke. Einzelne Java-Spieler dürfen auf Zeit oder dauerhaft nur noch mit Vanilla-Client spielen."),
+            .init(symbol: "network", title: "IP-Limit 10", detail: "Standardmäßig 10 Konten je IP. Interne und von der Alt-Erkennung ausgeschlossene IPs zählen nicht mit.")
+        ]),
         WhatsNewRelease(version: "5.27.0", title: "Alles an einem Ort", summary: "Ein Design für jede Seite und jeder Menüpunkt nur noch einmal.", items: [
             .init(symbol: "slider.horizontal.3", title: "Tab „Verwalten“", detail: "Backups, Datenbanken, Zeitpläne, Welten, Plugins und Einstellungen direkt in einem Tab – ohne Umweg über „Mehr“."),
             .init(symbol: "square.grid.2x2", title: "Farbige Werkzeuggruppen", detail: "Jede Gruppe im Admin-Verzeichnis hat eine eigene Farbe und Kacheln im Liquid-Glass-Stil."),

@@ -194,6 +194,7 @@ struct SuiteToolDestination: View {
             case .antiLag: SuiteAntiLagView(suite: suite)
             case .worldViewer: SuiteWorldViewerView(suite: suite)
             case .joinShield: SuiteJoinShieldView(suite: suite)
+            case .clientGuard: SuiteClientGuardView(suite: suite)
             case .liveMode: SuiteLiveModeView(suite: suite)
             case .commandVisibility: SuiteCommandVisibilityView(suite: suite)
             case .website: SuiteWebsiteView(suite: suite)

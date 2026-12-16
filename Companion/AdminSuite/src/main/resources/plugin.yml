@@ -1,6 +1,6 @@
 name: SimplexAdminSuite
 main: eu.simplexsmp.adminsuite.SimplexAdminSuite
-version: 10.34.0
+version: 10.35.0
 api-version: '26.2'
 author: RJ
 website: https://simplexsmp.eu
@@ -283,6 +283,9 @@ permissions:
   simplexadminsuite.joinshield:
     description: Beitrittsschutz und Notfallbann (/sas notfallbann) bedienen und Meldungen erhalten.
     default: op
+  simplexadminsuite.clientguard:
+    description: Client-Schutz und Vanilla-Pflicht (/sas vanilla) bedienen und Meldungen erhalten.
+    default: op
   simplexadminsuite.vanish.keep-flight:
     description: Flugfähigkeit nach dem Vanish nie automatisch entfernen.
     default: false
@@ -292,6 +295,7 @@ permissions:
     children:
       simplexadminsuite.live: true
       simplexadminsuite.joinshield: true
+      simplexadminsuite.clientguard: true
       simplexadminsuite.website: true
       simplexadminsuite.bluemap: true
       simplexadminsuite.clientcheck: true

@@ -20,7 +20,7 @@ final class ClientProbeRules {
         if(value==null)throw new IllegalArgumentException("Dauer: 1s bis 30d, z. B. 15m.");
         long ms=value.toMillis();if(ms<1000||ms>30L*86400000)throw new IllegalArgumentException("Dauer: 1s bis 30d.");return ms;
     }
-    Rule rule(String id){String path=ROOT+"rules."+id+".";
+    Rule rule(String id){if(id.equals(ClientFingerprint.CANARY)||id.equals(ClientFingerprint.VANILLA_CONTROL))return new Rule("none",900000,0,false,false);String path=ROOT+"rules."+id+".";
         String legacy=plugin.getConfig().getBoolean(ROOT+"enforce-blocklist",false)&&plugin.getConfig().getStringList(ROOT+"blocked-clients").contains(id)?"kick":manager!=null&&manager.diagnosticOnly(id)?"none":"notify";
         if(id.equals("meteor-client"))legacy="kick";
         String action=plugin.getConfig().getString(path+"action",legacy);if(!ACTIONS.contains(action))action="notify";

@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 10.28.0: Beitrittsschutz.
  *
  * <ul>
- *   <li><b>IP-Limit</b> – standardmäßig höchstens 5 gleichzeitig verbundene Konten pro IP. Ausgeschlossene IPs
+ *   <li><b>IP-Limit</b> – standardmäßig höchstens 10 (bis 10.34: 5) gleichzeitig verbundene Konten pro IP. Ausgeschlossene IPs
  *   (Alt-IP-Ausschlüsse, z. B. Hoster- oder Familien-Anschlüsse) und interne Adressen zählen nie.</li>
  *   <li><b>Notfall-Scan</b> – wird das Limit erreicht, prüft die Suite die Konten dieser IP (neu, gerade beigetreten,
  *   ähnliche Namen). Sieht es nach Bots aus, werden neue Konten dieser IP für eine Weile abgewiesen.</li>
@@ -36,6 +36,8 @@ final class JoinShield implements Listener {
     static final String VIEW = "data.join-shield";
     static final String MANAGE = "join-shield.manage";
     private static final String ROOT = "join-shield.";
+    /** 10.35.0: ten accounts per connection (families, LAN parties); excluded/internal IPs never count. */
+    static final int DEFAULT_MAX_PER_IP = 10;
 
     private final SimplexAdminSuite plugin;
     private final File file;
@@ -57,8 +59,20 @@ final class JoinShield implements Listener {
     JoinShield(SimplexAdminSuite plugin) {
         this.plugin = plugin;
         this.file = new File(plugin.getDataFolder(), "join-shield.yml");
+        migrateLimit();
         load();
     }
+
+    /** One-time: the untouched old default 5 becomes 10. Any other value was chosen by an admin and stays. */
+    private void migrateLimit() {
+        var config = plugin.getConfig();
+        if (config.getBoolean(ROOT + "ip-limit.default-10-migrated", false)) return;
+        if (!config.isSet(ROOT + "ip-limit.max-online-per-ip") || config.getInt(ROOT + "ip-limit.max-online-per-ip") == 5)
+            config.set(ROOT + "ip-limit.max-online-per-ip", DEFAULT_MAX_PER_IP);
+        config.set(ROOT + "ip-limit.default-10-migrated", true);
+        plugin.saveConfig();
+    }
+    static int migratedLimit(Integer stored, boolean migrated) { return migrated ? (stored == null ? DEFAULT_MAX_PER_IP : stored) : stored == null || stored == 5 ? DEFAULT_MAX_PER_IP : stored; }
 
     void start() {
         for (Player p : Bukkit.getOnlinePlayers()) track(p);
@@ -70,7 +84,7 @@ final class JoinShield implements Listener {
     // ---------------------------------------------------------------- settings
 
     boolean limitEnabled() { return plugin.getConfig().getBoolean(ROOT + "ip-limit.enabled", true); }
-    int maxPerIp() { return Math.max(1, Math.min(100, plugin.getConfig().getInt(ROOT + "ip-limit.max-online-per-ip", 5))); }
+    int maxPerIp() { return Math.max(1, Math.min(100, plugin.getConfig().getInt(ROOT + "ip-limit.max-online-per-ip", DEFAULT_MAX_PER_IP))); }
     boolean scanEnabled() { return plugin.getConfig().getBoolean(ROOT + "emergency-scan.enabled", true); }
     int scanLockMinutes() { return Math.max(1, Math.min(1440, plugin.getConfig().getInt(ROOT + "emergency-scan.lock-new-accounts-minutes", 30))); }
     int newAccountHours() { return Math.max(1, Math.min(720, plugin.getConfig().getInt(ROOT + "new-account-hours", 24))); }

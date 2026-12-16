@@ -36,8 +36,7 @@ import SwiftUI
     }
 
     func testReleaseNotes() {
-        XCTAssertEqual(WhatsNew.releases.first?.version, "5.27.0")
-        XCTAssertEqual(WhatsNew.releases.first?.items.count, 4)
+        XCTAssertEqual(WhatsNew.releases.first { $0.version == "5.27.0" }?.items.count, 4)
         XCTAssertEqual(Set(WhatsNew.releases.map(\.version)).count, WhatsNew.releases.count)
     }
 }

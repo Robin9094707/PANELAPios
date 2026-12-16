@@ -85,8 +85,15 @@ final class ClientProbeManager {
     boolean managedTeleport(Player p){return plugin.managedProbeTeleport(p);}
     Map<String,Object> reportData(UUID id){Report r=reports.get(id);if(r==null)return Map.of();Map<String,String> values=new LinkedHashMap<>();r.results.forEach((k,v)->values.put(k,v.name()));return Map.of("at",r.at,"status",r.status,"connection",r.connection,"brand",r.brand,"locale",r.locale,"results",values);}
     List<String> definitionIds(){return definitions.stream().map(Definition::id).toList();}
-    String definitionName(String id){return definitions.stream().filter(d->d.id.equals(id)).map(Definition::name).findFirst().orElse(id);}
+    String definitionName(String id){if(id.equals(ClientFingerprint.CANARY))return "Integrität: unbekannter Schlüssel";if(id.equals(ClientFingerprint.VANILLA_CONTROL))return "Integrität: Vanilla-Übersetzung";return definitions.stream().filter(d->d.id.equals(id)).map(Definition::name).findFirst().orElse(id);}
     boolean alertsEnabled(UUID id){return !alertsDisabled.contains(id);}
+    /** 10.35.0: results of the current connection only (empty after a reconnect). */
+    Map<String,Result> connectionResults(UUID id){Report r=reports.get(id);String current=connections.get(id);if(r==null||current==null||!current.equals(r.connection))return Map.of();return r.results;}
+    boolean probing(UUID id){return active.containsKey(id);}
+    /** 10.35.0: full scan for the client guard (all enabled signatures + integrity probes). */
+    boolean guardStart(Player target){if(active.containsKey(target.getUniqueId())||plugin.isBedrockClient(target))return false;start(Bukkit.getConsoleSender(),target,definitions,true,false,false);return active.containsKey(target.getUniqueId());}
+    /** Unknown key must come back as its fallback; a vanilla key must be translated. Fresh random key per scan. */
+    List<Definition> integrity(){if(plugin.clientGuard==null||!plugin.clientGuard.integrityProbes())return List.of();String nonce=Long.toString(Math.abs(new java.security.SecureRandom().nextLong()%2176782336L),36);return List.of(new Definition(ClientFingerprint.CANARY,definitionName(ClientFingerprint.CANARY),"sas.check."+nonce,"TRANSLATE","sas:"+nonce),new Definition(ClientFingerprint.VANILLA_CONTROL,definitionName(ClientFingerprint.VANILLA_CONTROL),"key.jump","TRANSLATE","sas:v"+nonce));}
     List<Definition> definitions(){return definitions;}
     boolean diagnosticOnly(String id){return diagnosticOnly!=null&&diagnosticOnly.contains(id);}
     boolean enabled(String id){return plugin.getConfig().getBoolean(ClientProbeRules.ROOT+"rules."+id+".enabled",true);}
@@ -128,7 +135,7 @@ final class ClientProbeManager {
         if(!packets.available(target.getUniqueId())){packets.join(target);actor.sendMessage(t(actor,"Paketadapter noch nicht verfügbar. Erneut versuchen; es wurde keine Prüfung gestartet.","Packet adapter not available yet. Retry; no probe was started."));return;}
         long now=System.currentTimeMillis(),minimum=Math.max(5,plugin.getConfig().getInt("client-security.probes.cooldown-seconds",30))*1000L;
         if(automatic&&!observeOnly&&now-cooldown.getOrDefault(target.getUniqueId(),0L)<minimum){actor.sendMessage(t(actor,"Prüf-Cooldown aktiv.","Probe cooldown active."));return;}
-        if(automatic&&!observeOnly)cooldown.put(target.getUniqueId(),now);Session s=new Session(target,actor,expand(defs),quietMode(plugin.getConfig().getString("client-security.probes.mode","quiet")));s.connection=connections.computeIfAbsent(target.getUniqueId(),id->UUID.randomUUID().toString());s.observeOnly=observeOnly;s.automatic=automatic;s.diagnosticGeneration=diagnostics.generation(target.getUniqueId());Closed previous=recent.remove(target.getUniqueId());if(previous!=null&&previous.until>System.nanoTime()&&s.connection.equals(previous.session.connection)){s.sequence=previous.session.sequence;long nowNano=System.nanoTime();previous.session.challenges.forEach((pos,c)->{if(c.deadline+10_000_000_000L>nowNano)s.challenges.put(pos,c);});}active.put(target.getUniqueId(),s);log(s,"START",defs,List.of(),"",Map.of(),"Selected="+defs.size()+"; diagnosticOnly="+observeOnly);
+        if(automatic&&!observeOnly)cooldown.put(target.getUniqueId(),now);List<Definition> planned=new ArrayList<>(expand(defs));if(!observeOnly)planned.addAll(integrity());Session s=new Session(target,actor,List.copyOf(planned),quietMode(plugin.getConfig().getString("client-security.probes.mode","quiet")));s.connection=connections.computeIfAbsent(target.getUniqueId(),id->UUID.randomUUID().toString());s.observeOnly=observeOnly;s.automatic=automatic;s.diagnosticGeneration=diagnostics.generation(target.getUniqueId());Closed previous=recent.remove(target.getUniqueId());if(previous!=null&&previous.until>System.nanoTime()&&s.connection.equals(previous.session.connection)){s.sequence=previous.session.sequence;long nowNano=System.nanoTime();previous.session.challenges.forEach((pos,c)->{if(c.deadline+10_000_000_000L>nowNano)s.challenges.put(pos,c);});}active.put(target.getUniqueId(),s);log(s,"START",defs,List.of(),"",Map.of(),"Selected="+defs.size()+"; diagnosticOnly="+observeOnly);
         int maximum=sessionBudget(s.all.size(),plugin.getConfig().getInt(ClientProbeRules.ROOT+"max-session-seconds",15),plugin.getConfig().getInt(ClientProbeRules.ROOT+"quiet-timeout-seconds",3),plugin.getConfig().getInt(ClientProbeRules.ROOT+"timeout-seconds",10));
         s.limit=Bukkit.getScheduler().runTaskLater(plugin,()->{if(active.get(target.getUniqueId())==s){if(s.issued!=null)for(Definition d:s.batch)s.results.putIfAbsent(d.id,Result.TIMEOUT);log(s,"SESSION_TIMEOUT",s.batch,List.of(),"",Map.of(),"Total time limit; unissued probes skipped");finish(s,"COMPLETE");}},maximum*20L);
         try{if(plugin.getConfig().getBoolean(ClientProbeRules.ROOT+"hold-player",true))hold.begin(target,plugin.getConfig().getBoolean(ClientProbeRules.ROOT+"darken-screen",true),maximum);}
@@ -186,7 +193,7 @@ final class ClientProbeManager {
             diagnosticRows.add(new ClientProbeDiagnostics.Row(d.id,d.name,d.key,d.mode,d.fallback,lines[i],r.name(),verdict.reason,stage));
         }
         diagnostics.recordCurrent(s.target.getUniqueId(),s.diagnosticGeneration,entry(s,s.checkingAgain?"CONFIRMATION_REPLY":"REPLY",ClientProbeDiagnostics.safeLines(lines),diagnosticRows,"controlValid="+validControl+"; front=true; position="+positionKey(s.location.getBlockX(),s.location.getBlockY(),s.location.getBlockZ())));
-        for(Definition d:s.batch)if(!s.observeOnly&&s.results.get(d.id)==Result.DETECTED&&s.alerted.add(d.id))rules.confirmed(s.target,d.id,s.actor.getName(),s.checkingAgain);
+        for(Definition d:s.batch)if(!s.observeOnly&&s.results.get(d.id)==Result.DETECTED&&!d.id.startsWith("sas-")&&s.alerted.add(d.id))rules.confirmed(s.target,d.id,s.actor.getName(),s.checkingAgain);
         if(suspected&&!s.checkingAgain){s.checkingAgain=true;s.batch=s.batch.stream().filter(d->s.confirmations.containsKey(signature(d))).toList();schedule(s);}
         else advance(s);
     }
@@ -200,6 +207,8 @@ final class ClientProbeManager {
         String value=response==null?"":response.strip();if(value.isEmpty())return new Verdict(Result.PROTECTED,"EMPTY_RESPONSE");if(value.length()>384)return new Verdict(Result.PROTECTED,"OVERSIZE_RESPONSE");
         if (!usableReply(response)) return new Verdict(Result.PROTECTED,"MALFORMED_REPLY");
         if(value.length()==d.key.length()+1&&value.regionMatches(true,0,d.key,0,d.key.length())&&Character.isLetter(value.charAt(value.length()-1)))return new Verdict(Result.PROTECTED,"KEY_WITH_ADDED_LETTER");
+        if(d.id.equals(ClientFingerprint.CANARY)){if(value.equals(d.fallback))return new Verdict(Result.NOT_DETECTED,"CANARY_FALLBACK");if(value.equalsIgnoreCase(d.key))return new Verdict(Result.PROTECTED,"CANARY_RAW_KEY");return new Verdict(Result.DETECTED,"CANARY_FORGED");}
+        if(d.id.equals(ClientFingerprint.VANILLA_CONTROL)){if(value.equals(d.fallback)||value.equalsIgnoreCase(d.key))return new Verdict(Result.DETECTED,"VANILLA_KEY_NOT_TRANSLATED");return new Verdict(Result.NOT_DETECTED,"VANILLA_TRANSLATED");}
         if(d.mode.equals("METEOR")){if(d.fallback.isBlank())return new Verdict(Result.PROTECTED,"INVALID_FALLBACK");if(value.equalsIgnoreCase(d.key))return new Verdict(Result.DETECTED,"METEOR_RAW_KEY_SIGNAL");if(value.regionMatches(true,0,d.fallback,0,d.fallback.length()))return new Verdict(Result.NOT_DETECTED,"METEOR_FALLBACK");return new Verdict(Result.DETECTED,"METEOR_TRANSLATED_SIGNAL");}
         if(d.mode.equals("KEYBIND"))return new Verdict(value.equalsIgnoreCase(d.key)?Result.NOT_DETECTED:Result.DETECTED,value.equalsIgnoreCase(d.key)?"KEYBIND_NOT_REGISTERED":"KEYBIND_RESOLVED");
         return new Verdict(value.equals(d.fallback)?Result.NOT_DETECTED:value.equalsIgnoreCase(d.key)?Result.PROTECTED:Result.DETECTED,value.equals(d.fallback)?"TRANSLATION_FALLBACK":value.equalsIgnoreCase(d.key)?"TRANSLATION_RAW_KEY":"TRANSLATION_RESOLVED");
@@ -214,6 +223,7 @@ final class ClientProbeManager {
         for(Definition d:s.all)s.results.putIfAbsent(d.id,status.equals("ADAPTER_ERROR")?Result.ERROR:Result.SKIPPED);
         Report previous=reports.get(s.target.getUniqueId());Map<String,Result> observations=new LinkedHashMap<>();if(previous!=null&&previous.connection.equals(s.connection))observations.putAll(previous.results);for(var result:s.results.entrySet())if(result.getValue()!=Result.SKIPPED||!observations.containsKey(result.getKey()))observations.put(result.getKey(),result.getValue());
         reports.put(s.target.getUniqueId(),new Report(System.currentTimeMillis(),status,Collections.unmodifiableMap(observations),ClientProbeDiagnostics.brand(s.target),s.target.getLocale(),s.connection));save();
+        if(plugin.clientGuard!=null&&!closing){Map<String,Result> snapshot=Map.copyOf(observations);Player who=s.target;Bukkit.getScheduler().runTask(plugin,()->plugin.clientGuard.probeFinished(who,snapshot,status));}
         log(s,"FINISHED",s.all,List.of(),"",s.results,status);
         if(plugin.appEvents!=null)plugin.appEvents.record("client-check",s.target.getUniqueId(),"Client-Prüfung beendet",s.target.getName()+" · "+statusText(status,true)+" · "+s.results,false);
         ClientProbeRules.ActionReport action=ClientProbeRules.ActionReport.none();
