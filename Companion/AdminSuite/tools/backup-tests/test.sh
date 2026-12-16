@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eu
-jar="$PWD/SimplexAdminSuite-10.34.0.jar"
+jar="$PWD/SimplexAdminSuite-10.35.0.jar"
 work=$(mktemp -d)
 echo "$work"
 mkdir "$work"/{server,remote}

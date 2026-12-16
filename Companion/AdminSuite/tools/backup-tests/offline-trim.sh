@@ -6,7 +6,7 @@ work=$(mktemp -d)
 d=$work
 cp target/SimplexStart.jar "$d"
 mkdir -p "$d/plugins/SimplexAdminSuite/world-trimmer/tools" "$d/world/region"
-cp target/SimplexAdminSuite-10.34.0.jar "$d/plugins/"
+cp target/SimplexAdminSuite-10.35.0.jar "$d/plugins/"
 cp tools/backup-tests/tests/Probe.java "$d"
 cat >"$d/Mock.java" <<'JAVA'
 public class Mock {public static void main(String[] args)throws Exception{
