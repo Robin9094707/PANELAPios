@@ -1370,6 +1370,9 @@ anti-lag:
 # unverändertem Client spielen. Bedrock-Spieler sind ausgenommen. Zustand in client-guard.yml.
 client-guard:
   enabled: true
+  # 10.35.1: Jeder Java-Spieler bekommt einmal je Verbindung die Cheat-Proben (Meteor, Wurst, LiquidBounce …) –
+  # auch wenn client-security.probes.auto-on-join aus ist oder die Join-Liste leer ist. /sas vanilla diagnose zeigt Probleme.
+  probe-on-join: true
   # Zwei zusätzliche Schild-Zeilen je Prüfung: ein unbekannter Schlüssel muss als Fallback zurückkommen,
   # ein Vanilla-Schlüssel muss übersetzt werden. Schaltet sich selbst ab, falls Vanilla-Clients sie nicht bestehen.
   integrity-probes: true

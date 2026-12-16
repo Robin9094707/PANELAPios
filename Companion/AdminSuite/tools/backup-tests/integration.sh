@@ -6,13 +6,13 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/server/plugins" "$work/repo" "$work/classes/META-INF"
 touch "$work/repo/.simplex-target"
 cp SimplexStart.jar "$work/server/"
-cp SimplexAdminSuite-10.35.0.jar "$work/server/plugins/"
-java -jar build-deps/ecj*.jar -21 -proc:none -cp SimplexAdminSuite-10.35.0.jar -d "$work/classes" ../tools/backup-tests/tests/*.java
+cp SimplexAdminSuite-10.35.1.jar "$work/server/plugins/"
+java -jar build-deps/ecj*.jar -21 -proc:none -cp SimplexAdminSuite-10.35.1.jar -d "$work/classes" ../tools/backup-tests/tests/*.java
 cd "$work/classes"
 printf 'Manifest-Version: 1.0\r\nMain-Class: Probe\r\n\r\n' >META-INF/MANIFEST.MF
 zip -q ../server/server.jar META-INF/MANIFEST.MF Probe.class
 cd ../server
-jar=plugins/SimplexAdminSuite-10.35.0.jar
+jar=plugins/SimplexAdminSuite-10.35.1.jar
 run(){ java -jar "$jar" "$@"; }
 stage(){ java -cp "../classes:$jar" eu.simplex.backups.Integration "$@"; }
 run init

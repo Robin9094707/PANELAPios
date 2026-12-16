@@ -1,3 +1,7 @@
+## Panel 5.28.2 und Admin Suite 10.35.1
+
+Client-Schutz prüft jetzt jeden Java-Spieler beim Beitritt selbst, mit Prüfstatus und „Reparieren“ in App, Web und `/sas vanilla diagnose`. [Details](UPDATE-5.28.2.md)
+
 ## Panel 5.28.1
 
 NBT-Editor: Änderungen gehen beim Navigieren nicht mehr verloren, „Anwenden“ funktioniert wieder. Ungültige Positionen lassen sich direkt reparieren. Admin Suite bleibt 10.35.0. [Details](UPDATE-5.28.1.md)

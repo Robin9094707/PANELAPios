@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// 5.28.0: pure logic for „Client-Schutz & Vanilla-Pflicht“ (no SwiftUI, unit-tested).
 enum SuiteClientGuardModel {
@@ -59,6 +60,13 @@ enum SuiteClientGuardModel {
         if minutes >= 2880 { return "noch \(minutes / 1440) Tage" }
         if minutes >= 120 { return "noch \(minutes / 60) h" }
         return "noch \(max(1, minutes)) min"
+    }
+    /// 5.28.2: diagnostics rows from the suite (level error/warning/info).
+    static func diagnosticSymbol(_ level: String) -> String {
+        switch level { case "error": return "xmark.octagon.fill"; case "warning": return "exclamationmark.triangle.fill"; default: return "info.circle" }
+    }
+    static func diagnosticColor(_ level: String) -> Color {
+        switch level { case "error": return .red; case "warning": return .orange; default: return .secondary }
     }
     /// Same rule as the plugin: `namespace:pfad` or `namespace:*`.
     static func validChannel(_ value: String) -> Bool {

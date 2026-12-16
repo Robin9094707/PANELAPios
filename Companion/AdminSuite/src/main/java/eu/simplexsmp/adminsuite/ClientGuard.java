@@ -78,6 +78,7 @@ final class ClientGuard implements Listener {
     boolean integrityProbes() { return plugin.getConfig().getBoolean(ROOT + "integrity-probes", true); }
     boolean requireVerification() { return plugin.getConfig().getBoolean(ROOT + "vanilla-only.require-verification", true); }
     List<String> allowedChannels() { return plugin.getConfig().getStringList(ROOT + "vanilla-only.allowed-channels"); }
+    boolean probeOnJoin() { return plugin.getConfig().getBoolean(ROOT + "probe-on-join", true); }
     String action(String kind) { String a = plugin.getConfig().getString(ROOT + "auto." + kind + "-action", kind.equals("modded") ? "none" : "notify"); return ACTIONS.contains(a) ? a : "notify"; }
     String duration(String kind) { return plugin.getConfig().getString(ROOT + "auto." + kind + "-duration", "7d"); }
     boolean integrityReliable() { return ClientFingerprint.reliable(vanillaSamples, canaryFailures); }
@@ -134,6 +135,38 @@ final class ClientGuard implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) evaluate(p, "join"); }, 40L);
         Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) evaluate(p, "brand"); }, ClientFingerprint.BRAND_GRACE_MILLIS / 50 + 20);
         if (r != null) Bukkit.getScheduler().runTaskLater(plugin, () -> verify(p), 100L);
+        else Bukkit.getScheduler().runTaskLater(plugin, () -> ensureProbe(p, 0), 200L);
+    }
+
+    /**
+     * 10.35.1: every Java player gets the cheat probes once per connection – also when the old
+     * „auto-on-join“ switch is off, the join list is empty or the robot check took longer than the
+     * legacy scheduler waited. Retries every 5 s for up to 5 minutes, then logs why it gave up.
+     */
+    void ensureProbe(Player p, int tries) {
+        if (p == null || !p.isOnline() || !enabled() || !probeOnJoin() || plugin.isBedrockClient(p)) return;
+        ClientProbeManager probes = probes();
+        if (probes == null || probes.probing(p.getUniqueId()) || !probes.connectionResults(p.getUniqueId()).isEmpty()) return;
+        if (probes.guardJoin(p)) return;
+        if (tries < 60) { Bukkit.getScheduler().runTaskLater(plugin, () -> ensureProbe(p, tries + 1), 100L); return; }
+        plugin.getLogger().warning("[Client-Schutz] " + p.getName() + " konnte nicht geprüft werden: " + probes.probeState(p) + ". /sas vanilla diagnose zeigt die Ursache.");
+    }
+
+    /** 10.35.1: everything that keeps join probes from running – shown in app, web and /sas vanilla diagnose. */
+    List<Map<String, Object>> diagnostics() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (!enabled()) out.add(SimplexAdminSuite.appMap("level", "error", "title", "Client-Schutz ist ausgeschaltet", "detail", "client-guard.enabled = false."));
+        if (!probeOnJoin()) out.add(SimplexAdminSuite.appMap("level", "warning", "title", "Beim Beitritt prüfen ist aus", "detail", "client-guard.probe-on-join = false."));
+        ClientProbeManager probes = probes();
+        if (probes == null) out.add(SimplexAdminSuite.appMap("level", "error", "title", "Schild-Proben nicht geladen", "detail", "Das Modul für Client-Prüfungen ist nicht aktiv."));
+        else {
+            for (String[] row : probes.joinProblems()) out.add(SimplexAdminSuite.appMap("level", row[0], "title", row[1], "detail", row[2]));
+            for (Player p : Bukkit.getOnlinePlayers()) if (!plugin.isBedrockClient(p) && !probes.adapterReady(p.getUniqueId()))
+                out.add(SimplexAdminSuite.appMap("level", "warning", "title", "Paketadapter fehlt für " + p.getName(), "detail", "Ohne Adapter kann keine Schild-Probe laufen (anderes Plugin oder Proxy verändert die Verbindung)."));
+        }
+        if (plugin.getConfig().getBoolean("admin-update.verification.enabled", true))
+            out.add(SimplexAdminSuite.appMap("level", "info", "title", "Roboter-Bestätigung aktiv", "detail", "Die Prüfung startet erst, nachdem der Spieler „I am not a robot“ bestätigt hat."));
+        return out;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -303,12 +336,14 @@ final class ClientGuard implements Listener {
             Stored s = fingerprints.get(p.getUniqueId());
             online.add(SimplexAdminSuite.appMap("uuid", p.getUniqueId().toString(), "name", p.getName(), "verdict", s == null ? "UNVERIFIED" : s.verdict,
                     "title", s == null ? "Nicht geprüft" : ClientFingerprint.verdictTitle(ClientFingerprint.Verdict.valueOf(s.verdict)), "score", s == null ? 0 : s.score,
-                    "brand", s == null ? clean(ClientProbeDiagnostics.brand(p), 64) : s.brand, "mods", s == null ? List.of() : s.mods, "restricted", restriction(p.getUniqueId()) != null));
+                    "brand", s == null ? clean(ClientProbeDiagnostics.brand(p), 64) : s.brand, "mods", s == null ? List.of() : s.mods, "restricted", restriction(p.getUniqueId()) != null,
+                    "probe", probes() == null ? "Proben nicht geladen" : probes().probeState(p)));
         }
         online.sort(Comparator.comparingInt((Map<String, Object> m) -> -((Number) m.get("score")).intValue()).thenComparing(m -> String.valueOf(m.get("name")), String.CASE_INSENSITIVE_ORDER));
         List<Map<String, Object>> recent; synchronized (events) { recent = new ArrayList<>(events); }
         return SimplexAdminSuite.appMap("feature", FEATURE,
-                "settings", SimplexAdminSuite.appMap("enabled", enabled(), "integrityProbes", integrityProbes(), "requireVerification", requireVerification(),
+                "diagnostics", diagnostics(),
+                "settings", SimplexAdminSuite.appMap("enabled", enabled(), "probeOnJoin", probeOnJoin(), "integrityProbes", integrityProbes(), "requireVerification", requireVerification(),
                         "allowedChannels", allowedChannels(), "cheatAction", action("cheat"), "cheatDuration", duration("cheat"), "tamperedAction", action("tampered"),
                         "tamperedDuration", duration("tampered"), "moddedAction", action("modded"), "moddedDuration", duration("modded")),
                 "integrity", SimplexAdminSuite.appMap("reliable", integrityReliable(), "samples", vanillaSamples, "failures", canaryFailures),
@@ -319,6 +354,7 @@ final class ClientGuard implements Listener {
         Map<String, Object> values = new LinkedHashMap<>();
         if (body.get("enabled") instanceof Boolean b) values.put("enabled", b);
         if (body.get("integrityProbes") instanceof Boolean b) values.put("integrity-probes", b);
+        if (body.get("probeOnJoin") instanceof Boolean b) values.put("probe-on-join", b);
         if (body.get("requireVerification") instanceof Boolean b) values.put("vanilla-only.require-verification", b);
         if (body.get("allowedChannels") instanceof List<?> list) {
             List<String> clean = new ArrayList<>();
@@ -380,10 +416,23 @@ final class ClientGuard implements Listener {
                 yield playerJson(id);
             }
             case "settings" -> settings(actor, body);
+            case "repair" -> repair(actor);
             default -> throw new IllegalArgumentException("Unbekannte Aktion");
         });
         AppApiManager.send(x, 200, result);
         return true;
+    }
+
+    /** 10.35.1: switch join probing fully on and probe everybody online who has no result yet. */
+    Map<String, Object> repair(String actor) {
+        plugin.getConfig().set(ROOT + "enabled", true);
+        plugin.getConfig().set(ROOT + "probe-on-join", true);
+        plugin.saveConfig();
+        ClientProbeManager probes = probes();
+        if (probes != null) probes.repairJoin();
+        plugin.expansionAudit(actor, null, "Client-Schutz repariert", "Prüfung beim Beitritt eingeschaltet");
+        for (Player p : Bukkit.getOnlinePlayers()) ensureProbe(p, 0);
+        return status();
     }
 
     // ---------------------------------------------------------------- command
@@ -398,7 +447,7 @@ final class ClientGuard implements Listener {
                     List<Restriction> rows = restrictions.values().stream().filter(r -> r.active(now)).sorted(Comparator.comparing(Restriction::name, String.CASE_INSENSITIVE_ORDER)).toList();
                     sender.sendMessage(plugin.prefix() + "§fVanilla-Pflicht §7· " + rows.size() + " Spieler");
                     for (Restriction r : rows) sender.sendMessage("§8- §f" + r.name + " §7" + (r.until <= 0 ? "dauerhaft" : "bis " + time(r.until)) + " · " + r.reason);
-                    sender.sendMessage("§8/sas vanilla <Spieler> [Dauer|dauerhaft] [Grund] · aufheben <Spieler> · prüfen <Spieler> · status <Spieler>");
+                    sender.sendMessage("§8/sas vanilla <Spieler> [Dauer|dauerhaft] [Grund] · aufheben <Spieler> · prüfen <Spieler> · status <Spieler> · diagnose · reparieren");
                 }
                 case "aufheben", "lift", "entfernen", "remove" -> {
                     if (args.length < 2) { sender.sendMessage(plugin.prefix() + "/sas vanilla aufheben <Spieler>"); return true; }
@@ -411,6 +460,15 @@ final class ClientGuard implements Listener {
                     sender.sendMessage(plugin.prefix() + (probes() != null && probes().guardStart(p) ? "§aVollständige Client-Prüfung gestartet." : "§ePrüfung läuft bereits oder Paketadapter nicht bereit."));
                     describe(sender, p.getUniqueId());
                 }
+                case "diagnose", "diagnostik", "debug" -> {
+                    List<Map<String, Object>> rows = diagnostics();
+                    sender.sendMessage(plugin.prefix() + "§fClient-Schutz-Diagnose §7· " + (rows.stream().anyMatch(r -> !"info".equals(r.get("level"))) ? "§eProbleme gefunden" : "§aalles bereit"));
+                    for (Map<String, Object> r : rows) sender.sendMessage(("error".equals(r.get("level")) ? "§c✖ " : "warning".equals(r.get("level")) ? "§e! " : "§7i ") + "§f" + r.get("title") + " §7– " + r.get("detail"));
+                    ClientProbeManager probes = probes();
+                    for (Player p : Bukkit.getOnlinePlayers()) if (!plugin.isBedrockClient(p)) sender.sendMessage("§8- §f" + p.getName() + " §7" + (probes == null ? "–" : probes.probeState(p)));
+                    sender.sendMessage("§8/sas vanilla reparieren schaltet die Prüfung beim Beitritt vollständig ein.");
+                }
+                case "reparieren", "repair", "fix" -> { repair(sender.getName()); sender.sendMessage(plugin.prefix() + "§aPrüfung beim Beitritt eingeschaltet. Online-Spieler ohne Ergebnis werden jetzt geprüft."); }
                 case "status", "info" -> {
                     if (args.length < 2) { sender.sendMessage(plugin.prefix() + "/sas vanilla status <Spieler>"); return true; }
                     describe(sender, resolve(args[1]));
@@ -444,7 +502,7 @@ final class ClientGuard implements Listener {
 
     List<String> complete(String[] args) {
         if (args.length == 1) {
-            List<String> names = new ArrayList<>(List.of("liste", "aufheben", "prüfen", "status"));
+            List<String> names = new ArrayList<>(List.of("liste", "aufheben", "prüfen", "status", "diagnose", "reparieren"));
             for (Player p : Bukkit.getOnlinePlayers()) names.add(p.getName());
             return SimplexAdminSuite.filterStatic(names, args[0]);
         }

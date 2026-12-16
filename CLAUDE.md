@@ -6,8 +6,8 @@ Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Dok
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.28.1** (Build 73) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.35.0** | `Companion/AdminSuite/` |
+| iOS-App „Simplex Panel“ | **5.28.2** (Build 74) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **10.35.1** | `Companion/AdminSuite/` |
 | Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
@@ -134,6 +134,7 @@ LiteBans ist abgelöst (`litebans-migration.disable-litebans`, Standard an): `Li
 - `ClientFingerprint.java` (rein): Brand, Kanäle, Probenergebnisse → Urteil VANILLA/LIKELY_VANILLA/UNVERIFIED/MODDED/TAMPERED/CHEAT. `ClientGuard.java`: Vanilla-Pflicht (`client-guard.yml`), automatische Maßnahmen (`client-guard.auto.*`, Standard nur notify), `/v1/client-guard`, `/sas vanilla`. Integritätsproben in `ClientProbeManager.integrity()` (Kanarienschlüssel mit Fallback + `key.jump`-Kontrolle) erkennen Anti-Erkennungs-Mods; selbstabschaltend über `ClientFingerprint.reliable`. Ids mit `sas-` sind intern (Regel „none“).
 - `JoinShield.DEFAULT_MAX_PER_IP = 10`, einmalige Migration 5 → 10 (`default-10-migrated`). Ausgeschlossene/interne IPs zählen nie.
 - 5.28.1: `NBTModel.start()` lädt nur einmal – `.task` auf der Editor-Startseite läuft beim Zurücknavigieren erneut und hat vorher den Entwurf verworfen. Nie `load()` direkt in `.task`/`onAppear` einer Seite mit Entwurf. `NBTPlayerFields.positionInvalid`/`setPosition` reparieren kaputtes `Pos`.
+- 10.35.1/5.28.2: `ClientGuard.ensureProbe` prüft jeden Java-Spieler 10 s nach Beitritt selbst (`client-guard.probe-on-join`), unabhängig von `client-security.probes.auto-on-join`/`join-clients` (leer → `ClientProbeManager.DEFAULT_JOIN`). Diagnose `ClientGuard.diagnostics()`/`ClientProbeManager.joinProblems()`, Reparatur `repair`. Lokaler End-to-End-Test: Paper 26.3 + Python-Bot (Protokoll 777, Paket-IDs aus `--reports`), Roboter-Bestätigung dafür in der Test-Config aus.
 - App `SuiteClientGuard.swift` + `Core/SuiteClientGuardModel.swift`, Web `P["client-guard"]` in `shield.js`. Tests `Panel5280Tests`, `Release1350Harness`.
 
 ## Zuletzt behoben (10.19.0)

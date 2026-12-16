@@ -172,6 +172,12 @@
       box.append(S.card("Client-Schutz", { icon: "shield" }, h("div", { class: "stack" },
         h("p", { class: "muted", text: "Erkennt modifizierte Clients über Client-Brand, registrierte Mod-Kanäle (z. B. Voice Chat, Fabric API) und Schild-Proben auf Mod-Tastenbelegungen – auch Meteor mit Selbstschutz und Anti-Erkennungs-Mods (OpSec, Hidden-Meteor). Mit der Vanilla-Pflicht dürfen einzelne Java-Spieler nur noch mit unverändertem Client spielen." }),
         data.integrity && data.integrity.reliable === false ? S.notice("Integritätsproben pausiert: Auch Vanilla-Clients bestehen sie gerade nicht (neue Minecraft-Version?).", "warn") : null)));
+      var diag = data.diagnostics || [], problems = diag.filter(function (d) { return d.level !== "info"; });
+      if (data.diagnostics) box.append(S.card("Prüfstatus", { icon: problems.length ? "alert" : "check" }, h("div", { class: "stack" },
+        problems.length ? null : S.notice("Prüfung beim Beitritt ist bereit.", "ok"),
+        diag.map(function (d) { return S.notice(d.title + " – " + d.detail, d.level === "error" ? "danger" : d.level === "warning" ? "warn" : "info"); }),
+        manage && problems.length ? S.btn("Prüfung beim Beitritt reparieren", { kind: "primary", icon: "settings", onClick: function () { post({ operation: "repair" }, "Prüfung beim Beitritt eingeschaltet."); } }) : null,
+        h("p", { class: "small muted", text: "Im Spiel oder in der Konsole: /sas vanilla diagnose · /sas vanilla reparieren" }))));
       var rows = data.restrictions || [];
       box.append(S.card("Vanilla-Pflicht (" + rows.length + ")", { icon: "lock" }, rows.length ? h("div", { class: "list" }, rows.map(function (r) {
         return h("div", { class: "item" }, h("div", { class: "meta grow" }, h("b", { text: r.name + (r.online ? " ●" : "") }), h("small", { text: remaining(r) + " · " + r.reason + " · von " + r.actor })),
@@ -180,7 +186,7 @@
       var online = data.online || [];
       box.append(S.card("Java-Spieler online", { icon: "users" }, online.length ? h("div", { class: "list" }, online.map(function (p) {
         return h("div", { class: "item" },
-          h("div", { class: "meta grow" }, h("b", { text: p.name }), h("small", { text: "Brand: " + (p.brand || "–") + ((p.mods || []).length ? " · " + p.mods.join(", ") : "") })),
+          h("div", { class: "meta grow" }, h("b", { text: p.name }), h("small", { text: "Brand: " + (p.brand || "–") + ((p.mods || []).length ? " · " + p.mods.join(", ") : "") + (p.probe ? " · " + p.probe : "") })),
           S.badge(p.title, tone(p.verdict)), p.restricted ? S.badge("Vanilla-Pflicht", "warn") : null,
           manage ? S.btn("Prüfen", { size: "sm", onClick: function () { post({ operation: "probe", player: p.uuid }, "Prüfung gestartet."); } }) : null,
           manage && !p.restricted ? S.btn("Vanilla-Pflicht", { size: "sm", icon: "lock", onClick: function () { restrict(p.uuid, p.name); } }) : null);
@@ -197,6 +203,7 @@
       var channels = h("input", { class: "input", placeholder: "Erlaubter Kanal, z. B. voicechat:*", disabled: !manage });
       box.append(S.card("Einstellungen", { icon: "settings" }, h("div", { class: "stack" },
         h("div", { class: "row wrap" }, h("b", { class: "grow", text: "Client-Schutz aktiv" }), S.sw(!!st.enabled, function (v) { post({ operation: "settings", enabled: v }, "Gespeichert."); }, !manage)),
+        st.probeOnJoin === undefined ? null : h("div", { class: "row wrap" }, h("b", { class: "grow", text: "Jeden Java-Spieler beim Beitritt prüfen" }), S.sw(!!st.probeOnJoin, function (v) { post({ operation: "settings", probeOnJoin: v }, "Gespeichert."); }, !manage)),
         h("div", { class: "row wrap" }, h("b", { class: "grow", text: "Integritätsproben gegen Anti-Erkennungs-Mods" }), S.sw(!!st.integrityProbes, function (v) { post({ operation: "settings", integrityProbes: v }, "Gespeichert."); }, !manage)),
         h("div", { class: "row wrap" }, h("b", { class: "grow", text: "Vanilla-Pflicht: unbeantwortete Prüfung = trennen" }), S.sw(!!st.requireVerification, function (v) { post({ operation: "settings", requireVerification: v }, "Gespeichert."); }, !manage)),
         h("div", { class: "row wrap" }, (st.allowedChannels || []).map(function (c) {

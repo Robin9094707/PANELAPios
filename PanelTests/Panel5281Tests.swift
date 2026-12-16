@@ -37,7 +37,7 @@ import XCTest
     }
 
     func testReleaseNotes() {
-        XCTAssertEqual(WhatsNew.releases.first?.version, "5.28.1")
+        XCTAssertNotNil(WhatsNew.releases.first { $0.version == "5.28.1" })
         XCTAssertEqual(Set(WhatsNew.releases.map(\.version)).count, WhatsNew.releases.count)
     }
 }

@@ -22,6 +22,7 @@ struct SuiteClientGuardView: View {
                     .font(.callout).foregroundStyle(.secondary)
                 if data["integrity"]["reliable"] == .bool(false) { Label("Integritätsproben pausiert: Auch Vanilla-Clients bestehen sie gerade nicht (neue Minecraft-Version?).", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange) }
             }
+            diagnosticsSection
             restrictionsSection
             onlineSection
             automaticSection
@@ -37,6 +38,27 @@ struct SuiteClientGuardView: View {
             SuiteVanillaRestrictSheet(player: pick.id) { minutes, reason in run(SuiteClientGuardModel.restrictBody(player: pick.id, minutes: minutes, reason: reason)) }
         }
         .navigationDestination(item: $detail) { pick in SuiteClientGuardPlayerView(suite: suite, player: pick.id) }
+    }
+
+    /// 5.28.2: why players might not be probed on join, with a one-tap repair (Suite 10.35.1+).
+    @ViewBuilder private var diagnosticsSection: some View {
+        let rows = data["diagnostics"].array
+        let problems = rows.filter { $0["level"].string != "info" }
+        if data["diagnostics"] != .null {
+            Section {
+                if problems.isEmpty { Label("Prüfung beim Beitritt ist bereit", systemImage: "checkmark.seal.fill").foregroundStyle(.green) }
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label(row["title"].string, systemImage: SuiteClientGuardModel.diagnosticSymbol(row["level"].string))
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(SuiteClientGuardModel.diagnosticColor(row["level"].string))
+                        Text(row["detail"].string).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if manage && !problems.isEmpty {
+                    Button("Prüfung beim Beitritt reparieren", systemImage: "wrench.and.screwdriver.fill") { run(["operation": .string("repair")]) }
+                }
+            } header: { Text("Prüfstatus") } footer: { Text("Im Spiel oder in der Konsole: /sas vanilla diagnose · /sas vanilla reparieren") }
+        }
     }
 
     @ViewBuilder private var restrictionsSection: some View {
@@ -70,6 +92,7 @@ struct SuiteClientGuardView: View {
                             HStack { Text(row["name"].string).font(.headline); if row["restricted"].bool { Text("Vanilla-Pflicht").font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2).background(.orange.opacity(0.2), in: Capsule()) } }
                             Text(row["title"].string + " · Brand: " + (row["brand"].string.isEmpty ? "–" : row["brand"].string)).font(.caption).foregroundStyle(.secondary)
                             if !row["mods"].array.isEmpty { Text(row["mods"].array.map(\.string).joined(separator: ", ")).font(.caption2).foregroundStyle(.secondary).lineLimit(2) }
+                            if !row["probe"].string.isEmpty { Label(row["probe"].string, systemImage: "signature").font(.caption2).foregroundStyle(.secondary) }
                         }
                     }
                 }.buttonStyle(.plain)
@@ -107,6 +130,7 @@ struct SuiteClientGuardView: View {
     @ViewBuilder private var vanillaSettingsSection: some View {
         Section {
             Toggle("Client-Schutz aktiv", isOn: boolBinding("enabled"))
+            if settings["probeOnJoin"] != .null { Toggle("Jeden Java-Spieler beim Beitritt prüfen", isOn: boolBinding("probeOnJoin")) }
             Toggle("Integritätsproben (gegen Anti-Erkennungs-Mods)", isOn: boolBinding("integrityProbes"))
             Toggle("Bei Vanilla-Pflicht: unbeantwortete Prüfung = trennen", isOn: boolBinding("requireVerification"))
             ForEach(settings["allowedChannels"].array.map(\.string), id: \.self) { channel in

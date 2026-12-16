@@ -18,6 +18,10 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.28.2", title: "Client-Schutz: Prüfstatus", summary: "Sieh sofort, ob beim Beitritt geprüft wird – und behebe es mit einem Tipp.", items: [
+            .init(symbol: "stethoscope", title: "Prüfstatus", detail: "Der Client-Schutz zeigt, was die Prüfung beim Beitritt blockiert (abgeschaltete Proben, leere Join-Liste, fehlender Paketadapter) und bei jedem Spieler den Prüfstand."),
+            .init(symbol: "wrench.and.screwdriver.fill", title: "Reparieren", detail: "Ein Tipp schaltet die Prüfung beim Beitritt vollständig ein. Mit Admin Suite 10.35.1 wird jeder Java-Spieler ohnehin selbst geprüft.")
+        ]),
         WhatsNewRelease(version: "5.28.1", title: "NBT-Änderungen bleiben erhalten", summary: "Anwenden klappt jetzt zuverlässig – auch nach Änderungen in „Alle NBT-Daten“.", items: [
             .init(symbol: "checkmark.circle.fill", title: "Entwurf geht nicht mehr verloren", detail: "Beim Zurückkehren aus der Suche oder „Alle NBT-Daten“ wurde die Datei neu geladen und deine Änderungen verworfen. Jetzt bleibt der Entwurf erhalten, bis du anwendest oder verwirfst."),
             .init(symbol: "location.slash.fill", title: "Ungültige Position reparieren", detail: "Kaputte Koordinaten (NaN, außerhalb der Welt oder beschädigtes Pos-Feld) werden erkannt und lassen sich mit einem Tipp neu setzen. Ungültige Fallhöhe, Bewegung und Blickrichtung werden dabei auf 0 gesetzt.")

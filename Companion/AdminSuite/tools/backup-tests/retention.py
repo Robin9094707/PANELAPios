@@ -1,6 +1,6 @@
 from pathlib import Path
 import os,subprocess,tempfile,time,hashlib,hmac,gzip,json
-jar=Path('SimplexAdminSuite-10.35.0.jar').resolve()
+jar=Path('SimplexAdminSuite-10.35.1.jar').resolve()
 with tempfile.TemporaryDirectory() as tmp:
  os.chdir(tmp)
  Path('repo').mkdir()

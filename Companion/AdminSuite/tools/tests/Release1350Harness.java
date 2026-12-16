@@ -11,6 +11,7 @@ final class Release1350Harness {
     static ClientFingerprint.Report run(String brand, List<String> channels, Map<String, String> probes) { return run(brand, channels, probes, 60_000, true); }
 
     public static void main(String[] args) {
+        check(ClientProbeManager.DEFAULT_JOIN.equals(java.util.List.of("meteor-client", "liquidbounce", "wurst", "freecam", "xray-fabric", "chestesp")), "10.35.1 default join probes match shipped config");
         var clean = Map.of("meteor-client", "NOT_DETECTED", "freecam", "NOT_DETECTED", ClientFingerprint.CANARY, "NOT_DETECTED", ClientFingerprint.VANILLA_CONTROL, "NOT_DETECTED");
         // Plain vanilla client with answered probes is verified vanilla.
         var vanilla = run("vanilla", List.of(), clean);

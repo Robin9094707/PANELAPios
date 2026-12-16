@@ -92,6 +92,47 @@ final class ClientProbeManager {
     boolean probing(UUID id){return active.containsKey(id);}
     /** 10.35.0: full scan for the client guard (all enabled signatures + integrity probes). */
     boolean guardStart(Player target){if(active.containsKey(target.getUniqueId())||plugin.isBedrockClient(target))return false;start(Bukkit.getConsoleSender(),target,definitions,true,false,false);return active.containsKey(target.getUniqueId());}
+    /** 10.35.1: default cheat probes used when a server's join list is empty (same as the shipped config). */
+    static final List<String> DEFAULT_JOIN=List.of("meteor-client","liquidbounce","wurst","freecam","xray-fabric","chestesp");
+    /** 10.35.1: join probe for the client guard – the configured join list, or the default cheat probes when it is empty. */
+    boolean guardJoin(Player target){
+        if(active.containsKey(target.getUniqueId())||plugin.isBedrockClient(target)||!packets.available(target.getUniqueId())||plugin.adminRuntime.blocked(target))return false;
+        List<Definition> defs=joinDefinitions();
+        if(defs.isEmpty())defs=definitions.stream().filter(d->DEFAULT_JOIN.contains(d.id)&&enabled(d.id)).toList();
+        if(defs.isEmpty())return false;
+        start(Bukkit.getConsoleSender(),target,defs,false,false,false);
+        return active.containsKey(target.getUniqueId());
+    }
+    boolean adapterReady(UUID id){return packets.available(id);}
+    /** 10.35.1: short state of the probe for this connection (app/console diagnostics). */
+    String probeState(Player p){
+        if(plugin.isBedrockClient(p))return "Bedrock – keine Schild-Probe";
+        if(active.containsKey(p.getUniqueId()))return "Prüfung läuft";
+        Report r=reports.get(p.getUniqueId());String current=connections.get(p.getUniqueId());
+        if(r!=null&&current!=null&&current.equals(r.connection))return "Geprüft "+new java.text.SimpleDateFormat("HH:mm:ss").format(new Date(r.at))+" · "+r.status;
+        if(plugin.adminRuntime.blocked(p))return "Wartet auf Roboter-Bestätigung";
+        if(!packets.available(p.getUniqueId()))return "Paketadapter nicht bereit";
+        return "Noch nicht geprüft";
+    }
+    /** 10.35.1: human-readable reasons why players are not probed on join (empty = everything fine). */
+    List<String[]> joinProblems(){
+        List<String[]> out=new ArrayList<>();
+        var c=plugin.getConfig();
+        if(!c.getBoolean(ClientProbeRules.ROOT+"enabled",true))out.add(new String[]{"error","Client-Prüfungen sind abgeschaltet","client-security.probes.enabled = false – es wird niemand geprüft."});
+        if(!c.getBoolean(ClientProbeRules.ROOT+"auto-on-join",true))out.add(new String[]{"warning","Automatische Prüfung beim Beitritt ist aus","client-security.probes.auto-on-join = false. Der Client-Schutz prüft trotzdem jeden Java-Spieler, solange „Beim Beitritt prüfen“ an ist."});
+        if(joinDefinitions().isEmpty())out.add(new String[]{"warning","Keine Proben für den Beitritt ausgewählt","client-security.probes.join-clients ist leer oder alle Regeln sind deaktiviert – es werden die Standard-Cheat-Proben (Meteor, Wurst, LiquidBounce …) verwendet."});
+        if(definitions.stream().noneMatch(d->d.id.equals("meteor-client")))out.add(new String[]{"error","Meteor-Probe fehlt","client-probes.yml enthält keinen Eintrag meteor-client."});
+        else if(!enabled("meteor-client"))out.add(new String[]{"error","Meteor-Probe ist deaktiviert","client-security.probes.rules.meteor-client.enabled = false."});
+        return out;
+    }
+    /** 10.35.1: switches join probing back on (probes enabled, auto on join, default cheat probes enabled and selected). */
+    void repairJoin(){
+        var c=plugin.getConfig();
+        c.set(ClientProbeRules.ROOT+"enabled",true);c.set(ClientProbeRules.ROOT+"auto-on-join",true);
+        List<String> ids=new ArrayList<>(c.getStringList(ClientProbeRules.ROOT+"join-clients"));
+        for(String id:DEFAULT_JOIN){if(definitions.stream().anyMatch(d->d.id.equals(id))){c.set(ClientProbeRules.ROOT+"rules."+id+".enabled",true);if(!ids.contains(id)&&!ids.contains("all"))ids.add(id);}}
+        c.set(ClientProbeRules.ROOT+"join-clients",ids);plugin.saveConfig();
+    }
     /** Unknown key must come back as its fallback; a vanilla key must be translated. Fresh random key per scan. */
     List<Definition> integrity(){if(plugin.clientGuard==null||!plugin.clientGuard.integrityProbes())return List.of();String nonce=Long.toString(Math.abs(new java.security.SecureRandom().nextLong()%2176782336L),36);return List.of(new Definition(ClientFingerprint.CANARY,definitionName(ClientFingerprint.CANARY),"sas.check."+nonce,"TRANSLATE","sas:"+nonce),new Definition(ClientFingerprint.VANILLA_CONTROL,definitionName(ClientFingerprint.VANILLA_CONTROL),"key.jump","TRANSLATE","sas:v"+nonce));}
     List<Definition> definitions(){return definitions;}
