@@ -233,13 +233,37 @@ enum NBTPlayerFields {
     static let dimensions = [("minecraft:overworld", "Oberwelt"), ("minecraft:the_nether", "Nether"), ("minecraft:the_end", "Ende")]
     static let gameModes = [("0", "Überleben"), ("1", "Kreativ"), ("2", "Abenteuer"), ("3", "Zuschauer")]
     static let abilityTitles = ["flying": "Fliegt gerade", "mayfly": "Darf fliegen", "invulnerable": "Unverwundbar", "instabuild": "Sofort abbauen (Kreativ)", "mayBuild": "Darf bauen", "flySpeed": "Fluggeschwindigkeit", "walkSpeed": "Laufgeschwindigkeit"]
+    /// Raw values of `Pos` – may contain NaN/∞ for a broken player file. nil when the field is missing or malformed.
     static func position(_ root: NBTNode) -> [Double]? {
-        guard let pos = root.child("Pos"), pos.children.count == 3 else { return nil }
+        guard let pos = root.child("Pos"), pos.type == 9, pos.children.count == 3, pos.children.allSatisfy({ (5...6).contains($0.type) }) else { return nil }
         let values = pos.children.compactMap { Double($0.text) }; return values.count == 3 ? values : nil
     }
+    /// 5.28.1: true when `Pos` is missing, malformed, not finite or outside the world – the player cannot join there.
+    static func positionInvalid(_ root: NBTNode) -> Bool {
+        guard let values = position(root) else { return true }
+        return !values.allSatisfy { $0.isFinite && abs($0) <= 30_000_000 } || !(-2048...4096).contains(values[1])
+    }
+    /// Sets the position. A missing or malformed `Pos` (wrong type, wrong length, Float list) is rebuilt as three Doubles.
     static func setPosition(_ root: inout NBTNode, x: Double, y: Double, z: Double) throws {
-        guard let pos = root.child("Pos"), pos.children.count == 3 else { throw NBTEdit.Failure(message: "Kein Pos-Feld gefunden.") }
         guard [x, y, z].allSatisfy({ $0.isFinite && abs($0) <= 30_000_000 }), (-2048...4096).contains(y) else { throw NBTEdit.Failure(message: "Koordinaten außerhalb der Welt.") }
-        for (index, value) in [x, y, z].enumerated() { try NBTEdit.setValue(&root, pos.children[index].id, String(value)) }
+        var fresh = NBTNode.make(type: 9, name: "Pos", listType: 6)
+        for value in [x, y, z] { var d = NBTNode.make(type: 6, name: ""); try d.setText(String(value)); fresh.children.append(d) }
+        if let index = root.children.firstIndex(where: { $0.name == "Pos" }) {
+            let old = root.children[index]
+            if old.type == 9, old.listType == 6, old.children.count == 3, old.children.allSatisfy({ $0.type == 6 }) {
+                for (i, value) in [x, y, z].enumerated() { try root.children[index].children[i].setText(String(value)) }
+            } else { fresh.id = old.id; fresh.nameBytes = old.nameBytes; root.children[index] = fresh }
+        } else { root.children.append(fresh) }
+        // A broken fall distance or motion keeps the player stuck after the move – reset only invalid values.
+        for name in ["Motion", "Rotation"] {
+            if let index = root.children.firstIndex(where: { $0.name == name }), root.children[index].type == 9 {
+                for i in root.children[index].children.indices where (5...6).contains(root.children[index].children[i].type) {
+                    if !(Double(root.children[index].children[i].text)?.isFinite ?? false) { try root.children[index].children[i].setText("0") }
+                }
+            }
+        }
+        for name in ["FallDistance", "fall_distance"] {
+            if let index = root.children.firstIndex(where: { $0.name == name }), (5...6).contains(root.children[index].type), !(Double(root.children[index].text)?.isFinite ?? false) { try root.children[index].setText("0") }
+        }
     }
 }

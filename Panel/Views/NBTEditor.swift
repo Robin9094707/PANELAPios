@@ -60,6 +60,16 @@ import CryptoKit
         return UUID(uuidString: name) == nil ? nil : name.lowercased()
     }
 
+    private var started = false
+    /// 5.28.1: `.task` runs again whenever the editor's root page reappears (e.g. back from „Alle NBT-Daten“).
+    /// Loading only once keeps the local draft – before, returning to the root silently reloaded the file
+    /// and threw every change away, so „Anwenden“ stayed disabled.
+    func start() async {
+        guard !started else { return }
+        started = true
+        await load()
+    }
+
     func load() async {
         busy = true; defer { busy = false }
         do {
@@ -198,7 +208,7 @@ struct NBTEditor: View {
                         Button("Wiederholen", systemImage: "arrow.uturn.forward") { model.redo() }.disabled(model.redoStack.isEmpty || model.busy)
                     }
                 }
-                .task { await model.load() }
+                .task { await model.start() }
                 .confirmationDialog("NBT-Änderungen anwenden?", isPresented: $confirm, titleVisibility: .visible) { Button("Sichern & anwenden (\(model.changes.count) Änderungen)") { Task { await model.apply() } } } message: { Text(confirmText) }
                 .confirmationDialog("Lokale Änderungen verwerfen?", isPresented: $discard, titleVisibility: .visible) { Button("Verwerfen", role: .destructive) { dismiss() } }
                 .sheet(item: $share) { ShareSheet(url: $0.url) }
@@ -293,11 +303,13 @@ struct NBTStateSection: View {
                     if !NBTPlayerFields.dimensions.contains(where: { $0.0 == dimension.text }) { Text(dimension.text).tag(dimension.text) }
                 }
             }
-            if let pos = NBTPlayerFields.position(root) {
+            if root.child("Pos") != nil || root.child("DataVersion") != nil {
+                let invalid = NBTPlayerFields.positionInvalid(root)
                 Button { position = true } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Label("Position bearbeiten", systemImage: "location.fill")
-                        Text(pos.map { $0.formatted(.number.precision(.fractionLength(1))) }.joined(separator: " / ")).font(.caption.monospaced()).foregroundStyle(.secondary)
+                        Label(invalid ? "Ungültige Position reparieren" : "Position bearbeiten", systemImage: invalid ? "exclamationmark.triangle.fill" : "location.fill")
+                            .foregroundStyle(invalid ? Color.orange : Color.panelAccent)
+                        Text(positionText(root)).font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -312,6 +324,10 @@ struct NBTStateSection: View {
         }
     }
     func apply(_ id: UUID, _ value: String) { do { try model.update(id, value) } catch { model.error = error.localizedDescription } }
+    func positionText(_ root: NBTNode) -> String {
+        guard let pos = NBTPlayerFields.position(root) else { return root.child("Pos") == nil ? "Pos fehlt" : "Pos ist beschädigt" }
+        return pos.map { $0.isFinite ? $0.formatted(.number.precision(.fractionLength(1))) : "ungültig" }.joined(separator: " / ")
+    }
 }
 
 struct NBTSliderRow: View {
@@ -370,7 +386,11 @@ struct NBTPositionEditor: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button("Übernehmen") { save() } }
                 }
-                .onAppear { if let pos = model.root.flatMap(NBTPlayerFields.position) { x = String(pos[0]); y = String(pos[1]); z = String(pos[2]) } }
+                .onAppear {
+                    guard let pos = model.root.flatMap(NBTPlayerFields.position) else { return }
+                    let finite = pos.map { $0.isFinite ? String($0) : "" }
+                    x = finite[0]; y = finite[1]; z = finite[2]
+                }
         }
     }
     func round() {

@@ -1,3 +1,7 @@
+## Panel 5.28.1
+
+NBT-Editor: Änderungen gehen beim Navigieren nicht mehr verloren, „Anwenden“ funktioniert wieder. Ungültige Positionen lassen sich direkt reparieren. Admin Suite bleibt 10.35.0. [Details](UPDATE-5.28.1.md)
+
 ## Panel 5.28.0 und Admin Suite 10.35.0
 
 Neuer NBT-Editor (Inventar, Werte, Position, Suche, Rückgängig, Sicherungen; Offline-Spieler auch bei laufendem Server), Client-Schutz gegen Meteor & Co. mit vielen Fingerabdrücken, Vanilla-Pflicht für einzelne Java-Spieler und IP-Limit 10 als Standard. [Update-Anleitung](UPDATE-5.28.0.md)

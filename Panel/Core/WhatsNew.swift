@@ -18,6 +18,10 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.28.1", title: "NBT-Änderungen bleiben erhalten", summary: "Anwenden klappt jetzt zuverlässig – auch nach Änderungen in „Alle NBT-Daten“.", items: [
+            .init(symbol: "checkmark.circle.fill", title: "Entwurf geht nicht mehr verloren", detail: "Beim Zurückkehren aus der Suche oder „Alle NBT-Daten“ wurde die Datei neu geladen und deine Änderungen verworfen. Jetzt bleibt der Entwurf erhalten, bis du anwendest oder verwirfst."),
+            .init(symbol: "location.slash.fill", title: "Ungültige Position reparieren", detail: "Kaputte Koordinaten (NaN, außerhalb der Welt oder beschädigtes Pos-Feld) werden erkannt und lassen sich mit einem Tipp neu setzen. Ungültige Fallhöhe, Bewegung und Blickrichtung werden dabei auf 0 gesetzt.")
+        ]),
         WhatsNewRelease(version: "5.28.0", title: "NBT-Editor & Client-Schutz", summary: "Spielerdaten komfortabel bearbeiten – auch bei laufendem Server – und Cheat-Clients zuverlässig erkennen.", items: [
             .init(symbol: "shippingbox.fill", title: "Neuer NBT-Editor", detail: "Inventar und Endertruhe, Leben, Hunger, XP, Spielmodus, Dimension und Position direkt bearbeiten. Mit Suche, Rückgängig, Änderungsliste und Sicherungen."),
             .init(symbol: "person.crop.circle.badge.moon", title: "Offline-Spieler bei laufendem Server", detail: "Mit gekoppelter Admin Suite lassen sich Spieler bearbeiten, die gerade offline sind – nur während der Spieler online ist, bleibt Anwenden gesperrt."),
