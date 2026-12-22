@@ -1,12 +1,14 @@
 #!/bin/bash
 # Run from Companion/AdminSuite after build-real.py. Synthetic MCA process and Paper main.
 set -eu
+version=$(awk '/^version:/ {print $2; exit}' "$(dirname "$0")/../../src/main/resources/plugin.yml")
+test -n "$version"
 trap 'rm -rf "$work"' EXIT
 work=$(mktemp -d)
 d=$work
 cp target/SimplexStart.jar "$d"
 mkdir -p "$d/plugins/SimplexAdminSuite/world-trimmer/tools" "$d/world/region"
-cp target/SimplexAdminSuite-10.35.1.jar "$d/plugins/"
+cp target/SimplexAdminSuite-${version}.jar "$d/plugins/"
 cp tools/backup-tests/tests/Probe.java "$d"
 cat >"$d/Mock.java" <<'JAVA'
 public class Mock {public static void main(String[] args)throws Exception{

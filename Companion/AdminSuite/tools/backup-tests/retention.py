@@ -1,6 +1,8 @@
 from pathlib import Path
 import os,subprocess,tempfile,time,hashlib,hmac,gzip,json
-jar=Path('SimplexAdminSuite-10.35.1.jar').resolve()
+plugin = Path(__file__).resolve().parents[2] / "src/main/resources/plugin.yml"
+version = next(line.split(":",1)[1].strip() for line in plugin.read_text().splitlines() if line.startswith("version:"))
+jar = Path(f"SimplexAdminSuite-{version}.jar").resolve()
 with tempfile.TemporaryDirectory() as tmp:
  os.chdir(tmp)
  Path('repo').mkdir()

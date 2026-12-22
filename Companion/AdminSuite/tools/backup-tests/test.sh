@@ -1,6 +1,8 @@
 #!/bin/bash
 set -eu
-jar="$PWD/SimplexAdminSuite-10.35.1.jar"
+version=$(awk '/^version:/ {print $2; exit}' "$(dirname "$0")/../../src/main/resources/plugin.yml")
+test -n "$version"
+jar="$PWD/SimplexAdminSuite-${version}.jar"
 work=$(mktemp -d)
 echo "$work"
 mkdir "$work"/{server,remote}
