@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><main id="app"></main>
+<link rel="stylesheet" href="../../src/main/resources/web/app.css">
+<script src="../../src/main/resources/web/core.js"></script>
+<script src="../../src/main/resources/web/admin.js"></script>
+<script>
+(async () => {
+    const S = window.Simplex, posts = [];
+    const check = (v, msg) => { if (!v) throw Error(msg); };
+    const click = title => Array.from(document.querySelectorAll("button")).find(b => b.textContent.trim() === title).click();
+    const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+    S.title = S.toast = () => {};
+    S.confirm = async () => true;
+    S.api = async (path, opts) => {
+        if (opts?.body) posts.push(opts.body);
+        if (path.endsWith("/me")) return {username:"chief",minecraft:"test",discord:"123",enabled:true};
+        return {items:[
+            {username:"alex",minecraftName:"Robin",enabled:true,editableRights:["data.players","data.server"],permissions:["data.players"]},
+            {username:"pat",enabled:true}
+        ],passwordRequests:[{id:"one",name:"Test",target:"uuid",note:"<b>Hinweis</b>",ip:"192.0.2.1",created:Date.now()}]};
+    };
+    await S.pages["admin-access"]("", "", () => true);
+    check(document.querySelector("details").textContent.includes("<b>Hinweis</b>"),"Note rendered as markup");
+    click("Ablehnen");
+    await settle();
+    check(posts[0].requestId === "one" && posts[0].operation === "deny-password","Review mismatch");
+    const search = document.querySelector("input[type=search]");
+    search.value = "Robin";
+    search.dispatchEvent(new Event("input"));
+    check(document.querySelectorAll("section[hidden]").length === 1,"Account search");
+    click("Freigegebene Rechte bearbeiten");
+    const filter = document.querySelector(".modal input[type=search]");
+    filter.value = "server";
+    filter.dispatchEvent(new Event("input"));
+    const visible = document.querySelectorAll(".modal .stack label.check:not([hidden])");
+    Array.from(visible).find(el=>el.textContent.includes("data.server")).click();
+    click("Speichern");
+    await settle();
+    check(posts[1].rights.sort().join(",")==="data.players,data.server","Filtered right lost");
+    document.body.dataset.result="passed";
+})().catch(err => {document.body.textContent=String(err);});
+</script>

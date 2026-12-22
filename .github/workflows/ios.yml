@@ -154,6 +154,11 @@ jobs:
         run: python3 tools/test-830.py
         env:
           TEST_DATABASE: "1"
+      - name: Check account filters, review actions and retained selections in Chrome
+        working-directory: Companion/AdminSuite
+        run: |
+          google-chrome --headless --disable-gpu --window-size=390,844 --virtual-time-budget=3000 --dump-dom "file://$PWD/tools/tests/access-smoke.html" > "$RUNNER_TEMP/access-test.html"
+          grep -q 'data-result="passed"' "$RUNNER_TEMP/access-test.html" || { tail -c 800 "$RUNNER_TEMP/access-test.html"; exit 1; }
       - name: Verify integrated backup engine and launcher
         working-directory: Companion/AdminSuite/target
         run: |

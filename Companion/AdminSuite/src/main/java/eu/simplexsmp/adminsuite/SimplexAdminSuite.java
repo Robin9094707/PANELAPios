@@ -15608,10 +15608,9 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             profile.addAction("Admin-Authentifizierung angefordert");
             plugin.database.save(profile);
             Bukkit.getScheduler().runTaskLater(plugin, () -> prompt(player), 10L);
-            long startedAt = session.startedAt;
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 AuthSession current = pending.get(uuid);
-                if (current != null && current.startedAt == startedAt && System.currentTimeMillis() - current.startedAt >= timeoutMillis) {
+                if (current == session && Bukkit.getPlayer(uuid)==player) {
                     failAndKick(player, "Admin authentication timed out.");
                 }
             }, Math.max(20L, timeoutMillis / 50L));
@@ -15625,7 +15624,17 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                 return;
             }
             long now = System.currentTimeMillis();
-            if (now - session.lastPromptAt < 1200L) return;
+            if (now - session.lastPromptAt < 1200L) {
+                if (!session.retryScheduled) {
+                    session.retryScheduled=true;
+                    long previous=session.lastPromptAt;
+                    Bukkit.getScheduler().runTaskLater(plugin,()->{
+                        session.retryScheduled=false;
+                        if(pending.get(player.getUniqueId())==session && session.lastPromptAt==previous)prompt(player);
+                    },25L);
+                }
+                return;
+            }
             session.lastPromptAt = now;
             if (plugin.bedrockMenus.isBedrock(player)) {
                 if (!plugin.bedrockMenus.openAdminAuthentication(player)) {
@@ -15638,7 +15647,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         }
 
         private void submit(Player player, String password) {
-            if (player == null || !isLocked(player)) return;
+            if (player == null || Bukkit.getPlayer(player.getUniqueId())!=player || !isLocked(player)) return;
             AuthSession session = pending.get(player.getUniqueId());
             if (session == null) {
                 begin(player);
@@ -15691,7 +15700,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         }
 
         private void cancelled(Player player) {
-            if (player == null || !isLocked(player)) return;
+            if (player == null || Bukkit.getPlayer(player.getUniqueId())!=player || !isLocked(player)) return;
             AuthSession session = pending.get(player.getUniqueId());
             if (session == null) return;
             session.cancellations++;
@@ -15957,6 +15966,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         private final Location anchor;
         private int attempts;
         private int cancellations;
+        private boolean retryScheduled;
         private long lastPromptAt;
 
         private AuthSession(long startedAt, Location anchor) {
