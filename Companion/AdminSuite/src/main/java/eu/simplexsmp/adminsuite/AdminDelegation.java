@@ -83,6 +83,11 @@ final class AdminDelegation {
                 return plugin.staffChat.notifications(linked, bool(input, "enabled"), text(input, "duration"));
             }
             if (input == null) return overview(actor);
+            if(Set.of("approve-password","deny-password").contains(text(input,"operation"))){
+                requireOwner(users.owner(actor));
+                plugin.reviewPassword(actor,users.minecraft(actor),text(input,"requestId"),"approve-password".equals(input.get("operation")));
+                return SimplexAdminSuite.appMap("ok",true);
+            }
             return apply(actor, input);
         });
         AppApiManager.send(exchange, 200, result);
@@ -95,7 +100,7 @@ final class AdminDelegation {
             .filter(name -> owner || users.adminPolicy(name).manager().equals(actor))
             .map(name -> row(name, actor, true)).toList();
         return SimplexAdminSuite.appMap("items", rows, "owner", owner, "self", row(actor, actor, false),
-            "catalog", owner ? catalog() : List.of());
+            "catalog", owner ? catalog() : List.of(),"passwordRequests",owner ? plugin.passwordRequests() : List.of());
     }
 
     private Map<String, Object> row(String name, String actor, boolean management) {

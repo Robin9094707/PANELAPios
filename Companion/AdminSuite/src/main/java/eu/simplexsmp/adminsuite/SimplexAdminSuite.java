@@ -1805,7 +1805,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             return true;
         }
         if (sender instanceof Player && adminSecurity.isLocked((Player) sender)) {
-            sender.sendMessage(prefix() + "Authentifiziere dich zuerst. Java: Passwort direkt in den Chat schreiben. Bedrock: Passwortformular verwenden.");
+            sender.sendMessage(prefix() + "Authentifiziere dich zuerst. Nutze das Anmeldeformular.");
             return true;
         }
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
@@ -2322,15 +2322,19 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         }
     }
 
+    List<Map<String,Object>> passwordRequests(){return adminSecurity==null?List.of():adminSecurity.listRequests();}
+    void reviewPassword(String actor,UUID linked,String token,boolean approve){adminSecurity.review(actor,linked,token,approve);}
     private void promptJavaAdminAuthentication(Player player) {
-        if (player == null || adminSecurity == null || !adminSecurity.isLocked(player)) return;
-        player.closeInventory();
-        player.sendMessage(playerUiText(player, color("&8&m----------------------------------------")));
-        menuNotice(player,prefix() + color("&cAdmin-Authentifizierung erforderlich"));
-        player.sendMessage(playerUiText(player, color("&7Schreibe dein Admin-Passwort jetzt &fdirekt in den Chat&7.")));
-        player.sendMessage(playerUiText(player, color("&7Die Nachricht wird nicht öffentlich gesendet und für die Suite nicht protokolliert.")));
-        player.sendMessage(playerUiText(player, color("&7Verbleibende Versuche: &f" + adminSecurity.remainingAttempts(player))));
-        player.sendMessage(playerUiText(player, color("&8&m----------------------------------------")));
+        AuthSession current=adminSecurity.pending.get(player.getUniqueId());
+        if(current==null || !adminSecurity.isLocked(player))return;
+        if(!NativeTextDialogs.credentials(this,player,"Admin-Anmeldung · "+adminSecurity.remainingAttempts(player)+" Versuche",true,false,
+            ()->adminSecurity.pending.get(player.getUniqueId())==current && adminSecurity.isLocked(player),
+            v->adminSecurity.submit(player,v.get(0)),()->{
+                if(!NativeTextDialogs.credentials(this,player,"Zugang wiederherstellen",false,true,
+                    ()->adminSecurity.pending.get(player.getUniqueId())==current && adminSecurity.isLocked(player),
+                    v->adminSecurity.request(player,v.get(0),v.get(1),v.get(2)),()->promptJavaAdminAuthentication(player)))
+                    promptJavaAdminAuthentication(player);
+            }))player.sendMessage("§cDialog nicht verfügbar. Bitte mit aktuellem Java-Client verbinden. Kein Passwort im Chat eingeben.");
     }
 
     private void scheduleStaffJoinSummary(Player player) {
@@ -2445,7 +2449,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (bedrockMenus.isBedrock(player)) {
                 menuNotice(player,prefix() + color("&cAdmin-Authentifizierung erforderlich. &7Gib dein Passwort im Bedrock-Formular ein."));
             } else {
-                menuNotice(player,prefix() + color("&cAdmin-Authentifizierung erforderlich. &7Schreibe dein Passwort direkt in den Chat."));
+                menuNotice(player,prefix() + color("&cAdmin-Authentifizierung erforderlich. &7Öffne das Anmeldeformular."));
             }
         }
         return true;
@@ -2469,32 +2473,17 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     public void onChat(AsyncPlayerChatEvent event) {
         Player player = event.getPlayer();
         if (adminRuntime != null && adminRuntime.blocked(player)) { event.setCancelled(true); return; }
+        if (adminSecurity != null && adminSecurity.isLocked(player)) {
+            event.setCancelled(true);
+            event.setMessage("********");
+            Bukkit.getScheduler().runTask(this, () -> adminSecurity.prompt(player));
+            return;
+        }
         if (adminUpdate != null && adminUpdate.acceptText(player, event.getMessage())) { event.setCancelled(true); return; }
         if (tickets != null && tickets.acceptText(player, event.getMessage())) { event.setCancelled(true); return; }
 
         final String entered = event.getMessage();
         if (moderationControl != null && moderationControl.gateChat(player, entered)) { event.setCancelled(true); return; }
-
-        if (adminSecurity != null && adminSecurity.isLocked(player)) {
-            event.setCancelled(true);
-            event.setMessage("********");
-            if (bedrockMenus.isBedrock(player)) {
-                Bukkit.getScheduler().runTask(this, () -> {
-                    player.sendMessage(playerUiText(player, prefix() + color("&cNutze für die Admin-Anmeldung das geöffnete Bedrock-Formular.")));
-                    adminSecurity.prompt(player);
-                });
-            } else {
-                Bukkit.getScheduler().runTask(this, () -> adminSecurity.submit(player, entered));
-            }
-            return;
-        }
-
-        if (adminSecurity != null && adminSecurity.isPasswordChangePending(player.getUniqueId())) {
-            event.setCancelled(true);
-            event.setMessage("********");
-            Bukkit.getScheduler().runTask(this, () -> adminSecurity.handlePasswordChangeChat(player, entered));
-            return;
-        }
 
         if (blockWhileRulesPending(player, event::setCancelled)) return;
 
@@ -4728,13 +4717,13 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         fill(inv);
         boolean active = getConfig().getBoolean("admin-security.enabled", true);
         inv.setItem(4, item(active ? Material.IRON_BARS : Material.BARRIER, active ? "&aPasswortschutz aktiv" : "&cPasswortschutz inaktiv",
-                "&7Geschützt werden alle Operatoren und", "&7Spieler mit Admin-Menüberechtigung.", "&7Java nutzt eine geschützte Chat-Eingabe,", "&7Bedrock ein natives Formular."));
+                "&7Geschützt werden alle Operatoren und", "&7Spieler mit Admin-Menüberechtigung.", "&7Java nutzt einen Paper-Dialog,", "&7Bedrock ein natives Formular."));
         inv.setItem(11, item(active ? Material.RED_DYE : Material.LIME_DYE, active ? "&cPasswortschutz deaktivieren" : "&aPasswortschutz aktivieren", "&7Nur echte Server-Operatoren dürfen dies ändern."));
         inv.setItem(13, item(Material.COMPARATOR, "&eMaximale Versuche", "&7Aktuell: &f" + getConfig().getInt("admin-security.max-attempts", 3), "&7Klick wechselt zwischen 3, 4 und 5."));
         inv.setItem(15, item(Material.CLOCK, "&eZeitlimit", "&7Aktuell: &f" + getConfig().getLong("admin-security.timeout-seconds", 90L) + " Sekunden", "&7Klick wechselt 60/90/120/180."));
         inv.setItem(20, item(Material.NAME_TAG, "&bEigenes Passwort ändern",
                 "&7Aktuell: &f" + (adminSecurity.hasPersonalPassword(admin.getUniqueId()) ? "Persönliches Passwort" : "Allgemeines Serverpasswort"),
-                "&7Das neue Passwort wird zweimal", "&7verdeckt über den Chat abgefragt."));
+                "&7Das neue Passwort wird zweimal", "&7im Formular abgefragt. Eingabe sichtbar."));
         inv.setItem(22, item(Material.BOOK, "&eAllgemeines Serverpasswort",
                 "&7Konsole: sas password set <Passwort>",
                 "&7Gilt als Standard für Admins ohne", "&7persönliches Passwort."));
@@ -7120,7 +7109,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     /** 10.17.0 chat break helpers. */
     List<UUID> whisperRecipients(Player sender, String command) { return adminSpy == null ? List.of() : adminSpy.recipients(sender, adminSpy.whisper(command)); }
     String whisperText(String command) { var whisper = adminSpy == null ? null : adminSpy.whisper(command); return whisper == null ? "" : whisper.text(); }
-    boolean chatSilenceBypass(Player player) { return adminSecurity != null && (adminSecurity.isLocked(player) || adminSecurity.isPasswordChangePending(player.getUniqueId())); }
+    boolean chatSilenceBypass(Player player) { return adminSecurity != null && (adminSecurity.isLocked(player)); }
     boolean chatSilenceHidden(Player target, Player viewer) { return isPubliclyHidden(target) && !has(viewer, "simplexadminsuite.admin") || !viewer.canSee(target); }
     String chatSilenceFilterStatus() {
         if (qualityOfLife == null) return "unavailable";
@@ -10936,8 +10925,18 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         public boolean openAdminAuthentication(Player admin) {
             if (!isBedrock(admin) || plugin.adminSecurity == null || !plugin.adminSecurity.isLocked(admin)) return false;
             CustomForm.Builder form = CustomForm.builder().title("§l§cADMIN-ANMELDUNG")
-                    .input("§fPersönliches oder allgemeines Admin-Passwort", "Passwort", "")
-                    .validResultHandler(response -> sync(() -> plugin.adminSecurity.submit(admin, response.asInput(0))))
+                    .input("§fAdmin-Passwort · Eingabe sichtbar", "Passwort", "")
+                    .toggle("Passwort vergessen?",false)
+                    .validResultHandler(response -> sync(() -> {
+                        if(!response.asToggle(1)){plugin.adminSecurity.submit(admin,response.asInput(0));return;}
+                        CustomForm.Builder reset=CustomForm.builder().title("Zugang wiederherstellen")
+                            .input("Neues Passwort · sichtbar","Mindestens "+plugin.adminSecurity.minimumPasswordLength()+" Zeichen","")
+                            .input("Wiederholen","Passwort","")
+                            .input("Prüfhinweis für Hauptadmin · IP wird mitgesendet","Keine Passwörter","")
+                            .validResultHandler(v->sync(()->plugin.adminSecurity.request(admin,v.asInput(0),v.asInput(1),v.asInput(2))))
+                            .closedOrInvalidResultHandler(()->sync(()->openAdminAuthentication(admin)));
+                        if(!send(admin,reset))openAdminAuthentication(admin);
+                    }))
                     .closedOrInvalidResultHandler(() -> sync(() -> plugin.adminSecurity.cancelled(admin)));
             return send(admin, form);
         }
@@ -15539,7 +15538,6 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         private final SimplexAdminSuite plugin;
         private final Map<UUID, AuthSession> pending = new ConcurrentHashMap<>();
         private final Set<UUID> authenticated = Collections.synchronizedSet(new HashSet<>());
-        private final Map<UUID, PasswordChangeSession> passwordChanges = new ConcurrentHashMap<>();
         private final Map<UUID, PasswordRecord> personalPasswords = new ConcurrentHashMap<>();
         private final File passwordFile;
         private byte[] generalPasswordHash = new byte[0];
@@ -15569,7 +15567,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (!enabled) {
                 pending.clear();
                 authenticated.clear();
-                passwordChanges.clear();
+                requests.clear();
             }
         }
 
@@ -15604,7 +15602,6 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (!requires(player)) return;
             UUID uuid = player.getUniqueId();
             authenticated.remove(uuid);
-            passwordChanges.remove(uuid);
             AuthSession session = new AuthSession(System.currentTimeMillis(), player.getLocation());
             pending.put(uuid, session);
             PlayerProfile profile = plugin.database.touch(player);
@@ -15621,7 +15618,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         }
 
         private void prompt(Player player) {
-            if (player == null || !isLocked(player) || Bukkit.getPlayer(player.getUniqueId()) == null) return;
+            if (player == null || !isLocked(player) || Bukkit.getPlayer(player.getUniqueId()) != player) return;
             AuthSession session = pending.get(player.getUniqueId());
             if (session == null) {
                 begin(player);
@@ -15649,6 +15646,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             }
             String candidate = password == null ? "" : password.trim();
             if (verifyPassword(player.getUniqueId(), candidate)) {
+                requests.remove(player.getUniqueId());
                 pending.remove(player.getUniqueId());
                 authenticated.add(player.getUniqueId());
                 plugin.authNotices.remove(player.getUniqueId());
@@ -15709,7 +15707,6 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (player == null) return;
             pending.remove(player.getUniqueId());
             authenticated.remove(player.getUniqueId());
-            passwordChanges.remove(player.getUniqueId());
             plugin.suiteKick(player,stripFormatting(publicMessage == null ? "Admin authentication failed." : publicMessage));
         }
 
@@ -15717,7 +15714,6 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (player == null) return;
             pending.remove(player.getUniqueId());
             authenticated.remove(player.getUniqueId());
-            passwordChanges.remove(player.getUniqueId());
         }
 
         private Location anchor(Player player) {
@@ -15725,80 +15721,73 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             return session == null ? null : session.anchor;
         }
 
-        private boolean isPasswordChangePending(UUID actorUuid) {
-            return actorUuid != null && passwordChanges.containsKey(actorUuid);
+        private record Request(UUID id, UUID target, String name, String ip, long created, String note, PasswordRecord replacement) {}
+        private final Map<UUID,Request> requests=new LinkedHashMap<>();
+        private void expire() {
+            long now=System.currentTimeMillis();
+            requests.values().removeIf(r->now-r.created>=900000L);
         }
-
-        private void beginPasswordChange(Player actor, UUID targetUuid) {
-            if (actor == null || targetUuid == null || !isAuthenticated(actor)) return;
-            if (!actor.getUniqueId().equals(targetUuid) && (!actor.isOp() || !plugin.isStaffAccount(targetUuid))) {
-                actor.sendMessage(plugin.prefix() + "Nur echte Server-Operatoren dürfen Passwörter anderer Admins ändern.");
-                return;
-            }
-            passwordChanges.put(actor.getUniqueId(), new PasswordChangeSession(targetUuid, System.currentTimeMillis()));
-            actor.closeInventory();
-            actor.sendMessage(plugin.color("&8&m----------------------------------------"));
-            actor.sendMessage(plugin.prefix() + plugin.color("&cGeschützte Passwortänderung"));
-            actor.sendMessage(plugin.color("&7Schreibe das neue Passwort direkt in den Chat."));
-            actor.sendMessage(plugin.color("&7Es muss mindestens &f" + minimumPasswordLength() + " Zeichen &7lang sein."));
-            actor.sendMessage(plugin.color("&7Mit &fabbrechen &7kannst du den Vorgang beenden."));
-            actor.sendMessage(plugin.color("&8&m----------------------------------------"));
-            long startedAt = passwordChanges.get(actor.getUniqueId()).startedAt;
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                PasswordChangeSession current = passwordChanges.get(actor.getUniqueId());
-                if (current != null && current.startedAt == startedAt) {
-                    passwordChanges.remove(actor.getUniqueId());
-                    if (Bukkit.getPlayer(actor.getUniqueId()) != null) actor.sendMessage(plugin.prefix() + "Passwortänderung wegen Zeitüberschreitung abgebrochen.");
-                }
-            }, Math.max(20L, timeoutMillis / 50L));
+        private List<Map<String,Object>> listRequests(){
+            expire();
+            return requests.values().stream().map(r->SimplexAdminSuite.appMap("id",r.id.toString(),"target",r.target.toString(),
+                "name",r.name,"ip",r.ip,"created",r.created,"note",r.note)).toList();
         }
-
-        private void handlePasswordChangeChat(Player actor, String message) {
-            if (actor == null) return;
-            PasswordChangeSession session = passwordChanges.get(actor.getUniqueId());
-            if (session == null) return;
-            String value = message == null ? "" : message.trim();
-            if (value.equalsIgnoreCase("abbrechen") || value.equalsIgnoreCase("cancel")) {
-                passwordChanges.remove(actor.getUniqueId());
-                actor.sendMessage(plugin.prefix() + "Passwortänderung abgebrochen.");
-                return;
+        private void request(Player p,String first,String second,String note){
+            UUID id=p.getUniqueId();
+            if(Bukkit.getPlayer(id)!=p || !isLocked(p) || !pending.containsKey(id))return;
+            expire();
+            String clean=first.trim(), hint=note.strip().replaceAll("[\\p{Cntrl}§]"," ");
+            String error=validatePassword(clean);
+            if(!plugin.getConfig().getBoolean("admin-security.personal-passwords-enabled",true)) error="Persönliche Passwörter sind deaktiviert.";
+            else if(requests.containsKey(id)) error="Es liegt bereits eine Anfrage vor.";
+            else if(!clean.equals(second.trim()))error="Passwörter stimmen nicht überein.";
+            else if(hint.length()<8 || hint.length()>240 || hint.contains(clean)) error="Bitte 8–240 Zeichen als Prüfhinweis eingeben, ohne Passwort.";
+            if(error==null)try{
+                String ip=p.getAddress()==null||p.getAddress().getAddress()==null?"unbekannt":p.getAddress().getAddress().getHostAddress();
+                Request r=new Request(UUID.randomUUID(),id,p.getName(),ip,System.currentTimeMillis(),hint,PasswordRecord.create(clean,p.getName()));
+                requests.put(id,r);
+                Bukkit.getScheduler().runTaskLater(plugin,()->requests.remove(id,r),18000L);
+                plugin.audit.log(p.getName(),id,"Admin-Passwort","Freigabe angefordert");
+                p.sendMessage("§aAnfrage für 15 Minuten eingereicht. Nach Freigabe erneut anmelden.");
+            }catch(Exception failure){error="Anfrage konnte nicht angelegt werden.";}
+            if(error!=null)p.sendMessage("§c"+error);
+            Bukkit.getScheduler().runTaskLater(plugin,()->prompt(p),30L);
+        }
+        private void review(String actor,UUID linked,String token,boolean approve){
+            expire();
+            Request r=requests.values().stream().filter(x->x.id.toString().equals(token)).findFirst()
+                .orElseThrow(()->new IllegalArgumentException("Anfrage abgelaufen oder bereits bearbeitet."));
+            if(approve){
+                if(r.target.equals(linked)||actor.equalsIgnoreCase(r.name)||!enabled||!plugin.isStaffAccount(r.target)
+                    ||!plugin.getConfig().getBoolean("admin-security.personal-passwords-enabled",true))
+                    throw new IllegalArgumentException("Freigabe für dieses Konto nicht möglich.");
+                install(r.target,r.replacement);
+                forceReauthentication(r.target);
             }
-            if (session.stage == 0) {
-                String error = validatePassword(value);
-                if (error != null) {
-                    actor.sendMessage(plugin.prefix() + error);
-                    actor.sendMessage(plugin.prefix() + "Gib ein anderes Passwort ein oder schreibe 'abbrechen'.");
-                    return;
-                }
-                session.firstValue = value;
-                session.stage = 1;
-                actor.sendMessage(plugin.prefix() + plugin.color("&eGib dasselbe Passwort zur Bestätigung erneut in den Chat ein."));
-                return;
+            requests.remove(r.target);
+            plugin.audit.log(actor,r.target,"Admin-Passwort",approve?"Freigegeben":"Abgelehnt");
+            Player online=Bukkit.getPlayer(r.target);
+            if(online!=null)online.sendMessage(approve?"§aNeues Passwort freigegeben.":"§cAnfrage abgelehnt.");
+        }
+        private void install(UUID id, PasswordRecord next){
+            PasswordRecord previous=personalPasswords.put(id,next);
+            try{savePersonalPasswords();}
+            catch(RuntimeException failure){
+                if(previous==null)personalPasswords.remove(id);else personalPasswords.put(id,previous);
+                throw failure;
             }
-            if (!MessageDigest.isEqual(digest(session.firstValue), digest(value))) {
-                session.firstValue = "";
-                session.stage = 0;
-                actor.sendMessage(plugin.prefix() + plugin.color("&cDie Passwörter stimmen nicht überein. &7Beginne erneut mit dem neuen Passwort."));
-                return;
-            }
-            UUID targetUuid = session.targetUuid;
-            passwordChanges.remove(actor.getUniqueId());
-            if (!actor.getUniqueId().equals(targetUuid) && (!actor.isOp() || !plugin.isStaffAccount(targetUuid))) {
-                actor.sendMessage(plugin.prefix() + "Die Berechtigung zum Ändern dieses Passworts ist nicht mehr vorhanden.");
-                return;
-            }
-            String error = setPersonalPassword(targetUuid, value, actor.getName());
-            if (error != null) {
-                actor.sendMessage(plugin.prefix() + error);
-                return;
-            }
-            PlayerProfile target = plugin.database.get(targetUuid);
-            actor.sendMessage(plugin.prefix() + plugin.color("&aPersönliches Passwort für &f" + (target == null ? targetUuid : target.name) + " &awurde gespeichert."));
-            if (!actor.getUniqueId().equals(targetUuid)) forceReauthentication(targetUuid);
+            requests.remove(id);
+        }
+        private void beginPasswordChange(Player actor,UUID target){
+            long rev=plugin.adminAccess.revision(actor.getUniqueId());
+            if(!NativeTextDialogs.credentials(plugin,actor,"Passwort ändern · "+minimumPasswordLength()+"+ Zeichen",false,false,
+                ()->isAuthenticated(actor)&&rev==plugin.adminAccess.revision(actor.getUniqueId()),
+                fields->completePasswordChangeForm(actor,target,fields.get(0),fields.get(1)),()->{}))
+                actor.sendMessage("§cFormular nicht verfügbar. Kein Passwort in den Chat eingeben.");
         }
 
         private void completePasswordChangeForm(Player actor, UUID targetUuid, String first, String second) {
-            if (actor == null || targetUuid == null || !isAuthenticated(actor)) return;
+            if (actor == null || targetUuid == null || Bukkit.getPlayer(actor.getUniqueId())!=actor || !isAuthenticated(actor) || !plugin.isStaffAccount(actor.getUniqueId())) return;
             if (!actor.getUniqueId().equals(targetUuid) && (!actor.isOp() || !plugin.isStaffAccount(targetUuid))) {
                 actor.sendMessage(plugin.prefix() + "Nur echte Server-Operatoren dürfen Passwörter anderer Admins ändern.");
                 return;
@@ -15809,16 +15798,16 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (error != null) {
                 actor.sendMessage(plugin.prefix() + error);
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (actor.getUniqueId().equals(targetUuid)) plugin.bedrockMenus.openOwnPasswordChange(actor);
-                    else plugin.bedrockMenus.openOtherPasswordChange(actor, targetUuid);
+                    if (actor.getUniqueId().equals(targetUuid)) plugin.startOwnPasswordChange(actor);
+                    else plugin.startOtherPasswordChange(actor, targetUuid);
                 }, 10L);
                 return;
             }
             if (!MessageDigest.isEqual(digest(cleanFirst), digest(cleanSecond))) {
                 actor.sendMessage(plugin.prefix() + plugin.color("&cDie beiden Passwörter stimmen nicht überein."));
                 Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                    if (actor.getUniqueId().equals(targetUuid)) plugin.bedrockMenus.openOwnPasswordChange(actor);
-                    else plugin.bedrockMenus.openOtherPasswordChange(actor, targetUuid);
+                    if (actor.getUniqueId().equals(targetUuid)) plugin.startOwnPasswordChange(actor);
+                    else plugin.startOtherPasswordChange(actor, targetUuid);
                 }, 10L);
                 return;
             }
@@ -15840,8 +15829,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (error != null) return error;
             try {
                 PasswordRecord record = PasswordRecord.create(clean, changedBy);
-                personalPasswords.put(targetUuid, record);
-                savePersonalPasswords();
+                install(targetUuid,record);
                 plugin.audit.log(changedBy == null ? "SYSTEM" : changedBy, targetUuid, "Persönliches Admin-Passwort", "gesetzt");
                 return null;
             } catch (Exception failure) {
@@ -15852,8 +15840,10 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
 
         private void resetPersonalPassword(UUID targetUuid, String changedBy) {
             if (targetUuid == null) return;
-            boolean removed = personalPasswords.remove(targetUuid) != null;
-            savePersonalPasswords();
+            PasswordRecord old=personalPasswords.remove(targetUuid);
+            boolean removed=old!=null;
+            try{savePersonalPasswords();}catch(RuntimeException failure){if(removed)personalPasswords.put(targetUuid,old);throw failure;}
+            requests.remove(targetUuid);
             plugin.audit.log(changedBy == null ? "SYSTEM" : changedBy, targetUuid, "Persönliches Admin-Passwort", removed ? "zurückgesetzt" : "bereits allgemein");
             forceReauthentication(targetUuid);
         }
@@ -15870,7 +15860,6 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             if (targetUuid == null) return;
             authenticated.remove(targetUuid);
             pending.remove(targetUuid);
-            passwordChanges.remove(targetUuid);
             Player target = Bukkit.getPlayer(targetUuid);
             if (target != null && requires(target)) begin(target);
         }
@@ -15950,7 +15939,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                 }
                 saveYamlAtomically(y, passwordFile);
             } catch (Exception error) {
-                plugin.getLogger().warning("Persönliche Admin-Passwörter konnten nicht gespeichert werden: " + error.getMessage());
+                throw new IllegalStateException("Passwörter konnten nicht gespeichert werden.",error);
             }
         }
 
@@ -15973,18 +15962,6 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         private AuthSession(long startedAt, Location anchor) {
             this.startedAt = startedAt;
             this.anchor = anchor;
-        }
-    }
-
-    private static final class PasswordChangeSession {
-        private final UUID targetUuid;
-        private final long startedAt;
-        private int stage;
-        private String firstValue = "";
-
-        private PasswordChangeSession(UUID targetUuid, long startedAt) {
-            this.targetUuid = targetUuid;
-            this.startedAt = startedAt;
         }
     }
 

@@ -50,6 +50,37 @@ final class NativeTextDialogs {
     /** Long or multi-line values get a multi-line field instead of one cramped line. */
     static boolean multiline(String value) { return value != null && (value.indexOf('\n') >= 0 || value.length() > 80); }
 
+    // Separate callbacks keep secrets out of commands, chat listeners and generic input history.
+    static boolean credentials(SimplexAdminSuite plugin, Player p, String heading, boolean login, boolean recovery,
+            BooleanSupplier allowed, Consumer<List<String>> submit, Runnable alternate) {
+        UUID id=p.getUniqueId(), nonce=UUID.randomUUID();
+        if(plugin.isBedrockClient(p)) return false;
+        generations.put(id,nonce);
+        try {
+            var fields=new ArrayList<DialogInput>();
+            fields.add(DialogInput.text("first",Component.text(login?"Passwort · Eingabe sichtbar":"Neues Passwort · Eingabe sichtbar")).width(300).maxLength(128).build());
+            if(!login) fields.add(DialogInput.text("again",Component.text("Passwort wiederholen")).width(300).maxLength(128).build());
+            if(recovery) fields.add(DialogInput.text("note",Component.text("Hinweis für Hauptadmin · IP wird mitgesendet")).width(300).maxLength(240).build());
+            var options=ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(3)).build();
+            var accept=DialogAction.customClick((view,audience)->{
+                if(audience!=p || !generations.remove(id,nonce)) return;
+                List<String> values=List.of(Objects.toString(view.getText("first"),""),login?"":Objects.toString(view.getText("again"),""),recovery?Objects.toString(view.getText("note"),""):"");
+                plugin.runAdminTask(()->{if(org.bukkit.Bukkit.getPlayer(id)==p && allowed.getAsBoolean()) submit.accept(values);});
+            },options);
+            var other=DialogAction.customClick((view,audience)->{
+                if(audience!=p || !generations.remove(id,nonce)) return;
+                plugin.runAdminTask(()->{if(org.bukkit.Bukkit.getPlayer(id)==p && allowed.getAsBoolean()) alternate.run();});
+            },options);
+            Dialog dialog=Dialog.create(b->b.empty().base(DialogBase.builder(title(heading)).canCloseWithEscape(!login&&!recovery).inputs(fields).build())
+                .type(DialogType.confirmation(
+                    ActionButton.builder(label(login?"Anmelden":recovery?"Anfrage senden":"Speichern")).action(accept).build(),
+                    ActionButton.builder(label(login?"Passwort vergessen?":recovery?"Zur Anmeldung":"Abbrechen")).action(other).build())));
+            p.closeInventory();
+            p.showDialog(dialog);
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin,()->generations.remove(id,nonce),3600);
+            return true;
+        } catch(LinkageError|RuntimeException failure) { generations.remove(id,nonce); return false; }
+    }
     static boolean prompt(SimplexAdminSuite plugin,Player p,String title,String initial,BooleanSupplier allowed,Consumer<String> action){
         if(plugin.isBedrockClient(p))return false;
         try{
