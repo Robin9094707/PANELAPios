@@ -3,6 +3,8 @@ import SwiftUI
 struct SuiteAdminAccessView: View {
     let suite: SuiteAPI
     @State private var accountSearch = ""
+    @State private var attentionOnly = false
+    @State private var review: JSON?
     @State private var own: JSON = .null
     @State private var data: JSON = .null
     @State private var code = ""
@@ -30,9 +32,24 @@ struct SuiteAdminAccessView: View {
                     Button("Status neu laden", systemImage: "arrow.clockwise") { Task { await load() } }.disabled(busy)
                 }
             }
+            if data["owner"].bool && !data["passwordRequests"].array.isEmpty {
+                Section("Passwortanfragen · Minecraft") {
+                    ForEach(data["passwordRequests"].array, id: \.["id"].string) { request in
+                        DisclosureGroup(request["name"].string) {
+                            Text(request["target"].string).font(.caption.monospaced()).textSelection(.enabled)
+                            LabeledContent("IP", value: request["ip"].string)
+                            Text(Date(timeIntervalSince1970: request["created"].double / 1000), style: .relative)
+                            Text(verbatim: request["note"].string)
+                            Button("Anfrage prüfen", systemImage: "person.badge.key.fill") { review = request }
+                                .buttonStyle(.glass).disabled(busy)
+                        }
+                    }
+                }
+            }
             if !data["items"].array.isEmpty {
+                Toggle("Nur Konten mit Handlungsbedarf", isOn: $attentionOnly)
                 Section(data["owner"].bool ? "Panel-Konten" : "Zugewiesene Admins") {
-                    ForEach(data["items"].array.filter { accountSearch.isEmpty || ($0["username"].string + " " + $0["manager"].string).localizedStandardContains(accountSearch) }, id: \.["username"].string) { row in
+                    ForEach(filteredAccounts, id: \.["username"].string) { row in
                         NavigationLink {
                             SuiteAdminAccessEditor(suite: suite, row: row, data: data) { await load() }
                         } label: {
@@ -51,7 +68,14 @@ struct SuiteAdminAccessView: View {
             if busy && own == .null { ProgressView("Konten laden …") }
         }
         .panelScreen()
-        .searchable(text: $accountSearch, prompt: "Konto oder Verwalter").navigationTitle("Admin-Zugänge")
+        .confirmationDialog("Identität unabhängig geprüft?", isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }), titleVisibility: .visible, presenting: review) { item in
+            Button("Passwort freigeben", role: .destructive) { Task { await decide(item, approve: true) } }
+            Button("Anfrage ablehnen") { Task { await decide(item, approve: false) } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { item in
+            Text("Für " + item["name"].string + " wird das im Spiel gewählte Passwort aktiviert. IP und Hinweis allein reichen zur Identitätsprüfung nicht aus.")
+        }
+        .searchable(text: $accountSearch, prompt: "Konto, Minecraft oder Verwalter").navigationTitle("Admin-Zugänge")
         .task { await load() }
         .refreshable { await load() }
         .errorAlert($error)
@@ -70,6 +94,26 @@ struct SuiteAdminAccessView: View {
                 data = .null
             }
         } catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } }
+    }
+
+    private var filteredAccounts: [JSON] {
+        data["items"].array.filter { item in
+            let needsReview = !item["enabled"].bool || item["pausedUntil"].double > 0 || !item["missing"].string.isEmpty
+            let terms = ["username","manager","minecraftName","minecraft"].map { item[$0].string }.joined(separator: " ")
+            return (!attentionOnly || needsReview) && (accountSearch.isEmpty || terms.localizedStandardContains(accountSearch))
+        }
+    }
+
+    private func decide(_ item: JSON, approve: Bool) async {
+        guard !busy else { return }
+        busy = true
+        do {
+            let op = approve ? "approve-password" : "deny-password"
+            _ = try await suite.request("admin-access", method: "POST", body: .object(["operation": .string(op), "requestId": item["id"]]))
+            Feedback.success()
+        } catch { self.error = error.localizedDescription }
+        busy = false
+        await load()
     }
 
     private func issue() async {
@@ -122,6 +166,7 @@ private struct SuiteAdminAccessEditor: View {
     @State private var allowPause: Bool
     @State private var requireMinecraft: Bool
     @State private var requireDiscord: Bool
+    @State private var onlyAssigned = false
     @State private var rightSearch = ""
     @State private var grants: Set<String>
     @State private var rights: Set<String>
@@ -229,8 +274,9 @@ private struct SuiteAdminAccessEditor: View {
             if !manager.isEmpty {
                 Toggle("Vorübergehendes Pausieren erlauben", isOn: $allowPause)
                 DisclosureGroup("Rechte zur Verwaltung freigeben") {
+                    Toggle("Nur erteilte Freigaben", isOn: $onlyAssigned)
                     TextField("Freigaben suchen", text: $rightSearch)
-                    ForEach(catalog.filter { rightSearch.isEmpty || ($0["title"].string + " " + $0["id"].string).localizedStandardContains(rightSearch) }, id: \.["id"].string) { item in
+                    ForEach(catalog.filter { (!onlyAssigned || grants.contains($0["id"].string)) && (rightSearch.isEmpty || ($0["title"].string + " " + $0["id"].string).localizedStandardContains(rightSearch)) }, id: \.["id"].string) { item in
                         Toggle(item["title"].string, isOn: selected(item["id"].string, in: $grants))
                     }
                 }
@@ -249,8 +295,10 @@ private struct SuiteAdminAccessEditor: View {
     private var delegatedRights: some View {
         let available = row["editableRights"].array.map(\.string)
         return Section("Freigegebene Rechte") {
+            Toggle("Nur aktive Rechte", isOn: $onlyAssigned)
+            Text("Aktiv: " + String(available.filter { rights.contains($0) }.count) + " von " + String(available.count))
             TextField("Rechte suchen", text: $rightSearch)
-            ForEach(available.filter { rightSearch.isEmpty || $0.localizedStandardContains(rightSearch) }, id: \.self) { right in
+            ForEach(available.filter { (!onlyAssigned || rights.contains($0)) && (rightSearch.isEmpty || $0.localizedStandardContains(rightSearch)) }, id: \.self) { right in
                 Toggle(right, isOn: selected(right, in: $rights))
             }
             Button("Rechte speichern") {

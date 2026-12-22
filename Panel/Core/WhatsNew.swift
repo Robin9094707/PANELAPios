@@ -18,6 +18,10 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.29.0", title: "Zugänge und Werkzeuge", summary: "Schneller zum richtigen Werkzeug und mehr Kontrolle über Admin-Zugänge.", items: [
+            .init(symbol: "key.fill", title: "Passwort vergessen?", detail: "Der Hauptadmin prüft Minecraft-Anfragen unter Admin-Zugänge. Bitte die Identität über einen bekannten Kontakt bestätigen."),
+            .init(symbol: "line.3.horizontal.decrease.circle", title: "Gezielt filtern", detail: "Wähle eine Kategorie, zeige nur verfügbare Spielerwerkzeuge oder prüfe aktive Freigaben.")
+        ]),
         WhatsNewRelease(version: "5.28.2", title: "Client-Schutz: Prüfstatus", summary: "Sieh sofort, ob beim Beitritt geprüft wird – und behebe es mit einem Tipp.", items: [
             .init(symbol: "stethoscope", title: "Prüfstatus", detail: "Der Client-Schutz zeigt, was die Prüfung beim Beitritt blockiert (abgeschaltete Proben, leere Join-Liste, fehlender Paketadapter) und bei jedem Spieler den Prüfstand."),
             .init(symbol: "wrench.and.screwdriver.fill", title: "Reparieren", detail: "Ein Tipp schaltet die Prüfung beim Beitritt vollständig ein. Mit Admin Suite 10.35.1 wird jeder Java-Spieler ohnehin selbst geprüft.")

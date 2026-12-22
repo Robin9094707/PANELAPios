@@ -20,14 +20,16 @@ struct SuitePlayerToolGrid: View {
     let actions: [SuiteAction]
     @Binding var selection: SuitePlayerTool?
 
+    @State private var availableOnly = false
     private var online: Bool { current["online"].bool }
     private var columns: [GridItem] { [GridItem(.adaptive(minimum: 128), spacing: 10)] }
 
     var body: some View {
         Section {
+            Toggle("Nur verfügbare Werkzeuge", isOn: $availableOnly)
             GlassEffectContainer(spacing: 10) {
                 LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(tiles, id: \.tool) { tile in
+                    ForEach(tiles.filter { !availableOnly || $0.enabled }, id: \.tool) { tile in
                         SuiteGlassTile(title: tile.title, detail: tile.detail, symbol: tile.symbol, tint: tile.tint, enabled: tile.enabled) { selection = tile.tool }
                             .accessibilityIdentifier("player-tool-" + tile.tool.rawValue)
                     }

@@ -13,6 +13,7 @@ struct SuiteToolDirectoryView: View {
     var embedded = false
     @State private var search = ""
     @AppStorage("suite.tools.favorites.v1") private var favorites = SuiteToolPins.defaults
+    @State private var groupFilter = ""
     @State private var editingPins = false
     var selectedQuery: String { (embedded ? query : search).trimmingCharacters(in: .whitespacesAndNewlines) }
     var tools: [SuiteTool] {
@@ -60,7 +61,8 @@ struct SuiteToolDirectoryView: View {
                             .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).card()
                     }
                     toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
-                    ForEach(groups, id: \.self) { group in
+                    categoryBar
+                    ForEach(groups.filter { groupFilter.isEmpty || editingPins || $0 == groupFilter }, id: \.self) { group in
                         toolGroup(group, tools: tools.filter { $0.group == group && !favoriteTools.contains($0) })
                     }
                     NavigationLink { SuiteShortcutHelpView() } label: {
@@ -81,6 +83,25 @@ struct SuiteToolDirectoryView: View {
             }
         }.padding(embedded ? 0 : 20).frame(maxWidth: 1000).frame(maxWidth: .infinity)
     }
+    private var categoryBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    ForEach([""] + groups, id: \.self) { group in
+                        Button {
+                            withAnimation(.snappy) { groupFilter = group }
+                        } label: {
+                            Text(group.isEmpty ? "Alle" : group).font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .glassEffect(.regular.tint(groupFilter == group ? Color.mint.opacity(0.35) : Color.clear).interactive())
+                        }.buttonStyle(.plain)
+                        .accessibilityAddTraits(groupFilter == group ? .isSelected : [])
+                    }
+                }.padding(.vertical, 6)
+            }
+        }.disabled(editingPins)
+    }
+
     private var toolGroups: some View {
         ForEach(groups, id: \.self) { group in
             toolGroup(group, tools: tools.filter { $0.group == group })
