@@ -471,6 +471,23 @@
       }
       own.push(S.btn("Status neu laden", { onClick: render }), code);
       var cards = [S.card("Mein Panel-Konto · " + mine.username, {}, own)];
+      (data.passwordRequests || []).forEach(function (r) {
+        async function decide(approve) {
+          if (!await S.confirm(approve ? "Passwort freigeben?" : "Anfrage ablehnen?", r.name + " · Identität über einen bekannten Kontakt prüfen. IP und Hinweis allein reichen nicht aus.")) return;
+          await S.api(url, { body: { operation: approve ? "approve-password" : "deny-password", requestId: r.id } });
+          await render();
+        }
+        cards.push(S.card("Minecraft-Passwort · " + r.name, {},
+          h("p", { text: r.target + " · " + S.date(r.created) }),
+          h("details", {}, h("summary", { text: "Angaben prüfen" }), h("p", { text: "IP: " + r.ip }), h("p", { text: r.note })),
+          h("div", { class: "row wrap" }, S.btn("Freigeben", { onClick: function () { return decide(true); } }),
+            S.btn("Ablehnen", { onClick: function () { return decide(false); } }))));
+      });
+      var accounts = [], query = S.input({ type: "search", placeholder: "Konto, Minecraft oder Verwalter" });
+      if ((data.items || []).length) cards.push(query);
+      query.addEventListener("input", function () {
+        accounts.forEach(function (entry) { entry.card.hidden = !entry.terms.includes(query.value.trim().toLocaleLowerCase()); });
+      });
       (data.items || []).forEach(function (row) {
         var tools = [];
         if (row.canPause) {
@@ -504,6 +521,7 @@
         cards.push(S.card(row.username + (row.owner ? " · Hauptadmin" : ""), {},
           h("p", { text: summary(row) + (row.manager ? " · Verwaltet von " + row.manager : "") }),
           h("div", { class: "row wrap" }, tools)));
+        accounts.push({card: cards[cards.length - 1], terms: [row.username, row.manager, row.minecraftName, row.minecraft].join(" ").toLocaleLowerCase()});
       });
       S.title("Admin-Zugänge & Kontoverknüpfung");
       S.mount(h("div", { class: "stack" }, cards));
@@ -515,7 +533,22 @@
         S.add(input, h("label", { class: "check" }, box, item.title || item.id));
         return { box: box, id: item.id };
       });
-      return { node: h("details", {}, h("summary", { text: label }), input),
+      var search = S.input({ type: "search", placeholder: "Rechte durchsuchen" });
+      var active = h("input", { type: "checkbox" }), title = h("summary", {});
+      function filterRights() {
+        var count = 0;
+        fields.forEach(function (item) {
+          var node = item.box.parentElement;
+          node.hidden = (active.checked && !item.box.checked) || !(node.textContent + " " + item.id).toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase());
+          if (item.box.checked) count++;
+        });
+        title.textContent = label + " · " + count + " / " + fields.length;
+      }
+      search.addEventListener("input", filterRights);
+      active.addEventListener("change", filterRights);
+      input.addEventListener("change", filterRights);
+      filterRights();
+      return { node: h("details", {}, title, search, h("label", { class: "check" }, active, "Nur aktive Rechte"), input),
         selected: function () { return fields.filter(function (item) { return item.box.checked; }).map(function (item) { return item.id; }); } };
     }
     function editRights(row) {

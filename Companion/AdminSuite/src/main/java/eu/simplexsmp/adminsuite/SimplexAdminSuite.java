@@ -1928,7 +1928,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         return false;
     }
 
-    private void startOwnPasswordChange(Player admin) {
+    void startOwnPasswordChange(Player admin) {
         if (admin == null || !adminSecurity.isAuthenticated(admin)) return;
         if (bedrockMenus.isBedrock(admin) && bedrockMenus.openOwnPasswordChange(admin)) return;
         adminSecurity.beginPasswordChange(admin, admin.getUniqueId());

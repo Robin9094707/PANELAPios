@@ -119,6 +119,21 @@
     var brand = h("div", { class: "brand" }, h("img", { src: "/assets/logo.png", alt: "", width: 40, height: 40 }),
       h("div", {}, h("b", { text: "Simplex Panel" }), h("span", { text: (S.health && S.health.name) || "Admin Suite" })));
     sidebar.appendChild(brand);
+    var searchNav = h("input", { type: "search", class: "nav-search", "aria-label": "Navigation filtern", placeholder: "Bereich finden …" });
+    sidebar.appendChild(searchNav);
+    searchNav.addEventListener("input", function () {
+      var query = searchNav.value.trim().toLocaleLowerCase();
+      sidebar.querySelectorAll(".nav-group").forEach(function (nav) {
+        var count = 0;
+        var category = nav.querySelector(".nav-title").textContent.toLocaleLowerCase();
+        nav.querySelectorAll("a").forEach(function (a) {
+          var match = (category + " " + a.textContent.toLocaleLowerCase()).includes(query);
+          a.hidden = !match;
+          if (match) count++;
+        });
+        nav.hidden = !count;
+      });
+    });
     NAV.forEach(function (group) {
       var nav = h("nav", { class: "nav nav-group" }, h("div", { class: "nav-title", text: group.group }));
       if (group.items.every(function (item) { return hiddenItem(item.id) || item.owner && denied(item); })) return;
@@ -141,6 +156,7 @@
     } });
     var collapse = S.btn("", { kind: "ghost", size: "sm icon", icon: "chevLeft", title: "Seitenleiste ein-/ausklappen", onClick: function () {
       var next = document.documentElement.getAttribute("data-sidebar") === "collapsed" ? "expanded" : "collapsed";
+      searchNav.value = ""; searchNav.dispatchEvent(new Event("input"));
       document.documentElement.setAttribute("data-sidebar", next); if (S.prefs) S.prefs.sidebar = next;
       if (S.has("web-prefs-v1")) S.api("web/prefs", { body: { sidebar: next }, quiet: true }).catch(function () {});
     } });

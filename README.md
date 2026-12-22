@@ -1,3 +1,7 @@
+## Panel 5.29.0 und Admin Suite 10.36.0
+
+[Native Anmeldung, Passwortfreigaben und Zugriffsfilter](UPDATE-5.29.0.md)
+
 ## Panel 5.28.2 und Admin Suite 10.35.1
 
 Client-Schutz prüft jetzt jeden Java-Spieler beim Beitritt selbst, mit Prüfstatus und „Reparieren“ in App, Web und `/sas vanilla diagnose`. [Details](UPDATE-5.28.2.md)

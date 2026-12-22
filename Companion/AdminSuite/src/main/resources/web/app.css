@@ -1089,3 +1089,8 @@ ol.guide { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14
 .ws-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); }
 .ws-preview-note { text-align: right; }
 .input.mono { font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: 13px; }
+
+/* Keep filtered controls mounted so hidden permission changes survive searches. */
+.nav-search { width:calc(100% - 24px); margin:10px 12px 0; border-radius:16px; padding:10px 12px; border:1px solid var(--border); background:transparent; color:inherit; }
+.nav-group[hidden], .nav-group a[hidden], .check[hidden], .stack > [hidden] { display:none!important; }
+@media(min-width: 1000px){ :root[data-sidebar="collapsed"] .nav-search { display:none; } }
