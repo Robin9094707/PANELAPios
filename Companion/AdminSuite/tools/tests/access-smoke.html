@@ -13,7 +13,8 @@
     S.api = async (path, opts) => {
         if (opts?.body) posts.push(opts.body);
         if (path.endsWith("/me")) return {username:"chief",minecraft:"test",discord:"123",enabled:true};
-        return {items:[
+        if(opts?.body?.operation==="invite")return {username:"sam",initialPassword:"fixture-only"};
+        return {canRecruit:true,inviteCatalog:[{id:"data.players",title:"Spielerliste"}],items:[
             {username:"alex",minecraftName:"Robin",enabled:true,editableRights:["data.players","data.server"],permissions:["data.players"]},
             {username:"pat",enabled:true}
         ],passwordRequests:[{id:"one",name:"Test",target:"uuid",note:"<b>Hinweis</b>",ip:"192.0.2.1",created:Date.now()}]};
@@ -27,6 +28,7 @@
     search.value = "Robin";
     search.dispatchEvent(new Event("input"));
     check(document.querySelectorAll("section[hidden]").length === 1,"Account search");
+    document.querySelector(".team-person summary").click();
     click("Freigegebene Rechte bearbeiten");
     const filter = document.querySelector(".modal input[type=search]");
     filter.value = "server";
@@ -36,6 +38,13 @@
     click("Speichern");
     await settle();
     check(posts[1].rights.sort().join(",")==="data.players,data.server","Filtered right lost");
+    click("Admin hinzufügen");
+    document.querySelector(".modal input[placeholder=Benutzername]").value="sam";
+    Array.from(document.querySelectorAll(".modal label")).find(el=>el.textContent.includes("Spielerliste")).click();
+    click("Konto erstellen");
+    await settle();
+    check(posts[2].username==="sam" && !posts[2].recruit && posts[2].rights.join()==="data.players","Invite mismatch");
+    check(document.querySelector(".modal code").textContent==="fixture-only","Missing first login");
     document.body.dataset.result="passed";
 })().catch(err => {document.body.textContent=String(err);});
 </script>

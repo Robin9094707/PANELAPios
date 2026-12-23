@@ -2,17 +2,21 @@
 
 Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Doku sind Deutsch (Plugin-Spielertexte teils DE/EN).
 
-## Aktueller Stand (22.12.2026)
+## Aktueller Stand (23.12.2026)
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.29.0** (Build 75) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.36.0** | `Companion/AdminSuite/` |
+| iOS-App „Simplex Panel“ | **5.30.0** (Build 76) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **10.37.0** | `Companion/AdminSuite/` |
 | Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
 
 Was in jeder Version kam: `UPDATE-<App-Version>.md` im Root und `Companion/AdminSuite/UPDATE-<Suite-Version>.md`. Kurzfassung oben in `README.md`, Release-Notes in `.github/workflows/ios.yml` (Job `release`).
+
+## Übergabe 5.30.0 / 10.37.0
+
+[Bedienung und Upgrade](UPDATE-5.30.0.md). Teamverwaltung über /v1/admin-access in AdminDelegation.java, AppUsers.java, TeamInvite.swift, SuiteAdminAccess.swift und web/admin.js. Neue optionale Felder recruit, team-child, owner-lock und owner-paused. permissions() liefert für neue Unterkonten den wirksamen Umfang. Gespeicherte Rechte außerhalb einer Teilauswahl erhalten. Keine automatische Vergabe von OP oder LuckPerms. Tests in Release1360Harness, access-smoke.html und Panel5282Tests. Backup-Tests lesen die Version aus plugin.yml. Vor dem nächsten Update main, letzten erfolgreichen Actions-Lauf und Release prüfen.
 
 ## Repo-Aufbau
 

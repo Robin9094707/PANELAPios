@@ -145,7 +145,7 @@ jobs:
       - name: Upload the JAR as an individual file
         uses: actions/upload-artifact@v7.0.2
         with:
-          path: Companion/AdminSuite/target/SimplexAdminSuite-10.36.0.jar
+          path: Companion/AdminSuite/target/SimplexAdminSuite-10.37.0.jar
           archive: false
           if-no-files-found: error
           retention-days: 30
@@ -171,7 +171,7 @@ jobs:
           python3 tools/package-source.py
           cp ../../docs/Simplex-Admin-Recovery.pdf target/
           cd target
-          sha256sum SimplexStart.jar SimplexAdminSuite-10.36.0.jar SimplexAdminSuite-10.36.0-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
+          sha256sum SimplexStart.jar SimplexAdminSuite-10.37.0.jar SimplexAdminSuite-10.37.0-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
       - name: Build and test SimplexSentinelBridge (Geyser extension) against the real Geyser API
         working-directory: Companion/SentinelBridge
         run: |
@@ -185,9 +185,9 @@ jobs:
         with:
           name: SimplexAdminSuite-unsigned-plugin
           path: |
-            Companion/AdminSuite/target/SimplexAdminSuite-10.36.0.jar
+            Companion/AdminSuite/target/SimplexAdminSuite-10.37.0.jar
             Companion/AdminSuite/target/SimplexStart.jar
-            Companion/AdminSuite/target/SimplexAdminSuite-10.36.0-source.zip
+            Companion/AdminSuite/target/SimplexAdminSuite-10.37.0-source.zip
             Companion/AdminSuite/target/Simplex-Admin-Recovery.pdf
             Companion/AdminSuite/target/AdminSuite-SHA256SUMS.txt
           if-no-files-found: error
@@ -247,11 +247,11 @@ jobs:
             exit 1
           fi
           cat > build/release/RELEASE-NOTES.md <<'NOTES'
-          Simplex Panel 5.29.0 (Build 75) und Admin Suite 10.36.0 für Paper 26.3
+          Simplex Panel 5.30.0 (Build 76) und Admin Suite 10.37.0 für Paper 26.3
 
-          - Native Passwortdialoge für Java und Bedrock und Freigabe durch den Panel-Hauptadmin.
-          - Filter für Rechte, Spielerwerkzeuge und Webnavigation. Vorhandene Konten und Rechte bleiben erhalten.
-          - Die IPA ist unsigniert. Details in UPDATE-5.29.0.md.
+          - Teamverwaltung mit Beförderungen, neuen Panel-Konten und begrenzter Weitergabe eigener Rechte.
+          - Neue Teamansichten in App, Web und Spiel. Vorhandene Konten und Rechte bleiben erhalten.
+          - Die IPA ist unsigniert. Details in UPDATE-5.30.0.md.
           NOTES
           (cd build/companion && sha256sum -c AdminSuite-SHA256SUMS.txt)
           (cd build/bridge && sha256sum -c SentinelBridge-SHA256SUMS.txt)

@@ -1094,3 +1094,24 @@ ol.guide { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14
 .nav-search { width:calc(100% - 24px); margin:10px 12px 0; border-radius:16px; padding:10px 12px; border:1px solid var(--border); background:transparent; color:inherit; }
 .nav-group[hidden], .nav-group a[hidden], .check[hidden], .stack > [hidden] { display:none!important; }
 @media(min-width: 1000px){ :root[data-sidebar="collapsed"] .nav-search { display:none; } }
+
+/* Team directory */
+.team-toolbar,.team-row { border:1px solid var(--border); border-radius:20px; background:var(--surface); padding:16px; }
+.team-toolbar { display:grid; gap:14px; background:linear-gradient(115deg, color-mix(in srgb,var(--ok) 10%,var(--surface)),var(--surface)); }
+.team-toolbar .input { flex:1 1 210px; min-width:0; }
+.team-count,.team-meta { color:var(--text-2); font-size:12px; font-variant-numeric:tabular-nums; }
+.team-row { padding:0; overflow-wrap:anywhere; }
+.team-person { padding:0 16px; }
+.team-person summary { cursor:pointer; display:flex; gap:12px; align-items:center; padding:16px 0; list-style:none; }
+.team-person summary::-webkit-details-marker {display:none}
+.team-person summary::after { content:"⌄"; color:var(--muted); font-size:18px; }
+.team-person[open] summary::after {transform:rotate(180deg)}
+.team-person[open] { padding-bottom:16px; }
+.team-person[open] summary { border-bottom:1px solid var(--border); }
+.team-person p { color:var(--text-2); margin:12px 0; }
+.team-meta { display:flex; gap:4px 12px; flex-wrap:wrap; margin-top:4px; }
+.team-avatar { width:42px; height:42px; flex:none; display:grid; place-items:center; color:var(--ok); background:color-mix(in srgb,var(--ok) 12%,transparent); border-radius:50%; font-weight:700; }
+.team-ready,.team-alert { font-size:12px; font-weight:600; color:var(--ok); }
+.team-alert { color:var(--warn); }
+.team-person summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media (max-width:480px) { .team-person { padding-inline:12px; } .team-person summary { gap:8px; } .team-avatar { width:34px; height:34px; } }

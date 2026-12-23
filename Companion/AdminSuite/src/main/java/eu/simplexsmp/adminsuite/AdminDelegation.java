@@ -35,6 +35,12 @@ final class AdminDelegation {
     private static boolean user(AppApiSecurity.Key key) { return key.id().startsWith("user:"); }
 
     private String missing(String name) {
+        Set<String> chain=new HashSet<>();
+        for(String cursor=name;users.teamChild(cursor);){
+            if(!chain.add(cursor))return "Zuordnung durch Hauptadmin prüfen lassen";
+            cursor=users.adminPolicy(cursor).manager();
+            if(cursor.isEmpty()||!users.enabled(cursor)||users.pausedUntil(cursor)>0)return "Zugang der Teamleitung ist inaktiv";
+        }
         AppUsers.AdminPolicy policy = users.adminPolicy(name);
         UUID minecraft = users.minecraft(name);
         if ((policy.requireMinecraft() || policy.requireDiscord()) && minecraft == null) return "Minecraft-Konto verknüpfen";
@@ -65,6 +71,8 @@ final class AdminDelegation {
             requireOwner(users.owner(key.label()));
             plugin.discordRelay().validateLinkTarget(text(input, "discord"));
         }
+        if(path.equals(ROUTE)&&input!=null&&"invite".equals(input.get("operation"))&&!api.rate("team-invite:"+key.label(),6))
+            throw new AppApiManager.ApiError(429,"Bitte vor der nächsten Einladung kurz warten.");
         Object result = api.onMain(revision, () -> {
             if (!security.valid(key) || security.locked(key)) throw new AppApiManager.ApiError(401, "Sitzung ist abgelaufen.");
             enforce(key, path);
@@ -83,6 +91,15 @@ final class AdminDelegation {
                 return plugin.staffChat.notifications(linked, bool(input, "enabled"), text(input, "duration"));
             }
             if (input == null) return overview(actor);
+            if("invite".equals(input.get("operation"))){
+                String target=AppUsers.username(text(input,"username"));
+                Set<String> known=new TreeSet<>();
+                for(var entry:catalog())known.add(String.valueOf(entry.get("id")));
+                String secret=users.invite(actor,target,strings(input,"rights"),bool(input,"recruit"),known);
+                log(actor,target,"Neues Panel-Konto angelegt");
+                exchange.getResponseHeaders().set("Cache-Control","no-store");
+                return SimplexAdminSuite.appMap("username",target,"initialPassword",secret);
+            }
             if(Set.of("approve-password","deny-password").contains(text(input,"operation"))){
                 requireOwner(users.owner(actor));
                 plugin.reviewPassword(actor,users.minecraft(actor),text(input,"requestId"),"approve-password".equals(input.get("operation")));
@@ -99,7 +116,14 @@ final class AdminDelegation {
         List<Map<String, Object>> rows = users.list().stream().map(r -> String.valueOf(r.get("username")))
             .filter(name -> owner || users.adminPolicy(name).manager().equals(actor))
             .map(name -> row(name, actor, true)).toList();
-        return SimplexAdminSuite.appMap("items", rows, "owner", owner, "self", row(actor, actor, false),
+        Set<String> held=users.permissions(actor);
+        if(owner){
+            var known=catalogIds();
+            for(var item:rows)item.put("quickRights",users.quickScope(actor,String.valueOf(item.get("username")),known).stream().sorted().toList());
+        }
+        var choices=catalog().stream().filter(c->held.contains("*")||held.contains(String.valueOf(c.get("id")))).toList();
+        return SimplexAdminSuite.appMap("items", rows,"canRecruit",users.canRecruit(actor),"inviteCatalog",users.canRecruit(actor)?choices:List.of(),
+            "rightLabels",choices, "owner", owner, "self", row(actor, actor, false),
             "catalog", owner ? catalog() : List.of(),"passwordRequests",owner ? plugin.passwordRequests() : List.of());
     }
 
@@ -114,6 +138,10 @@ final class AdminDelegation {
             "requireMinecraft", policy.requireMinecraft(), "requireDiscord", policy.requireDiscord(), "missing", missing(name));
         if (management) {
             row.put("manager", policy.manager());
+            row.put("teamChild",users.teamChild(name));
+            row.put("canRecruit",users.canRecruit(name));
+            row.put("mayPromote",users.mayPromote(actor,name));
+            row.put("mustChange",users.mustChange(name));
             row.put("canPause", canPause(actor, name));
             row.put("delegatePause", policy.canPause());
             row.put("grants", policy.grants().stream().sorted().toList());
@@ -123,8 +151,14 @@ final class AdminDelegation {
         return row;
     }
 
+    private Set<String> catalogIds(){
+        Set<String> ids=new TreeSet<>();
+        for(var c:catalog())ids.add(String.valueOf(c.get("id")));
+        return ids;
+    }
     private List<Map<String, Object>> catalog() {
-        return api.permissionCatalog().stream().filter(row -> delegable(String.valueOf(row.get("id")))).toList();
+        Set<String> seen=new HashSet<>();
+        return api.permissionCatalog().stream().filter(row -> delegable(String.valueOf(row.get("id"))) && seen.add(String.valueOf(row.get("id")))).toList();
     }
 
     static boolean delegable(String right) {
@@ -138,7 +172,7 @@ final class AdminDelegation {
     private boolean canPause(String actor, String target) {
         if (actor.equals(target) || users.owner(target) || !users.exists(target)) return false;
         var policy = users.adminPolicy(target);
-        return users.owner(actor) || policy.manager().equals(actor) && policy.canPause() && users.enabled(actor)
+        return users.owner(actor) || !users.ownerPaused(target) && policy.manager().equals(actor) && policy.canPause() && users.enabled(actor)
             && users.pausedUntil(actor) == 0 && missing(actor).isEmpty();
     }
 
@@ -148,6 +182,11 @@ final class AdminDelegation {
         boolean owner = users.owner(actor);
         String operation = text(input, "operation");
         switch (operation) {
+            case "recruit" -> {
+                boolean on=bool(input,"enabled");
+                users.promote(actor,target,on);
+                log(actor,target,on?"Neue Admins erlaubt":"Neue Admins gesperrt");
+            }
             case "pause", "resume", "disable", "enable" -> changeAccess(actor, target, operation, text(input, "duration"));
             case "policy" -> {
                 requireOwner(owner);
@@ -160,6 +199,11 @@ final class AdminDelegation {
                 users.setAdminPolicy(target, new AppUsers.AdminPolicy(manager, grants, bool(input, "canPause"),
                     bool(input, "requireMinecraft"), bool(input, "requireDiscord")));
                 log(actor, target, "Vorgaben geändert");
+            }
+            case "quick-rights" -> {
+                requireOwner(owner);
+                users.quickEdit(actor,target,strings(input,"rights"),catalogIds());
+                log(actor,target,"Teamrechte geändert");
             }
             case "rights" -> {
                 Set<String> requested = strings(input, "rights");
@@ -192,7 +236,9 @@ final class AdminDelegation {
             }
             default -> throw new IllegalArgumentException("Unbekannte Admin-Aktion.");
         }
-        return row(target, actor, true);
+        var result=row(target,actor,true);
+        if(owner)result.put("quickRights",users.quickScope(actor,target,catalogIds()).stream().sorted().toList());
+        return result;
     }
 
     private UUID resolveMinecraft(String value) {
@@ -246,7 +292,7 @@ final class AdminDelegation {
         if (operation.equals("pause")) {
             var time = SimplexAdminSuite.DurationValue.parse(duration);
             if (time == null || time.toMillis() > 30L * 86400_000) throw new IllegalArgumentException("Dauer zwischen 1s und 30d angeben.");
-            users.setPausedUntil(target, System.currentTimeMillis() + time.toMillis());
+            users.setPausedUntil(target, System.currentTimeMillis() + time.toMillis(), users.owner(actor));
         } else if (operation.equals("resume")) {
             users.setPausedUntil(target, 0);
         } else {
@@ -274,7 +320,9 @@ final class AdminDelegation {
         for (Object value : (List<?>) overview(actor).get("items")) {
             Map<?, ?> row = (Map<?, ?>) value;
             String name = String.valueOf(row.get("username"));
-            buttons.add(new AdminUpdateMenu.Button(name, Boolean.TRUE.equals(row.get("enabled")) ? "Panel-Zugang aktiv" : "Panel-Zugang deaktiviert",
+            String status=!Boolean.TRUE.equals(row.get("enabled"))?"Deaktiviert":users.pausedUntil(name)>0?"Pausiert":"Aktiv";
+            String role=users.owner(name)?"Hauptadmin":users.canRecruit(name)?"Darf befördern":"Team";
+            buttons.add(new AdminUpdateMenu.Button(name,status+" • "+role+" • "+(users.permissions(name).contains("*")?"Vollzugriff":users.permissions(name).size()+" Rechte"),
                 Material.PLAYER_HEAD, () -> openAccount(player, name)));
         }
         buttons.add(new AdminUpdateMenu.Button("Zurück", "Team", Material.ARROW, () -> plugin.unifiedMenu.category(player, "Team")));
@@ -285,6 +333,12 @@ final class AdminDelegation {
         String actor = gameActor(player);
         if (actor.isEmpty() || !users.exists(target) || !users.owner(actor) && !users.adminPolicy(target).manager().equals(actor)) return;
         List<AdminUpdateMenu.Button> buttons = new ArrayList<>();
+        if(users.mayPromote(actor,target)){
+            boolean enable=!users.canRecruit(target);
+            String title=enable?"Neue Admins erlauben":"Neue Admins sperren";
+            buttons.add(new AdminUpdateMenu.Button(title,"Nur eigene freigegebene Rechte • gilt in App und Web",Material.TRIPWIRE_HOOK,
+                ()->gameConfirm(player,target,title,()->gameApply(player,target,"recruit",Map.of("enabled",enable)))));
+        }
         if (canPause(actor, target)) {
             boolean paused = users.pausedUntil(target) != 0;
             buttons.add(new AdminUpdateMenu.Button(paused ? "Pause aufheben" : "Zugang 1 Stunde pausieren", "Wirkt in App und Webpanel",
@@ -312,6 +366,8 @@ final class AdminDelegation {
                 if (!expected.isEmpty()) buttons.add(new AdminUpdateMenu.Button("Discord trennen", expected, Material.SHEARS,
                     () -> gameConfirm(player, target, "Discord trennen", () -> gameDiscord(player, target, linked.toString(), expected, ""))));
             }
+            if(!users.quickScope(actor,target,catalogIds()).isEmpty())
+                buttons.add(new AdminUpdateMenu.Button("Teamrechte","Rechte nach Bereich verwalten",Material.WRITABLE_BOOK,()->gameRights(player,target)));
             if (!users.owner(target)) buttons.add(new AdminUpdateMenu.Button("Vorgaben & Delegation", "Kontopflicht und Vorgesetzter", Material.BOOK,
                 () -> gamePolicy(player, target)));
         } else if (!users.editableDelegatedRights(actor, target).isEmpty()) {
@@ -411,27 +467,52 @@ final class AdminDelegation {
     }
 
     private void gameRights(Player player, String target) {
-        String actor = gameActor(player);
-        Set<String> allowed = users.editableDelegatedRights(actor, target);
+        gameCategory(player,target,null);
+    }
+
+    private void gameCategory(Player player,String target,String group){
+        String actor=gameActor(player);
+        if(actor.isBlank()||!users.exists(target))return;
+        boolean owner=users.owner(actor);
+        Set<String> allowed=owner?users.quickScope(actor,target,catalogIds()):users.editableDelegatedRights(actor,target);
         Set<String> current = new HashSet<>(users.permissions(target));
         current.retainAll(allowed);
         List<AdminUpdateMenu.Button> buttons = new ArrayList<>();
-        for (var item : catalog()) {
+        var entries=catalog();
+        if(group==null){
+            Map<String,int[]> counts=new LinkedHashMap<>();
+            for(var item:entries){
+                String id=String.valueOf(item.get("id"));
+                if(!allowed.contains(id))continue;
+                int[] count=counts.computeIfAbsent(String.valueOf(item.getOrDefault("group","Weitere")),k->new int[2]);
+                count[1]++;
+                if(current.contains(id))count[0]++;
+            }
+            counts.forEach((key,count)->buttons.add(new AdminUpdateMenu.Button(key,count[0]+" / "+count[1]+" aktiv",
+                Material.BOOK,()->gameCategory(player,target,key))));
+        }else for (var item : entries) {
             String id = String.valueOf(item.get("id"));
             if (!allowed.contains(id)) continue;
+            String category=String.valueOf(item.getOrDefault("group","Weitere"));
+            if(!group.equals(category))continue;
             boolean active = current.contains(id);
-            buttons.add(new AdminUpdateMenu.Button(String.valueOf(item.get("title")), active ? "Aktiv" : "Aus",
+            buttons.add(new AdminUpdateMenu.Button(String.valueOf(item.get("title")), active ? "Aktiv • Entziehen" : "Aus • Erteilen",
                 active ? Material.LIME_DYE : Material.GRAY_DYE, () -> {
                     Set<String> next = new HashSet<>(users.permissions(target));
-                    next.retainAll(users.editableDelegatedRights(gameActor(player), target));
+                    if(!actor.equals(gameActor(player)))return;
+                    Set<String> fresh=owner?users.quickScope(actor,target,catalogIds()):users.editableDelegatedRights(actor,target);
+                    if(!fresh.contains(id))return;
+                    next.retainAll(fresh);
                     if (active) next.remove(id); else next.add(id);
-                    try { apply(gameActor(player), Map.of("username", target, "operation", "rights", "rights", new ArrayList<>(next))); }
+                    try { apply(gameActor(player), Map.of("username", target, "operation", owner?"quick-rights":"rights", "rights", new ArrayList<>(next))); }
                     catch (IOException | IllegalArgumentException | AppApiManager.ApiError e) { player.sendMessage(plugin.prefix() + e.getMessage()); }
-                    gameRights(player, target);
+                    gameCategory(player,target,group);
                 }));
         }
-        buttons.add(new AdminUpdateMenu.Button("Zurück", target, Material.ARROW, () -> openAccount(player, target)));
-        plugin.adminUpdate.show(player, "Rechte · " + target, buttons, 0);
+        buttons.add(new AdminUpdateMenu.Button("Zurück", group==null?target:"Bereiche", Material.ARROW, () -> {
+            if(group==null)openAccount(player,target);else gameRights(player,target);
+        }));
+        plugin.adminUpdate.show(player, (group==null?"Teamrechte":group)+" · " + target, buttons, 0);
     }
 
     private void gamePolicyChange(Player player, String target, String manager, Set<String> grants, boolean pause, boolean mc, boolean discord) {

@@ -1,3 +1,7 @@
+## Panel 5.30.0 und Admin Suite 10.37.0
+
+[Teamverwaltung, Beförderungen und Installation](UPDATE-5.30.0.md)
+
 ## Panel 5.29.0 und Admin Suite 10.36.0
 
 [Native Anmeldung, Passwortfreigaben und Zugriffsfilter](UPDATE-5.29.0.md)

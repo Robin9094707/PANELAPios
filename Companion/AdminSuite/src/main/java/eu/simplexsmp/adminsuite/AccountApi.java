@@ -118,7 +118,7 @@ final class AccountApi {
     private void next(HttpExchange x, String name, Flow flow, String done) throws Exception {
         if (!done.equals("new-password") && users.mustChange(name)) {
             AppApiManager.send(x, 200, SimplexAdminSuite.appMap("passwordChange", true, "challenge", challenge(name, "password", flow), "username", name,
-                "message", "Notfall-Passwort erkannt. Bitte jetzt ein eigenes, neues Passwort festlegen."));
+                "message", "Temporäres Passwort erkannt. Bitte jetzt ein eigenes Passwort festlegen."));
             return;
         }
         if (!done.equals("mfa") && !done.equals("passkey") && users.mfa(name)) {

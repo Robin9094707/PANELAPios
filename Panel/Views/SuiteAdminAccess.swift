@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SuiteAdminAccessView: View {
     let suite: SuiteAPI
+    @State private var inviting = false
     @State private var accountSearch = ""
     @State private var attentionOnly = false
     @State private var review: JSON?
@@ -14,6 +15,11 @@ struct SuiteAdminAccessView: View {
 
     var body: some View {
         List {
+            if data["canRecruit"].bool {
+                Button { inviting = true } label: {
+                    Label("Admin hinzufügen", systemImage: "person.badge.plus").frame(maxWidth: .infinity)
+                }.buttonStyle(.glassProminent).controlSize(.large).listRowBackground(Color.clear)
+            }
             if own != .null {
                 Section("Mein Panel-Konto") {
                     LabeledContent("Benutzer", value: own["username"].string)
@@ -53,14 +59,7 @@ struct SuiteAdminAccessView: View {
                         NavigationLink {
                             SuiteAdminAccessEditor(suite: suite, row: row, data: data) { await load() }
                         } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(row["username"].string).font(.headline)
-                                if row["owner"].bool { Text("Hauptadmin").font(.caption).foregroundStyle(.secondary) }
-                                else if !row["manager"].string.isEmpty {
-                                    Text("Verwaltet von " + row["manager"].string).font(.caption).foregroundStyle(.secondary)
-                                }
-                                AdminAccessStateLabel(row: row).font(.caption)
-                            }
+                            TeamAccountLabel(row: row)
                         }
                     }
                 }
@@ -68,6 +67,9 @@ struct SuiteAdminAccessView: View {
             if busy && own == .null { ProgressView("Konten laden …") }
         }
         .panelScreen()
+        .sheet(isPresented: $inviting) {
+            TeamInvite(suite: suite, catalog: data["inviteCatalog"].array) { await load() }
+        }
         .confirmationDialog("Identität unabhängig geprüft?", isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }), titleVisibility: .visible, presenting: review) { item in
             Button("Passwort freigeben", role: .destructive) { Task { await decide(item, approve: true) } }
             Button("Anfrage ablehnen") { Task { await decide(item, approve: false) } }
@@ -98,7 +100,7 @@ struct SuiteAdminAccessView: View {
 
     private var filteredAccounts: [JSON] {
         data["items"].array.filter { item in
-            let needsReview = !item["enabled"].bool || item["pausedUntil"].double > 0 || !item["missing"].string.isEmpty
+            let needsReview = TeamAccess.needsReview(item)
             let terms = ["username","manager","minecraftName","minecraft"].map { item[$0].string }.joined(separator: " ")
             return (!attentionOnly || needsReview) && (accountSearch.isEmpty || terms.localizedStandardContains(accountSearch))
         }
@@ -126,7 +128,7 @@ struct SuiteAdminAccessView: View {
     }
 }
 
-private struct AdminAccessStateLabel: View {
+struct AdminAccessStateLabel: View {
     let row: JSON
 
     var body: some View {
@@ -138,7 +140,8 @@ private struct AdminAccessStateLabel: View {
         } else if !row["missing"].string.isEmpty {
             Label(row["missing"].string, systemImage: "link.badge.plus").foregroundStyle(.orange)
         } else {
-            Label("Aktiv", systemImage: "checkmark.circle").foregroundStyle(.green)
+            if row["mustChange"].bool { Label("Erstanmeldung offen", systemImage: "key").foregroundStyle(.orange) }
+            else { Label("Aktiv", systemImage: "checkmark.circle").foregroundStyle(.green) }
         }
     }
 }
@@ -173,6 +176,7 @@ private struct SuiteAdminAccessEditor: View {
     @State private var minecraft: String
     @State private var discord: String
     @State private var pauseDuration = "1h"
+    @State private var confirmRecruit = false
     @State private var pendingAccess: String?
     @State private var busy = false
     @State private var error: String?
@@ -205,10 +209,20 @@ private struct SuiteAdminAccessEditor: View {
     var body: some View {
         Form {
             Section("Zugang") { AdminAccessStatus(row: row) }
+            if row["mayPromote"].bool {
+                Section {
+                    Toggle("Neue Admins hinzufügen", isOn: Binding(get: { row["canRecruit"].bool }, set: { _ in confirmRecruit = true }))
+                        .confirmationDialog("Befugnis ändern?", isPresented: $confirmRecruit, titleVisibility: .visible) {
+                            Button(row["canRecruit"].bool ? "Hinzufügen sperren" : "Hinzufügen erlauben") {
+                                Task { await update("recruit", fields: ["enabled": .bool(!row["canRecruit"].bool)]) }
+                            }
+                        } message: { Text("Gilt für neue Panel-Konten. Bereits angelegte Konten bleiben bestehen.") }
+                } footer: { Text("Neue Admins dürfen höchstens die eigenen freigegebenen Rechte erhalten.") }
+            }
             if row["canPause"].bool { controls }
             if owner { links }
             if owner && !row["owner"].bool { policy }
-            if !owner && !row["editableRights"].array.isEmpty { delegatedRights }
+            if !availableRights.isEmpty { delegatedRights }
         }
         .disabled(busy)
         .panelScreen()
@@ -292,19 +306,29 @@ private struct SuiteAdminAccessEditor: View {
         }
     }
 
+    private var availableRights: [String] {
+        row[owner ? "quickRights" : "editableRights"].array.map(\.string)
+    }
+
     private var delegatedRights: some View {
-        let available = row["editableRights"].array.map(\.string)
-        return Section("Freigegebene Rechte") {
-            Toggle("Nur aktive Rechte", isOn: $onlyAssigned)
-            Text("Aktiv: " + String(available.filter { rights.contains($0) }.count) + " von " + String(available.count))
-            TextField("Rechte suchen", text: $rightSearch)
-            ForEach(available.filter { (!onlyAssigned || rights.contains($0)) && (rightSearch.isEmpty || $0.localizedStandardContains(rightSearch)) }, id: \.self) { right in
-                Toggle(right, isOn: selected(right, in: $rights))
-            }
-            Button("Rechte speichern") {
-                Task { await update("rights", fields: ["rights": .array(available.filter { rights.contains($0) }.map(JSON.string))]) }
-            }
+        let available = availableRights
+        let labels = Dictionary(data["rightLabels"].array.map { ($0["id"].string, TeamAccess.title($0)) }, uniquingKeysWith: { first, _ in first })
+        let chosen = TeamAccess.selection(rights, scope: available)
+        let visible = available.filter { id in
+            (!onlyAssigned || rights.contains(id)) && (rightSearch.isEmpty || (id + " " + (labels[id] ?? "")).localizedStandardContains(rightSearch))
         }
+        return Section {
+            DisclosureGroup("Teamrechte · " + String(chosen.count) + " / " + String(available.count)) {
+                Toggle("Nur aktive Rechte", isOn: $onlyAssigned)
+                TextField("Rechte suchen", text: $rightSearch)
+                ForEach(visible, id: \.self) { right in
+                    Toggle(labels[right] ?? right, isOn: selected(right, in: $rights))
+                }
+                Button("Rechte speichern") {
+                    Task { await update(owner ? "quick-rights" : "rights", fields: ["rights": .array(chosen.map(JSON.string))]) }
+                }
+            }
+        } footer: { Text("Andere Rechte bleiben erhalten. Speichern meldet das Konto auf allen Geräten ab.") }
     }
 
     private func selected(_ id: String, in values: Binding<Set<String>>) -> Binding<Bool> {

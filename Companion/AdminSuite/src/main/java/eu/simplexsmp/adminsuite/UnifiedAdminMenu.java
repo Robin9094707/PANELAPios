@@ -63,7 +63,7 @@ final class UnifiedAdminMenu {
         items.add(b("Server","Betrieb, Diagnose und Integrationen",Material.REDSTONE_BLOCK,()->category(p,"Server")));
         items.add(b("Welt","Gamerules, Warps und Welten-Trimmer",Material.GRASS_BLOCK,()->category(p,"Welt")));
         items.add(b("Community","Willkommen, Regeln, Discord und Punkte",Material.FIREWORK_ROCKET,()->category(p,"Community")));
-        items.add(b("Team","Aufgaben, Zeitpläne und Admin-Werkzeuge",Material.LECTERN,()->category(p,"Team")));
+        items.add(b("Team","Admin-Zugänge, Beförderungen und Aufgaben",Material.LECTERN,()->category(p,"Team")));
         if(plugin.accessLocks!=null&&(plugin.has(p,"simplexadminsuite.accesslocks")||plugin.has(p,"simplexadminsuite.restrictions")))items.add(b("Rechte & Sperren","Alle Spielerrechte an einem Ort: Truhen, Türen, Chat, PvP, Nether … – mit Land und Dauer",Material.IRON_BARS,()->plugin.accessLocks.menu(p)));
         if(plugin.appApi!=null && plugin.adminAccess.master(p)) items.add(b("Simplex Panel verbinden","Optionale HTTPS-App-API und widerrufbare Zugangsschlüssel",Material.TRIPWIRE_HOOK,()->plugin.appApi.menu(p)));
         items.add(b("Mein Passwort","Persönliches Passwort im Formular ändern • Eingabe sichtbar",Material.NAME_TAG,()->plugin.startOwnPasswordChange(p)));
@@ -111,7 +111,7 @@ final class UnifiedAdminMenu {
         if (group.equals("Team") && plugin.staffChat != null && plugin.has(p, "simplexadminsuite.staffchat"))
             items.add(b("Staff-Chat-Hinweise", "Minecraft-Hinweise vorübergehend oder dauerhaft umschalten", Material.BELL, () -> plugin.staffChat.notificationMenu(p)));
         if (group.equals("Team") && plugin.appApi != null && plugin.appApi.delegation.menuAllowed(p))
-            items.add(b("Admin-Zugänge", "Zugewiesene App- und Web-Zugänge verwalten", Material.TRIPWIRE_HOOK, () -> plugin.appApi.delegation.open(p)));
+            items.add(b("Admin-Zugänge", "Teamrechte, Beförderungen und Pausen für App und Web", Material.TRIPWIRE_HOOK, () -> plugin.appApi.delegation.open(p)));
         if(group.equals("Team")&&plugin.adminAccess.master(p))items.add(b("Branding & Präfix","Öffentlichen Anzeigenamen und Nachrichtenpräfix ändern",Material.NAME_TAG,()->plugin.openBranding(p)));
         if(group.equals("Community")&&plugin.has(p,"simplexadminsuite.community.admin"))items.add(b("Spielerprofile, Feedback & Ankündigungen","Eigene Profile • Feedback beantworten • DE/EN-Nachrichten mit Ablauf",Material.WRITABLE_BOOK,()->plugin.community.adminHome(p)));
         if(group.equals("Community")&&plugin.has(p,"simplexadminsuite.discord.links"))items.add(b("Discord-Verknüpfungen","Konten mit Seiten verwalten und entknüpfen",Material.TRIPWIRE_HOOK,()->plugin.accountLinks.openAdmin(p)));

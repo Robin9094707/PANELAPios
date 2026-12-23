@@ -483,13 +483,31 @@
           h("div", { class: "row wrap" }, S.btn("Freigeben", { onClick: function () { return decide(true); } }),
             S.btn("Ablehnen", { onClick: function () { return decide(false); } }))));
       });
-      var accounts = [], query = S.input({ type: "search", placeholder: "Konto, Minecraft oder Verwalter" });
-      if ((data.items || []).length) cards.push(query);
-      query.addEventListener("input", function () {
-        accounts.forEach(function (entry) { entry.card.hidden = !entry.terms.includes(query.value.trim().toLocaleLowerCase()); });
-      });
+      var pendingOnly = h("input", { type:"checkbox" });
+      var count = h("span", { class:"team-count", "aria-live":"polite" });
+      var launch = data.canRecruit ? S.btn("Admin hinzufügen", { kind:"primary", onClick:function(){ invite(data); } }) : null;
+      var accounts = [], query = S.input({ type:"search", placeholder:"Konto, Minecraft oder Verwalter", "aria-label":"Team durchsuchen" });
+      cards.push(h("div",{class:"team-toolbar"},
+        h("div",{class:"row wrap"},h("strong",{class:"grow",text:"Mein Team"}), count, launch),
+        h("div",{class:"row wrap"},query,h("label",{class:"check"},pendingOnly,"Handlungsbedarf"))));
+      function filterAccounts(){
+        var visible=0;
+        accounts.forEach(function (entry) {
+          entry.card.hidden = !entry.terms.includes(query.value.trim().toLocaleLowerCase()) || (pendingOnly.checked && !entry.attention);
+          if (!entry.card.hidden) visible++;
+        });
+        count.textContent=visible+" / "+accounts.length;
+      }
+      query.addEventListener("input",filterAccounts);
+      pendingOnly.addEventListener("change",filterAccounts);
       (data.items || []).forEach(function (row) {
         var tools = [];
+        if (row.mayPromote) tools.push(S.btn(row.canRecruit ? "Hinzufügen sperren" : "Neue Admins erlauben", {onClick:async function(){
+          if(await S.confirm("Teamverwaltung ändern",row.username+(row.canRecruit?" darf keine neuen Konten mehr anlegen. Bestehende Konten bleiben erhalten.":" darf eigene freigegebene Rechte weitergeben und weitere Admins befördern.")))
+            await update(row,"recruit",{enabled:!row.canRecruit});
+        }}));
+        if ((row.quickRights||[]).length) tools.push(S.btn("Teamrechte", {onClick:function(){editRights(row,data);}}));
+
         if (row.canPause) {
           tools.push(S.btn(row.pausedUntil ? "Pause aufheben" : "Für 1 Stunde pausieren", {
             onClick: async function () {
@@ -516,13 +534,22 @@
           } }));
           if (!row.owner) tools.push(S.btn("Vorgaben & Delegation", { onClick: function () { editPolicy(row, data); } }));
         } else if ((row.editableRights || []).length) {
-          tools.push(S.btn("Freigegebene Rechte bearbeiten", { onClick: function () { editRights(row); } }));
+          tools.push(S.btn("Freigegebene Rechte bearbeiten", { onClick: function () { editRights(row,data); } }));
         }
-        cards.push(S.card(row.username + (row.owner ? " · Hauptadmin" : ""), {},
-          h("p", { text: summary(row) + (row.manager ? " · Verwaltet von " + row.manager : "") }),
-          h("div", { class: "row wrap" }, tools)));
-        accounts.push({card: cards[cards.length - 1], terms: [row.username, row.manager, row.minecraftName, row.minecraft].join(" ").toLocaleLowerCase()});
+        var role=row.owner?"Hauptadmin":row.canRecruit?"Darf Admins hinzufügen":"Teammitglied";
+        var rights=row.permissions||[], attention=!row.enabled || row.pausedUntil || row.missing || row.mustChange;
+        var meta=h("div",{class:"team-meta"},h("span",{text:role}),h("span",{text:rights.includes("*")?"Vollzugriff":rights.length+" Rechte"}),
+          row.manager?h("span",{text:"Team von "+row.manager}):null,row.mustChange?h("span",{text:"Erstanmeldung offen"}):null);
+        var details=h("details",{class:"team-person"},h("summary",{},
+          h("span",{class:"team-avatar",text:row.username.slice(0,2).toUpperCase()}),
+          h("span",{class:"grow"},h("strong",{text:row.username}),meta),
+          h("span",{class:attention?"team-alert":"team-ready",text:!row.enabled?"Inaktiv":row.pausedUntil?"Pausiert":attention?"Offen":"Aktiv"})),
+          h("p",{text:summary(row)}),h("div",{class:"row wrap"},tools));
+        var card=h("section",{class:"team-row"},details);
+        cards.push(card);
+        accounts.push({card:card,attention:attention,terms:[row.username,row.manager,row.minecraftName,row.minecraft].join(" ").toLocaleLowerCase()});
       });
+      filterAccounts();
       S.title("Admin-Zugänge & Kontoverknüpfung");
       S.mount(h("div", { class: "stack" }, cards));
     }
@@ -551,11 +578,36 @@
       return { node: h("details", {}, title, search, h("label", { class: "check" }, active, "Nur aktive Rechte"), input),
         selected: function () { return fields.filter(function (item) { return item.box.checked; }).map(function (item) { return item.id; }); } };
     }
-    function editRights(row) {
-      var rights = checks("Rechte", row.editableRights.map(function (id) { return { id: id }; }), row.permissions);
+    function invite(data) {
+      var name=S.input({placeholder:"Benutzername",autocapitalize:"none",maxlength:64});
+      var promote=h("input",{type:"checkbox"});
+      var rights=checks("Rechte auswählen",data.inviteCatalog || [],[]);
+      rights.node.open=true;
+      var form=h("div",{class:"stack"},name,
+        h("label",{class:"check"},promote,"Darf weitere Admins hinzufügen"),
+        h("p",{text:"Nur eigene freigegebene Panel-Rechte. Minecraft-OP bleibt unverändert."}),rights.node);
+      var dlg=S.modal("Admin hinzufügen",form,[S.btn("Konto erstellen",{kind:"primary",onClick:async function(){
+        var chosen=rights.selected(),login=name.value.trim(),recruit=promote.checked;
+        if(!chosen.length||!login){S.toast("Name und mindestens ein Recht erforderlich","err");return;}
+        if(!await S.confirm("Zugang für "+login+"?",chosen.length+" Rechte · "+(recruit?"Darf weitere Admins hinzufügen":"Keine weiteren Admins")))return;
+        var result=await S.api(url,{body:{operation:"invite",username:login,rights:chosen,recruit:recruit}});
+        dlg.close();
+        var secret=h("code",{text:result.initialPassword});
+        S.modal("Zugang für "+result.username,h("div",{class:"stack"},
+          h("p",{text:"Nur jetzt verfügbar. Privat weitergeben. Bei der ersten Anmeldung ist ein eigenes Passwort erforderlich."}),
+          h("details",{},h("summary",{text:"Startpasswort zeigen"}),secret),
+          S.btn("Startpasswort kopieren",{onClick:function(){return S.copy(secret.textContent);}})));
+        await render();
+      }})]);
+    }
+    function editRights(row,data) {
+      var quick = (row.quickRights||[]).length > 0;
+      var labels = new Map((data.rightLabels||[]).map(function(item){return [item.id,item];}));
+      var rights = checks("Rechte", (quick?row.quickRights:row.editableRights).map(function (id) { return labels.get(id)||{id:id}; }), row.permissions);
       var modal = S.modal("Rechte · " + row.username, h("div", { class: "stack" }, rights.node,
+        h("p",{text:"Andere Rechte bleiben erhalten. Speichern meldet das Konto auf allen Geräten ab."}),
         S.btn("Speichern", { kind: "primary", onClick: async function () {
-          await update(row, "rights", { rights: rights.selected() }); modal.close();
+          await update(row, quick?"quick-rights":"rights", { rights: rights.selected() }); modal.close();
         } })));
       rights.node.open = true;
     }

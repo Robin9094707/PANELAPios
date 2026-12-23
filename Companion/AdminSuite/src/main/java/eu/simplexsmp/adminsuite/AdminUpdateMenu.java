@@ -755,16 +755,18 @@ final class AdminUpdateMenu implements Listener {
       b.add(button(adminText(p,"Vorherige Seite","Previous page"), "", () -> showSized(p, title, all, page - 1, size)));
     if ((page + 1) * size < all.size())
       b.add(button(adminText(p,"Nächste Seite","Next page"), "", () -> showSized(p, title, all, page + 1, size)));
+    int pages=Math.max(1,(all.size()+size-1)/size);
+    String position=(page+1)+" / "+pages+"  •  "+all.size()+adminText(p," Einträge"," entries");
     long rev = plugin.adminAccess.revision(p.getUniqueId());
     if (plugin.isBedrockClient(p)) {
       long expectedForm = plugin.nativeFormGeneration(p.getUniqueId()) + 1;
       SimplexAdminSuite.SimpleForm.Builder form =
           SimplexAdminSuite.SimpleForm.builder()
-              .title(plugin.brandName()+" §8| §e" + title)
-              .content(adminText(p,"§7Admin-Verwaltung §8• §f","§7Staff management §8• §f") + p.getName() + adminText(p,"\n§7Seite ","\n§7Page ") + (page + 1));
+              .title("§l§b"+title)
+              .content("§f"+plugin.brandName()+" §8• §7"+position);
       for (Button item : b)
         form.button(
-            "§a" + item.title + "\n§7" + buttonPreview(item.detail),
+            (MenuStyle.danger(item.title)?"§c":item.informational()?"§7":"§b") + item.title + "\n§7" + buttonPreview(item.detail),
             buttonIcon(item),
             r ->
                 plugin.runAdminTask(
@@ -796,8 +798,8 @@ final class AdminUpdateMenu implements Listener {
               && permitted(p) && rev == plugin.adminAccess.revision(p.getUniqueId()))
             showSized(p, title, all, page, size);
         }));
-      choices.add(new NativeTextDialogs.Choice(adminText(p, "Admin-Zentrale", "Admin hub"), adminText(p, "Zurück zur Übersicht", "Back to overview"), () -> plugin.unifiedMenu.open(p)));
-      String detail = plugin.brandName() + " · " + adminText(p, "Seite ", "Page ") + (page + 1) + " / " + Math.max(1, (all.size() + size - 1) / size);
+      if(!title.equals("Admin-Zentrale")) choices.add(new NativeTextDialogs.Choice(adminText(p, "Admin-Zentrale", "Admin hub"), adminText(p, "Zurück zur Übersicht", "Back to overview"), () -> plugin.unifiedMenu.open(p)));
+      String detail = plugin.brandName() + " · " + position;
       if (NativeTextDialogs.choice(plugin, p, plugin.brandText(title), detail, choices, () -> permitted(p) && rev == plugin.adminAccess.revision(p.getUniqueId()))) {
         if (plugin.menuAudio != null) plugin.menuAudio.opened(p);
         return;
@@ -831,8 +833,8 @@ final class AdminUpdateMenu implements Listener {
         lore.add("&7" + line);
       }
       lore.add(" ");
-      lore.add(adminText(p,"&e➜ Auswählen","&e➜ Select"));
-      inv.setItem(slot, plugin.item(v.icon, "&a" + v.title, lore.toArray(new String[0])));
+      if(!v.informational())lore.add(adminText(p,"&b➜ Auswählen","&b➜ Select"));
+      inv.setItem(slot, plugin.item(v.icon, (MenuStyle.danger(v.title)?"&c":v.informational()?"&7":"&b") + v.title, lore.toArray(new String[0])));
     }
     inv.setItem(49, plugin.item(Material.OAK_DOOR, adminText(p,"&eAdmin-Zentrale","&eAdmin hub"), adminText(p,"&7Zurück zur Übersicht","&7Back to overview")));
     LiveMenus.show(p,inv);

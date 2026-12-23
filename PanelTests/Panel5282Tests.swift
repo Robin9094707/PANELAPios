@@ -10,8 +10,15 @@ import XCTest
         XCTAssertEqual(SuiteClientGuardModel.diagnosticSymbol("unknown"), "info.circle")
     }
 
+    func testTeamScopeRetainsHiddenSelections() {
+        let saved: Set<String> = ["data.players", "data.chat", "legacy"]
+        XCTAssertEqual(TeamAccess.selection(saved, scope: ["data.players","data.chat"]), ["data.chat","data.players"])
+        XCTAssertTrue(TeamAccess.needsReview(.object(["enabled": .bool(true), "mustChange": .bool(true)])))
+        XCTAssertFalse(TeamAccess.needsReview(.object(["enabled": .bool(true)])))
+    }
+
     func testReleaseNotes() {
-        XCTAssertEqual(WhatsNew.releases.first?.version, "5.29.0")
+        XCTAssertEqual(WhatsNew.releases.first?.version, "5.30.0")
         XCTAssertEqual(Set(WhatsNew.releases.map(\.version)).count, WhatsNew.releases.count)
     }
 }

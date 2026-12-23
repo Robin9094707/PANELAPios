@@ -30,7 +30,98 @@ final class AppUsers {
     static void checkPassword(String password){if(password==null||password.length()<12||password.length()>256)throw new IllegalArgumentException("Passwort: 12–256 Zeichen");}
     synchronized boolean exists(String name){return state.containsKey("u."+name+".hash");}
     synchronized String created(String name){return state.getProperty("u."+name+".created","0");}
-    synchronized Set<String> permissions(String name){return Set.copyOf(Arrays.asList(state.getProperty("u."+name+".permissions","").split(",")));}
+    // Existing accounts stay independent until explicitly promoted by the owner.
+    private Set<String> storedRights(String name) {
+        Set<String> values=new HashSet<>(Arrays.asList(state.getProperty("u."+name+".permissions","").split(",")));
+        values.remove("");
+        return values;
+    }
+    synchronized boolean teamChild(String name) {
+        return !owner(name) && Boolean.parseBoolean(state.getProperty("u."+name+".team-child"));
+    }
+    synchronized Set<String> permissions(String name) {
+        if(!teamChild(name)) return Set.copyOf(storedRights(name));
+        Set<String> result=storedRights(name), seen=new HashSet<>();
+        result.removeIf(r->!AdminDelegation.delegable(r));
+        for(String cursor=name;teamChild(cursor);){
+            if(!seen.add(cursor))return Set.of();
+            var policy=adminPolicy(cursor);
+            result.retainAll(policy.grants());
+            cursor=policy.manager();
+            if(cursor.isEmpty()||!enabled(cursor)||pausedUntil(cursor)!=0)return Set.of();
+            Set<String> upper=storedRights(cursor);
+            if(!upper.contains("*"))result.retainAll(upper);
+        }
+        return Set.copyOf(result);
+    }
+    synchronized boolean canRecruit(String actor){
+        Set<String> seen=new HashSet<>();
+        for(String cursor=actor;!cursor.isEmpty();cursor=adminPolicy(cursor).manager()){
+            if(!seen.add(cursor)||!enabled(cursor)||pausedUntil(cursor)!=0)return false;
+            if(owner(cursor))return true;
+            if(!Boolean.parseBoolean(state.getProperty("u."+cursor+".recruit")))return false;
+            if(!teamChild(cursor))return true;
+        }
+        return false;
+    }
+    synchronized boolean mayPromote(String actor,String target){
+        if(!exists(target)||owner(target)||actor.equals(target))return false;
+        return owner(actor) || (teamChild(target)&&actor.equals(adminPolicy(target).manager())
+            &&canRecruit(actor)&&!Boolean.parseBoolean(state.getProperty("u."+target+".owner-lock")));
+    }
+    synchronized Set<String> quickScope(String actor,String target,Set<String> catalog){
+        if(!owner(actor)||owner(target)||storedRights(target).contains("*"))return Set.of();
+        Set<String> scope=new TreeSet<>(catalog);
+        scope.removeIf(r->!AdminDelegation.delegable(r));
+        if(teamChild(target)){
+            scope.retainAll(adminPolicy(target).grants());
+            Set<String> upper=permissions(adminPolicy(target).manager());
+            if(!upper.contains("*"))scope.retainAll(upper);
+        }
+        return scope;
+    }
+    synchronized void quickEdit(String actor,String target,Set<String> requested,Set<String> catalog)throws IOException{
+        Set<String> allowed=quickScope(actor,target,catalog);
+        if(!exists(target)||allowed.isEmpty()||!allowed.containsAll(requested))
+            throw new AppApiManager.ApiError(403,"Auswahl nicht mehr verfügbar. Bitte neu laden.");
+        Set<String> merged=storedRights(target);
+        merged.removeAll(allowed);
+        merged.addAll(requested);
+        save(target,"",merged,enabled(target));
+    }
+    synchronized void promote(String actor,String target,boolean value)throws IOException{
+        if(!mayPromote(actor,target))throw new AppApiManager.ApiError(403,"Keine Berechtigung für diese Beförderung.");
+        Properties next=copy();
+        next.setProperty("u."+target+".recruit",Boolean.toString(value));
+        if(owner(actor))next.setProperty("u."+target+".owner-lock",Boolean.toString(!value));
+        persist(next);
+    }
+    synchronized String invite(String actor,String raw,Set<String> selected,boolean promote,Set<String> catalog)throws IOException{
+        String name=username(raw);
+        if(!canRecruit(actor)||mustChange(actor))throw new AppApiManager.ApiError(403,"Neue Admins sind für dich gesperrt.");
+        if(exists(name)||list().size()>=128)throw new IllegalArgumentException("Name belegt oder Kontolimit erreicht.");
+        Set<String> upper=new TreeSet<>(catalog);
+        upper.removeIf(r->!AdminDelegation.delegable(r));
+        Set<String> held=permissions(actor);
+        if(!held.contains("*"))upper.retainAll(held);
+        if(selected.isEmpty()||!upper.containsAll(selected))throw new IllegalArgumentException("Wähle mindestens ein freigegebenes Recht. Prüfe deine aktuellen Rechte.");
+        String secret=AccountCrypto.password(), stem="u."+name+".";
+        Properties next=copy();
+        setPassword(next,name,secret);
+        next.setProperty(stem+"created",Long.toString(System.currentTimeMillis()));
+        next.setProperty(stem+"enabled","true");
+        next.setProperty(stem+"must-change","true");
+        next.setProperty(stem+"permissions",String.join(",",new TreeSet<>(selected)));
+        next.setProperty(stem+"recruit",Boolean.toString(promote));
+        if(!owner(actor)){
+            next.setProperty(stem+"manager",actor);
+            next.setProperty(stem+"team-child","true");
+            next.setProperty(stem+"delegated-grants",String.join(",",upper));
+            next.setProperty(stem+"can-pause","true");
+        }
+        persist(next);
+        return secret;
+    }
     synchronized boolean enabled(String name){return exists(name)&&Boolean.parseBoolean(state.getProperty("u."+name+".enabled","true"));}
     synchronized boolean owner(String name){return exists(name)&&Boolean.parseBoolean(state.getProperty("u."+name+".owner","false"));}
     synchronized String ownerName(){for(String k:state.stringPropertyNames())if(k.startsWith("u.")&&k.endsWith(".owner")&&Boolean.parseBoolean(state.getProperty(k))){String name=k.substring(2,k.length()-6);if(exists(name))return name;}return "";}
@@ -78,6 +169,12 @@ final class AppUsers {
         }
         Properties next = copy();
         String stem = "u." + target + ".";
+        if(teamChild(target) && policy.manager().isEmpty()){
+            // Explicit owner takeover freezes only currently effective rights.
+            next.setProperty(stem+"permissions",String.join(",",new TreeSet<>(permissions(target))));
+            next.remove(stem+"team-child");
+            next.remove(stem+"recruit");
+        }
         next.setProperty(stem + "manager", policy.manager());
         next.setProperty(stem + "delegated-grants", String.join(",", new TreeSet<>(policy.grants())));
         next.setProperty(stem + "can-pause", Boolean.toString(policy.canPause()));
@@ -114,10 +211,17 @@ final class AppUsers {
         return until > System.currentTimeMillis() ? until : 0L;
     }
 
+    synchronized boolean ownerPaused(String name) {
+        return pausedUntil(name)>0 && Boolean.parseBoolean(state.getProperty("u."+name+".owner-paused"));
+    }
     synchronized void setPausedUntil(String name, long until) throws IOException {
+        setPausedUntil(name,until,false);
+    }
+    synchronized void setPausedUntil(String name, long until, boolean byOwner) throws IOException {
         if (!exists(name) || owner(name)) throw new IllegalArgumentException("Der Zugang kann nicht pausiert werden.");
         Properties next = copy();
         String key = "u." + name + ".paused-until";
+        next.setProperty("u."+name+".owner-paused",Boolean.toString(byOwner && until>0));
         if (until == 0) next.remove(key); else next.setProperty(key, Long.toString(until));
         persist(next);
     }
@@ -136,7 +240,7 @@ final class AppUsers {
         if (allowed.isEmpty() || !allowed.containsAll(requested)) {
             throw new AppApiManager.ApiError(403, "Diese Rechte sind dir nicht zur Verwaltung zugewiesen.");
         }
-        Set<String> rights = new HashSet<>(permissions(target));
+        Set<String> rights = storedRights(target);
         if (rights.contains("*")) throw new AppApiManager.ApiError(403, "Vollzugriff kann nur der Hauptadmin verwalten.");
         rights.removeAll(allowed);
         rights.remove("");
@@ -155,7 +259,15 @@ final class AppUsers {
         for(String k:new ArrayList<>(next.stringPropertyNames()))if(k.startsWith("m.")&&!next.containsKey("s."+k.substring(2)))next.remove(k);
         for(String k:new ArrayList<>(next.stringPropertyNames()))if(k.startsWith("p.")&&name.equals(String.valueOf(json(next.getProperty(k)).get("user"))))next.remove(k);
         for (String key : next.stringPropertyNames()) {
-            if (key.startsWith("u.") && key.endsWith(".manager") && name.equals(next.getProperty(key))) next.remove(key);
+            if (key.startsWith("u.") && key.endsWith(".manager") && name.equals(next.getProperty(key))) {
+                String child=key.substring(2,key.length()-8);
+                if(teamChild(child)){
+                    next.setProperty("u."+child+".enabled","false");
+                    next.remove("u."+child+".recruit");
+                    dropSessions(next,child,null);
+                }
+                next.remove(key);
+            }
         }
         persist(next);
     }
