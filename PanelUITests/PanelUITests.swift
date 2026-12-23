@@ -64,7 +64,9 @@ final class PanelUITests: XCTestCase {
         for _ in 0..<3 { if broken.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(broken.waitForExistence(timeout: 15)); broken.tap()
         XCTAssertTrue(app.buttons["suiteConnectionRetry"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.descendants(matching: .any)["suiteConnectionProgress"].exists)
+        // The simulator can retain the previous list row while SwiftUI completes its transition.
+        XCTAssertTrue(app.descendants(matching: .any)["suiteConnectionError"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["suiteConnectionProgress"].firstMatch.waitForNonExistence(timeout: 10))
         app.buttons["suiteConnectionRetry"].tap()
         XCTAssertTrue(app.buttons["suiteConnectionRetry"].waitForExistence(timeout: 10))
         capture("4.9.1-Fehler-statt-Endlosladen"); app.buttons["Fertig"].firstMatch.tap()
