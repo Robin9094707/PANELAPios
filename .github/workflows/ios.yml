@@ -13,8 +13,8 @@ concurrency:
 jobs:
   build:
     name: iOS build, simulator tests and unsigned IPA
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
