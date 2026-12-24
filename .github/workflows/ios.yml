@@ -72,13 +72,30 @@ jobs:
         if: steps.validation.outputs.reuse != 'true'
         id: simulator
         run: |
-          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in sorted(d["devices"].items(),reverse=True) if "iOS" in k for v in vs if "iPhone" in v["name"]))')
+          export SDK="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/phones.json"
+          DEVICE_ID=$(python3 - "$RUNNER_TEMP/phones.json" <<'PYTHON'
+          import json,os,sys,re
+          sdk=tuple(map(int,os.environ["SDK"].split(".")[:2]))
+          choices=[]
+          for runtime,phones in json.load(open(sys.argv[1]))["devices"].items():
+              m=re.search(r"iOS-(\d+)-(\d+)",runtime)
+              if not m: continue
+              version=tuple(map(int,m.groups()))
+              if version < (26,0): continue
+              for phone in phones:
+                  if phone["name"].startswith("iPhone"):
+                      choices.append((version<=sdk,version,phone["name"]=="iPhone 17",phone["udid"]))
+          if not choices: raise SystemExit("No iOS 26+ simulator available")
+          print(max(choices)[-1])
+          PYTHON
+          )
           echo "id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
       - name: Compile app and simulator tests
         if: steps.validation.outputs.reuse != 'true'
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project Panel.xcodeproj -scheme Panel -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath build/simulator ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=Config/Simulator.entitlements | tee simulator-build.log
+          xcodebuild build-for-testing -project Panel.xcodeproj -scheme Panel -destination-timeout 240 -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath build/simulator ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=Config/Simulator.entitlements | tee simulator-build.log
       - name: Boot simulator
         if: steps.validation.outputs.reuse != 'true'
         run: |
@@ -88,11 +105,19 @@ jobs:
         if: steps.validation.outputs.reuse != 'true'
         run: |
           set -o pipefail
+          # CoreSimulator can disappear temporarily while Xcode reconnects after boot.
+          phone='${{ steps.simulator.outputs.id }}'
+          for attempt in 1 2 3; do
+            xcodebuild -project Panel.xcodeproj -scheme Panel -showdestinations > "$RUNNER_TEMP/destinations" || true
+            if grep -Fq "$phone" "$RUNNER_TEMP/destinations"; then break; fi
+            xcrun simctl bootstatus "$phone" -b
+            sleep 10
+          done
           python3 scripts/suite_tls_fixture.py > build/tls-fixture.log 2>&1 &
           fixture_pid=$!
           trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
           # Focused regression checks, a real pinned TLS fixture and three short UI navigation checks.
-          xcodebuild test-without-building -project Panel.xcodeproj -scheme Panel -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath build/simulator -resultBundlePath build/Tests.xcresult -parallel-testing-enabled NO -only-testing:PanelTests/Panel400Tests -only-testing:PanelTests/Panel410Tests -only-testing:PanelTests/Panel420Tests -only-testing:PanelTests/Panel430Tests -only-testing:PanelTests/Panel440Tests -only-testing:PanelTests/Panel450Tests -only-testing:PanelTests/Panel460Tests -only-testing:PanelTests/Panel480Tests -only-testing:PanelTests/Panel490Tests -only-testing:PanelTests/Panel491Tests -only-testing:PanelTests/Panel560Tests -only-testing:PanelTests/Panel570Tests -only-testing:PanelTests/Panel580Tests -only-testing:PanelTests/Panel590Tests -only-testing:PanelTests/Panel5100Tests -only-testing:PanelTests/Panel5120Tests -only-testing:PanelTests/Panel5130Tests -only-testing:PanelTests/Panel5160Tests -only-testing:PanelTests/Panel5161Tests -only-testing:PanelTests/Panel5170Tests -only-testing:PanelTests/Panel5210Tests -only-testing:PanelTests/Panel5220Tests -only-testing:PanelTests/Panel5230Tests -only-testing:PanelTests/Panel5240Tests -only-testing:PanelTests/Panel5270Tests -only-testing:PanelTests/Panel5280Tests -only-testing:PanelTests/Panel5281Tests -only-testing:PanelTests/Panel5282Tests -only-testing:PanelTests/MinecraftTests -only-testing:PanelTests/PinnedHTTPTests -only-testing:PanelUITests/PanelUITests/test490HomeShortcutsAndHelpLaunch -only-testing:PanelUITests/PanelUITests/test491SpecificServerShortcutsAndSelectablePicker -only-testing:PanelUITests/PanelUITests/test491FailedServerCanRetryWithoutBlockingOtherServers -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 | tee simulator.log
+          xcodebuild test-without-building -project Panel.xcodeproj -scheme Panel -destination-timeout 240 -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath build/simulator -resultBundlePath build/Tests.xcresult -parallel-testing-enabled NO -only-testing:PanelTests/Panel400Tests -only-testing:PanelTests/Panel410Tests -only-testing:PanelTests/Panel420Tests -only-testing:PanelTests/Panel430Tests -only-testing:PanelTests/Panel440Tests -only-testing:PanelTests/Panel450Tests -only-testing:PanelTests/Panel460Tests -only-testing:PanelTests/Panel480Tests -only-testing:PanelTests/Panel490Tests -only-testing:PanelTests/Panel491Tests -only-testing:PanelTests/Panel560Tests -only-testing:PanelTests/Panel570Tests -only-testing:PanelTests/Panel580Tests -only-testing:PanelTests/Panel590Tests -only-testing:PanelTests/Panel5100Tests -only-testing:PanelTests/Panel5120Tests -only-testing:PanelTests/Panel5130Tests -only-testing:PanelTests/Panel5160Tests -only-testing:PanelTests/Panel5161Tests -only-testing:PanelTests/Panel5170Tests -only-testing:PanelTests/Panel5210Tests -only-testing:PanelTests/Panel5220Tests -only-testing:PanelTests/Panel5230Tests -only-testing:PanelTests/Panel5240Tests -only-testing:PanelTests/Panel5270Tests -only-testing:PanelTests/Panel5280Tests -only-testing:PanelTests/Panel5281Tests -only-testing:PanelTests/Panel5282Tests -only-testing:PanelTests/MinecraftTests -only-testing:PanelTests/PinnedHTTPTests -only-testing:PanelUITests/PanelUITests/test490HomeShortcutsAndHelpLaunch -only-testing:PanelUITests/PanelUITests/test491SpecificServerShortcutsAndSelectablePicker -only-testing:PanelUITests/PanelUITests/test491FailedServerCanRetryWithoutBlockingOtherServers -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 | tee simulator.log
       - name: Extract UI test screenshots
         if: always()
         run: |
