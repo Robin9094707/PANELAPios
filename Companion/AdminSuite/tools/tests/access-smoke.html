@@ -16,7 +16,7 @@
         if(opts?.body?.operation==="password-reset")return {generated:"temporary-fixture"};
         if(opts?.body?.operation==="invite")return {username:"sam",initialPassword:"fixture-only"};
         return {canRecruit:true,inviteCatalog:[{id:"data.players",title:"Spielerliste"}],items:[
-            {username:"alex",passwordPanel:true,minecraftName:"Robin",enabled:true,editableRights:["data.players","data.server"],permissions:["data.players"]},
+            {username:"alex",passwordPanel:true,passwordGame:true,passwordDelegation:true,manager:"lead",gameDelegable:true,grantPanel:true,minecraft:"linked-id",minecraftName:"Robin",enabled:true,editableRights:["data.players","data.server"],permissions:["data.players"]},
             {username:"pat",enabled:true}
         ],passwordRequests:[{id:"one",name:"Test",target:"uuid",note:"<b>Hinweis</b>",ip:"192.0.2.1",created:Date.now()}]};
     };
@@ -46,12 +46,54 @@
     check(posts[2].operation==="password-reset" && posts[2].kind==="panel" && posts[2].username==="alex","Reset mismatch");
     check(document.querySelector(".modal code").textContent==="temporary-fixture","Generated password missing");
     document.querySelector(".modal header button").click();
+    check(!document.querySelector(".modal") && !document.body.innerText.includes("temporary-fixture"),"Reset result still visible");
+    const prove = () => { document.querySelector(".modal input[autocomplete=current-password]").value="fixture"; };
+    click("Minecraft-Passwort");
+    document.querySelector(".modal input[type=checkbox]").click();
+    const [next, repeat] = document.querySelectorAll(".modal input[autocomplete=new-password]");
+    next.value = repeat.value = "fixture-only-manual";
+    click("Passwort ersetzen");
+    await settle();
+    check(posts.length===3,"Missing proof accepted");
+    prove();
+    repeat.value="different-fixture";
+    click("Passwort ersetzen");
+    await settle();
+    check(posts.length===3,"Mismatched passwords accepted");
+    repeat.value=next.value;
+    S.confirm=async()=>false;
+    click("Passwort ersetzen");
+    await settle();
+    check(posts.length===3,"Cancelled password change sent");
+    S.confirm=async()=>true;
+    click("Passwort ersetzen");
+    await settle();
+    const change=posts[3];
+    check(change.operation==="password-set" && change.kind==="minecraft" && change.username==="alex"
+        && change.minecraft==="linked-id" && change.next==="fixture-only-manual" && change.current==="fixture","Manual change mismatch");
+    check(!next.value && !repeat.value && !document.querySelector(".modal"),"Manual inputs retained");
+    for(const [title,action,kind,enabled] of [
+        ["Minecraft-Verwaltung erlauben","Verwaltung erlauben","minecraft",true],
+        ["Panel-Freigabe entziehen","Freigabe entziehen","panel",false]
+    ]){
+        const index=posts.length;
+        click(title);
+        check(!document.querySelector(".modal input[autocomplete=new-password]"),"Unexpected password field");
+        prove();
+        click(action);
+        await settle();
+        const grant=posts[index];
+        check(posts.length===index+1 && grant.operation==="password-grant" && grant.username==="alex"
+            && grant.kind===kind && grant.enabled===enabled && grant.manager==="lead"
+            && grant.current==="fixture" && !("next" in grant),"Grant mismatch: "+kind);
+    }
+    const inviteIndex=posts.length;
     click("Admin hinzufügen");
     document.querySelector(".modal input[placeholder=Benutzername]").value="sam";
     Array.from(document.querySelectorAll(".modal label")).find(el=>el.textContent.includes("Spielerliste")).click();
     click("Konto erstellen");
     await settle();
-    check(posts[3].username==="sam" && !posts[3].recruit && posts[3].rights.join()==="data.players","Invite mismatch");
+    check(posts[inviteIndex].username==="sam" && !posts[inviteIndex].recruit && posts[inviteIndex].rights.join()==="data.players","Invite mismatch");
     check(document.querySelector(".modal code").textContent==="fixture-only","Missing first login");
     document.body.dataset.result="passed";
 })().catch(err => {document.body.textContent=String(err);});
