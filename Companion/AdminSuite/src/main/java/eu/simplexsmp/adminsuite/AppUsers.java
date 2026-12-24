@@ -36,6 +36,53 @@ final class AppUsers {
         values.remove("");
         return values;
     }
+    // A grant belongs to one target and its current direct manager. Never inherit it.
+    synchronized boolean passwordGrant(String target,boolean game){
+        String manager=adminPolicy(target).manager();
+        String key="u."+target+(game?".password-game":".password-panel");
+        return !manager.isBlank() && state.getProperty(key,"").equals(manager+(game?"|"+minecraft(target):""));
+    }
+    synchronized void grantPassword(String actor,String target,String manager,boolean game,boolean on)throws IOException{
+        if(!owner(actor)||owner(target)||!exists(target)||manager.isBlank()||!manager.equals(adminPolicy(target).manager())
+                ||!exists(manager)||owner(manager)||target.equals(manager)||(game&&on&&minecraft(target)==null))
+            throw new AppApiManager.ApiError(403,"Zuordnung prüfen und neu laden.");
+        Properties next=copy();
+        String key="u."+target+(game?".password-game":".password-panel");
+        if(on)next.setProperty(key,manager+(game?"|"+minecraft(target):""));else next.remove(key);
+        persist(next);
+    }
+    synchronized boolean canPassword(String actor,String target,boolean game){
+        if(!enabled(actor)||pausedUntil(actor)>0||mustChange(actor)||actor.equals(target)||!exists(target)||owner(target))return false;
+        if(owner(actor))return true;
+        if(!enabled(target)||pausedUntil(target)>0||!actor.equals(adminPolicy(target).manager())||!passwordGrant(target,game))return false;
+        Set<String> held=permissions(actor), lower=storedRights(target);
+        return !lower.contains("*") && (held.contains("*")||held.containsAll(lower))
+            && (!canRecruit(target)||canRecruit(actor))
+            && (game || state.stringPropertyNames().stream().noneMatch(key->
+                key.endsWith(".password-panel")&&state.getProperty(key).equals(target)
+                ||key.endsWith(".password-game")&&state.getProperty(key).startsWith(target+"|")));
+    }
+    static Properties preparedPassword(String target,String value){
+        checkPassword(value);
+        Properties fields=new Properties();
+        byte[] salt=new byte[24];new SecureRandom().nextBytes(salt);
+        String encoded=Base64.getEncoder().encodeToString(salt),stem="u."+target+".";
+        fields.setProperty(stem+"salt",encoded);
+        fields.setProperty(stem+"hash",derive(value,encoded));
+        fields.setProperty(stem+"algorithm","PBKDF2-HMAC-SHA256/"+ITERATIONS);
+        return fields;
+    }
+    synchronized void managedPassword(String actor,String target,Properties fields)throws IOException{
+        if(!canPassword(actor,target,false))throw new AppApiManager.ApiError(403,"Keine Passwortfreigabe für dieses Konto.");
+        Properties next=copy();
+        String stem="u."+target+".";
+        for(String suffix:List.of("salt","hash","algorithm"))next.setProperty(stem+suffix,Objects.requireNonNull(fields.getProperty(stem+suffix)));
+        next.setProperty(stem+"must-change","true");
+        next.setProperty(stem+"password-updated",Long.toString(System.currentTimeMillis()));
+        dropSessions(next,target,null);
+        for(String key:next.stringPropertyNames())if(key.startsWith("t.")&&next.getProperty(key).startsWith(target+"|"))next.remove(key);
+        persist(next);
+    }
     synchronized boolean teamChild(String name) {
         return !owner(name) && Boolean.parseBoolean(state.getProperty("u."+name+".team-child"));
     }
@@ -169,6 +216,9 @@ final class AppUsers {
         }
         Properties next = copy();
         String stem = "u." + target + ".";
+        if(!policy.manager().equals(adminPolicy(target).manager())){
+            next.remove(stem+"password-game");next.remove(stem+"password-panel");
+        }
         if(teamChild(target) && policy.manager().isEmpty()){
             // Explicit owner takeover freezes only currently effective rights.
             next.setProperty(stem+"permissions",String.join(",",new TreeSet<>(permissions(target))));
@@ -202,6 +252,7 @@ final class AppUsers {
         if (!previous.isEmpty() && !previous.equals(name)) throw new IllegalArgumentException("Dieser Minecraft-Account ist bereits mit einem anderen Panel-Konto verknüpft.");
         Properties next = copy();
         String key = "u." + name + ".minecraft";
+        if(!Objects.equals(uuid,minecraft(name)))next.remove("u."+name+".password-game");
         if (uuid == null) next.remove(key); else next.setProperty(key, uuid.toString());
         persist(next);
     }
@@ -248,7 +299,9 @@ final class AppUsers {
         save(target, "", rights, enabled(target));
     }
 
-    private void setPassword(Properties next,String name,String password){byte[] salt=new byte[24];random.nextBytes(salt);String s=Base64.getEncoder().encodeToString(salt);String stem="u."+name+".";next.setProperty(stem+"salt",s);next.setProperty(stem+"hash",derive(password,s));next.setProperty(stem+"algorithm","PBKDF2-HMAC-SHA256/"+ITERATIONS);}
+    private void setPassword(Properties next,String name,String password){
+        next.putAll(preparedPassword(name,password));
+    }
     private void dropSessions(Properties next,String name,String keepDigest){
         for(String k:new ArrayList<>(next.stringPropertyNames()))if(k.startsWith("s.")&&next.getProperty(k).startsWith(name+"|")){String digest=k.substring(2);if(digest.equals(keepDigest))continue;next.remove(k);next.remove("m."+digest);seen.remove(digest);}
     }
@@ -261,6 +314,7 @@ final class AppUsers {
         for (String key : next.stringPropertyNames()) {
             if (key.startsWith("u.") && key.endsWith(".manager") && name.equals(next.getProperty(key))) {
                 String child=key.substring(2,key.length()-8);
+                next.remove("u."+child+".password-game");next.remove("u."+child+".password-panel");
                 if(teamChild(child)){
                     next.setProperty("u."+child+".enabled","false");
                     next.remove("u."+child+".recruit");
@@ -373,6 +427,8 @@ final class AppUsers {
             else if(k.startsWith("s.")&&v.startsWith(from+"|"))v=to+v.substring(from.length());
             else if(k.startsWith("p.")){Map<String,Object> row=json(v);if(from.equals(row.get("user"))){row.put("user",to);v=DiscordBotManager.Json.stringify(row);}}
             if (k.startsWith("u.") && k.endsWith(".manager") && from.equals(v)) v = to;
+            if(k.endsWith(".password-panel")&&from.equals(v))v=to;
+            if(k.endsWith(".password-game")&&v.startsWith(from+"|"))v=to+v.substring(from.length());
             next.setProperty(key,v);
         }
         next.setProperty("u."+to+".renamed",Long.toString(System.currentTimeMillis()));

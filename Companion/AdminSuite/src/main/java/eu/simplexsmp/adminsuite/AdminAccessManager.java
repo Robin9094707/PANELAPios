@@ -47,6 +47,9 @@ final class AdminAccessManager {
         return sender instanceof Player p && Bukkit.getPlayer(p.getUniqueId()) == p
                 && (p.isOp() || p.getUniqueId().equals(owner));
     }
+    boolean protectedPasswordTarget(UUID id){
+        return id.equals(owner)||Bukkit.getOfflinePlayer(id).isOp()||role(id)==Role.FULL;
+    }
     synchronized Role role(UUID id) {
         try { return Role.valueOf(state.getProperty(id + ".role", "INHERIT")); }
         catch (IllegalArgumentException e) { return Role.READ_ONLY; }

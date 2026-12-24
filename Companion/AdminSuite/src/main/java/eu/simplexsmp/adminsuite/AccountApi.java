@@ -130,6 +130,14 @@ final class AccountApi {
         complete(x, name, flow, done);
     }
 
+    synchronized void managedPassword(String actor,String target,Properties prepared)throws java.io.IOException{
+        users.managedPassword(actor,target,prepared);
+        pending.values().removeIf(p->p.user().equals(target));
+        exchanges.values().removeIf(e->e.user().equals(target));
+        passkeys.values().removeIf(p->target.equals(p.user()));
+        totpSetup.remove(target);
+    }
+
     private synchronized String challenge(String name, String stage, Flow flow) {
         long now = System.currentTimeMillis();
         pending.values().removeIf(p -> p.expires() < now);
@@ -168,8 +176,11 @@ final class AccountApi {
         if (!users.enabled(p.user())) throw new AppApiManager.ApiError(401, "Benutzer deaktiviert");
         if (p.stage().equals("password")) {
             String fresh = String.valueOf(body.getOrDefault("newPassword", ""));
-            users.replacePassword(p.user(), fresh, null);
-            synchronized (this) { pending.values().remove(p); }
+            synchronized(this){
+                if(!pending.containsValue(p)||!users.mustChange(p.user()))throw new AppApiManager.ApiError(401,"Anmeldung abgelaufen.");
+                users.replacePassword(p.user(),fresh,null);
+                pending.values().removeIf(other->other.user().equals(p.user()));
+            }
             audit(p.user(), "Passwort nach Notfall-Reset neu gesetzt", ip);
             next(x, p.user(), p.flow(), "new-password");
             return;

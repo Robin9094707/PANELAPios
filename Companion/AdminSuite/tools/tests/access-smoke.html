@@ -13,9 +13,10 @@
     S.api = async (path, opts) => {
         if (opts?.body) posts.push(opts.body);
         if (path.endsWith("/me")) return {username:"chief",minecraft:"test",discord:"123",enabled:true};
+        if(opts?.body?.operation==="password-reset")return {generated:"temporary-fixture"};
         if(opts?.body?.operation==="invite")return {username:"sam",initialPassword:"fixture-only"};
         return {canRecruit:true,inviteCatalog:[{id:"data.players",title:"Spielerliste"}],items:[
-            {username:"alex",minecraftName:"Robin",enabled:true,editableRights:["data.players","data.server"],permissions:["data.players"]},
+            {username:"alex",passwordPanel:true,minecraftName:"Robin",enabled:true,editableRights:["data.players","data.server"],permissions:["data.players"]},
             {username:"pat",enabled:true}
         ],passwordRequests:[{id:"one",name:"Test",target:"uuid",note:"<b>Hinweis</b>",ip:"192.0.2.1",created:Date.now()}]};
     };
@@ -38,12 +39,19 @@
     click("Speichern");
     await settle();
     check(posts[1].rights.sort().join(",")==="data.players,data.server","Filtered right lost");
+    click("Panel-Passwort");
+    document.querySelector(".modal input[autocomplete=current-password]").value="fixture";
+    click("Passwort ersetzen");
+    await settle();
+    check(posts[2].operation==="password-reset" && posts[2].kind==="panel" && posts[2].username==="alex","Reset mismatch");
+    check(document.querySelector(".modal code").textContent==="temporary-fixture","Generated password missing");
+    document.querySelector(".modal header button").click();
     click("Admin hinzufügen");
     document.querySelector(".modal input[placeholder=Benutzername]").value="sam";
     Array.from(document.querySelectorAll(".modal label")).find(el=>el.textContent.includes("Spielerliste")).click();
     click("Konto erstellen");
     await settle();
-    check(posts[2].username==="sam" && !posts[2].recruit && posts[2].rights.join()==="data.players","Invite mismatch");
+    check(posts[3].username==="sam" && !posts[3].recruit && posts[3].rights.join()==="data.players","Invite mismatch");
     check(document.querySelector(".modal code").textContent==="fixture-only","Missing first login");
     document.body.dataset.result="passed";
 })().catch(err => {document.body.textContent=String(err);});

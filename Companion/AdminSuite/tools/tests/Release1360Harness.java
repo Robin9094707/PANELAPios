@@ -52,6 +52,39 @@ final class Release1360Harness {
         users.setPausedUntil("staff",System.currentTimeMillis()+60000,true);
         assert users.ownerPaused("staff") && users.permissions("second").isEmpty();
         users.setPausedUntil("staff",0);
+        assert !users.canPassword("staff","first",false);
+        assert !users.canPassword("staff","chief",false);
+        assert !users.canPassword("chief","chief",false);
+        assert users.canPassword("chief","first",false);
+        try{users.grantPassword("staff","first","staff",false,true);throw new AssertionError();}
+        catch(AppApiManager.ApiError denial){assert denial.code==403;}
+        users.grantPassword("chief","first","staff",false,true);
+        assert users.canPassword("staff","first",false);
+        assert !users.canPassword("staff","first",true);
+        assert !users.canPassword("staff","second",false);
+        var now=System.currentTimeMillis();
+        var session=users.createSession("first",now,600000,Map.of());
+        var setup=users.setupCode("first",10,now);
+        assert users.authenticate(session)!=null;
+        users.enableTotp("first","fixture-mfa");
+        var replacement=AppUsers.preparedPassword("first","fixture-managed-password");
+        users.managedPassword("staff","first",replacement);
+        var loaded=new AppUsers(file);
+        assert loaded.authenticate(session)==null && loaded.setupExpiry("first")==0;
+        assert loaded.verifyPassword("first","fixture-long-password")==null;
+        assert loaded.verifyPassword("first","fixture-managed-password").equals("first");
+        assert loaded.mfa("first") && loaded.mustChange("first");
+        assert !Files.readString(file).contains("fixture-managed-password");
+        assert loaded.permissions("first").equals(Set.of("data.players"));
+        users.grantPassword("chief","first","staff",false,false);
+        try{users.managedPassword("staff","first",replacement);throw new AssertionError();}
+        catch(AppApiManager.ApiError denial){assert denial.code==403;}
+        users.setMinecraft("first",UUID.randomUUID());
+        users.grantPassword("chief","first","staff",true,true);
+        assert users.canPassword("staff","first",true);
+        users.setMinecraft("first",null);
+        assert !users.canPassword("staff","first",true);
+        System.out.println("10.38.0: scoped password management, MFA, revocation and migration passed");
         users.rename("staff","lead");
         assert users.adminPolicy("first").manager().equals("lead");
         users.delete("lead");

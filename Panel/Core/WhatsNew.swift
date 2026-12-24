@@ -18,6 +18,10 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "5.31.0", title: "Passwörter im Team", summary: "Unter Admin-Zugänge kannst du das Passwort direkt beim verwalteten Konto ersetzen.", items: [
+            .init(symbol: "key.fill", title: "Setzen oder generieren", detail: "Bestätige die Änderung mit deinem eigenen Panel-Passwort. Ein generiertes Passwort wird nur einmal angezeigt."),
+            .init(symbol: "person.badge.key.fill", title: "Gezielte Freigaben", detail: "Der Hauptadmin entscheidet für jedes Konto getrennt über Panel und Minecraft. Bestehende Passwörter bleiben geschützt.")
+        ]),
         WhatsNewRelease(version: "5.30.0", title: "Dein Admin-Team", summary: "Unter Admin-Zugänge kannst du neue Panel-Konten anlegen und Befugnisse weitergeben.", items: [
             .init(symbol: "person.badge.plus", title: "Admins befördern", detail: "Lege einzeln fest, wer weitere Admins hinzufügen darf. Neue Teammitglieder wählen beim ersten Login ein eigenes Passwort."),
             .init(symbol: "person.2", title: "Rechte im Blick", detail: "Prüfe Teamzuordnung und Zugang direkt in der Liste. Verwalte einzelne Teamrechte, ohne andere Freigaben zu verändern.")

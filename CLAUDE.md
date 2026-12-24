@@ -2,17 +2,21 @@
 
 Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Doku sind Deutsch (Plugin-Spielertexte teils DE/EN).
 
-## Aktueller Stand (23.12.2026)
+## Aktueller Stand (24.12.2026)
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.30.0** (Build 76) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.37.0** | `Companion/AdminSuite/` |
+| iOS-App „Simplex Panel“ | **5.31.0** (Build 77) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **10.38.0** | `Companion/AdminSuite/` |
 | Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
 
 Was in jeder Version kam: `UPDATE-<App-Version>.md` im Root und `Companion/AdminSuite/UPDATE-<Suite-Version>.md`. Kurzfassung oben in `README.md`, Release-Notes in `.github/workflows/ios.yml` (Job `release`).
+
+## Übergabe 5.31.0 / 10.38.0
+
+[Bedienung und Grenzen](UPDATE-5.31.0.md). /v1/admin-access prüft password-grant, password-set und password-reset in AdminDelegation.java. Panel-Freigabe an direkte Teamleitung und Zielkonto binden, Minecraft zusätzlich an UUID. TeamPassword.swift und web/admin.js zeigen generierte Werte nur im Ergebnisdialog. Keine Passwortwerte im Audit oder Kontoverzeichnis. Regressionen in Release1360Harness und access-smoke.html. Letzten Release und Actions-Status auf main prüfen.
 
 ## Übergabe 5.30.0 / 10.37.0
 

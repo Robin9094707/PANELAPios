@@ -2322,6 +2322,21 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         }
     }
 
+    boolean personalPasswordAvailable(UUID target){
+        return target!=null&&adminSecurity!=null&&getConfig().getBoolean("admin-security.personal-passwords-enabled",true)&&isStaffAccount(target);
+    }
+    boolean personalPasswordSet(UUID target){return adminSecurity!=null&&adminSecurity.hasPersonalPassword(target);}
+    static Runnable prepareGamePassword(String actor,UUID target,String value,SimplexAdminSuite plugin)throws Exception{
+        if(target==null||value.isBlank()||!value.equals(value.trim())||value.length()>128)throw new IllegalArgumentException("Minecraft-Passwort und Verknüpfung prüfen.");
+        PasswordRecord record=PasswordRecord.create(value,actor);
+        return ()->{
+            if(!plugin.personalPasswordAvailable(target))throw new IllegalArgumentException("Kein aktiver Minecraft-Admin.");
+            String error=plugin.adminSecurity.validatePassword(value);
+            if(error!=null)throw new IllegalArgumentException(error);
+            plugin.adminSecurity.install(target,record);
+            plugin.adminSecurity.forceReauthentication(target);
+        };
+    }
     List<Map<String,Object>> passwordRequests(){return adminSecurity==null?List.of():adminSecurity.listRequests();}
     void reviewPassword(String actor,UUID linked,String token,boolean approve){adminSecurity.review(actor,linked,token,approve);}
     private void promptJavaAdminAuthentication(Player player) {

@@ -176,6 +176,13 @@ private struct SuiteAdminAccessEditor: View {
     @State private var minecraft: String
     @State private var discord: String
     @State private var pauseDuration = "1h"
+    private struct PasswordTarget: Identifiable {
+        let id = UUID()
+        let kind: String
+        let grant: Bool
+    }
+    @State private var passwordTarget: PasswordTarget?
+    @State private var passwordSaved = false
     @State private var confirmRecruit = false
     @State private var pendingAccess: String?
     @State private var busy = false
@@ -209,6 +216,7 @@ private struct SuiteAdminAccessEditor: View {
     var body: some View {
         Form {
             Section("Zugang") { AdminAccessStatus(row: row) }
+            passwordSection
             if row["mayPromote"].bool {
                 Section {
                     Toggle("Neue Admins hinzufügen", isOn: Binding(get: { row["canRecruit"].bool }, set: { _ in confirmRecruit = true }))
@@ -227,6 +235,11 @@ private struct SuiteAdminAccessEditor: View {
         .disabled(busy)
         .panelScreen()
         .navigationTitle(row["username"].string)
+        .sheet(item: $passwordTarget, onDismiss: {
+            if passwordSaved { passwordSaved = false; Task { await reloadPasswordState() } }
+        }) { target in
+            TeamPassword(suite: suite, row: row, kind: target.kind, grant: target.grant) { passwordSaved = true }
+        }
         .errorAlert($error)
         .confirmationDialog("Zugang ändern?", isPresented: Binding(
             get: { pendingAccess != nil }, set: { if !$0 { pendingAccess = nil } }
@@ -235,6 +248,42 @@ private struct SuiteAdminAccessEditor: View {
                 Task { await update(operation, fields: ["duration": .string(pauseDuration)]) }
             }
         }
+    }
+
+    @ViewBuilder private var passwordSection: some View {
+        if row["passwordPanel"].bool || row["passwordGame"].bool || row["passwordDelegation"].bool {
+            Section {
+                if row["passwordPanel"].bool {
+                    Button("Panel-Passwort verwalten", systemImage: "key.fill") { password("panel") }
+                }
+                if row["passwordGame"].bool {
+                    Button("Minecraft-Passwort verwalten", systemImage: "gamecontroller") { password("minecraft") }
+                    LabeledContent("Im Spiel", value: row["personalPassword"].bool ? "Persönlich" : "Serverpasswort")
+                }
+                if row["passwordDelegation"].bool {
+                    DisclosureGroup("Freigaben für " + row["manager"].string) {
+                        Button(row["grantPanel"].bool ? "Panel-Freigabe entziehen" : "Panel-Verwaltung erlauben") { password("panel", grant: true) }
+                        if row["gameDelegable"].bool || row["grantGame"].bool {
+                            Button(row["grantGame"].bool ? "Minecraft-Freigabe entziehen" : "Minecraft-Verwaltung erlauben") { password("minecraft", grant: true) }
+                        }
+                    }
+                }
+            } header: { Text("Passwörter") } footer: { Text("Bestehende Passwörter sind nicht auslesbar. Freigaben gelten nur für dieses Konto.") }
+        }
+    }
+
+    private func password(_ kind: String, grant: Bool = false) {
+        passwordTarget = PasswordTarget(kind: kind, grant: grant)
+    }
+
+    private func reloadPasswordState() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let current = try await suite.request("admin-access")
+            if let updated = current["items"].array.first(where: { $0["username"].string == row["username"].string }) { row = updated }
+            await refresh()
+        } catch { self.error = error.localizedDescription }
     }
 
     private var controls: some View {

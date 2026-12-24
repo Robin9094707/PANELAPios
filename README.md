@@ -1,3 +1,7 @@
+## Panel 5.31.0 und Admin Suite 10.38.0
+
+[Passwortverwaltung für Teamkonten](UPDATE-5.31.0.md)
+
 ## Panel 5.30.0 und Admin Suite 10.37.0
 
 [Teamverwaltung, Beförderungen und Installation](UPDATE-5.30.0.md)

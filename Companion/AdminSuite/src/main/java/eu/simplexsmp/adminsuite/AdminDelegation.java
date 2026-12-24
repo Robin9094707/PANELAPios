@@ -67,6 +67,10 @@ final class AdminDelegation {
         if (!user(key)) throw new AppApiManager.ApiError(403, "Melde dich mit einem Panel-Konto an.");
         if (!Set.of("GET", "POST").contains(method)) throw new AppApiManager.ApiError(405, "Methode nicht erlaubt.");
         Map<String, Object> input = method.equals("POST") ? AppApiManager.body(exchange, 24_000) : null;
+        if(path.equals(ROUTE)&&input!=null&&Set.of("password-grant","password-set","password-reset").contains(text(input,"operation"))){
+            passwordAction(exchange,key,revision,input);
+            return true;
+        }
         if (path.equals(ROUTE) && input != null && "discord".equals(input.get("operation")) && !text(input, "discord").isBlank()) {
             requireOwner(users.owner(key.label()));
             plugin.discordRelay().validateLinkTarget(text(input, "discord"));
@@ -111,6 +115,61 @@ final class AdminDelegation {
         return true;
     }
 
+    private boolean gameEligible(String actor,String target){
+        UUID id=users.minecraft(target);
+        return id!=null&&!id.equals(users.minecraft(actor))&&plugin.personalPasswordAvailable(id)
+            &&(users.owner(actor)||plugin.adminAccess!=null&&!plugin.adminAccess.protectedPasswordTarget(id));
+    }
+
+    private boolean allowedPassword(String actor,String target,boolean game){
+        return users.canPassword(actor,target,game)&&(!game||gameEligible(actor,target));
+    }
+
+    private void passwordAction(HttpExchange exchange, AppApiSecurity.Key key,long revision,Map<String,Object> input)throws Exception{
+        String actor=key.label(), target=AppUsers.username(text(input,"username"));
+        String operation=text(input,"operation"),kind=text(input,"kind");
+        if(!Set.of("panel","minecraft").contains(kind))throw new IllegalArgumentException("Unbekannter Zugang.");
+        boolean game=kind.equals("minecraft"),grant=operation.equals("password-grant"),reset=operation.equals("password-reset");
+        if(!api.rate("admin-password:"+actor,6))throw new AppApiManager.ApiError(429,"Bitte eine Minute warten.");
+        exchange.getResponseHeaders().set("Cache-Control","no-store, private");
+        String proof=text(input,"current");
+        if(proof.isEmpty()||proof.length()>256||!actor.equals(users.verifyPassword(actor,proof)))
+            throw new AppApiManager.ApiError(403,"Dein Panel-Passwort ist falsch.");
+        if(grant?!users.owner(actor):!users.canPassword(actor,target,game))
+            throw new AppApiManager.ApiError(403,"Passwortverwaltung nicht freigegeben.");
+        String secret=reset?AccountCrypto.password():text(input,"next");
+        if(!grant){
+            AppUsers.checkPassword(secret);
+            if(secret.isBlank()||secret.equals(proof)||!secret.equals(secret.strip())||secret.contains("\n")||secret.contains("\r"))
+                throw new IllegalArgumentException("Ein eigenständiges Passwort ohne äußere Leerzeichen und Zeilenumbrüche wählen.");
+        }
+        // Expensive password derivations run on the HTTP worker. Recheck session, target and scope on commit.
+        UUID linked=users.minecraft(target);
+        Properties fields=grant||game?null:AppUsers.preparedPassword(target,secret);
+        Runnable install=game&&!grant?SimplexAdminSuite.prepareGamePassword(actor,linked,secret,plugin):null;
+        Object result=api.onMain(revision,()->{
+            if(!security.valid(key)||security.locked(key))throw new AppApiManager.ApiError(401,"Sitzung abgelaufen.");
+            enforce(key,ROUTE);
+            if(game&&(!Objects.equals(linked,users.minecraft(target))||!Objects.toString(linked,"").equals(text(input,"minecraft"))))
+                throw new IllegalArgumentException("Minecraft-Verknüpfung geändert. Bitte neu laden.");
+            String label=game?"Minecraft":"Panel";
+            if(grant){
+                requireOwner(users.owner(actor));
+                boolean on=bool(input,"enabled");
+                String manager=text(input,"manager");
+                if(game&&on&&!gameEligible(manager,target))throw new IllegalArgumentException("Dieser Minecraft-Zugang ist geschützt oder nicht verfügbar.");
+                users.grantPassword(actor,target,manager,game,on);
+                log(actor,target,label+"-Passwortverwaltung für "+manager+(on?" freigegeben":" gesperrt"));
+            }else{
+                if(!allowedPassword(actor,target,game))throw new AppApiManager.ApiError(403,"Berechtigung fehlt. Konto neu laden.");
+                if(game)install.run();else api.accounts.managedPassword(actor,target,fields);
+                log(actor,target,label+(reset?"-Passwort zurückgesetzt":"-Passwort neu gesetzt"));
+            }
+            return SimplexAdminSuite.appMap("ok",true,"generated",reset?secret:"");
+        });
+        AppApiManager.send(exchange,200,result);
+    }
+
     private Map<String, Object> overview(String actor) {
         boolean owner = users.owner(actor);
         List<Map<String, Object>> rows = users.list().stream().map(r -> String.valueOf(r.get("username")))
@@ -138,6 +197,15 @@ final class AdminDelegation {
             "requireMinecraft", policy.requireMinecraft(), "requireDiscord", policy.requireDiscord(), "missing", missing(name));
         if (management) {
             row.put("manager", policy.manager());
+            row.put("passwordPanel",allowedPassword(actor,name,false));
+            row.put("passwordGame",allowedPassword(actor,name,true));
+            if(users.owner(actor)&&!users.owner(name)&&!policy.manager().isBlank()){
+                row.put("passwordDelegation",true);
+                row.put("grantPanel",users.passwordGrant(name,false));
+                row.put("grantGame",users.passwordGrant(name,true));
+                row.put("gameDelegable",gameEligible(policy.manager(),name));
+            }
+            if(Boolean.TRUE.equals(row.get("passwordGame")))row.put("personalPassword",plugin.personalPasswordSet(uuid));
             row.put("teamChild",users.teamChild(name));
             row.put("canRecruit",users.canRecruit(name));
             row.put("mayPromote",users.mayPromote(actor,name));

@@ -502,6 +502,13 @@
       pendingOnly.addEventListener("change",filterAccounts);
       (data.items || []).forEach(function (row) {
         var tools = [];
+        if(row.passwordPanel)tools.push(S.btn("Panel-Passwort",{onClick:function(){passwordEditor(row,"panel",false);}}));
+        if(row.passwordGame)tools.push(S.btn("Minecraft-Passwort",{onClick:function(){passwordEditor(row,"minecraft",false);}}));
+        if(row.passwordDelegation){
+          var grants=h("div",{class:"row wrap"},S.btn(row.grantPanel?"Panel-Freigabe entziehen":"Panel-Verwaltung erlauben",{onClick:function(){passwordEditor(row,"panel",true);}}));
+          if(row.gameDelegable||row.grantGame)grants.appendChild(S.btn(row.grantGame?"Minecraft-Freigabe entziehen":"Minecraft-Verwaltung erlauben",{onClick:function(){passwordEditor(row,"minecraft",true);}}));
+          tools.push(h("details",{},h("summary",{text:"Passwortfreigaben für "+row.manager}),grants));
+        }
         if (row.mayPromote) tools.push(S.btn(row.canRecruit ? "Hinzufügen sperren" : "Neue Admins erlauben", {onClick:async function(){
           if(await S.confirm("Teamverwaltung ändern",row.username+(row.canRecruit?" darf keine neuen Konten mehr anlegen. Bestehende Konten bleiben erhalten.":" darf eigene freigegebene Rechte weitergeben und weitere Admins befördern.")))
             await update(row,"recruit",{enabled:!row.canRecruit});
@@ -577,6 +584,47 @@
       filterRights();
       return { node: h("details", {}, title, search, h("label", { class: "check" }, active, "Nur aktive Rechte"), input),
         selected: function () { return fields.filter(function (item) { return item.box.checked; }).map(function (item) { return item.id; }); } };
+    }
+    function passwordEditor(row,kind,grant) {
+      var game=kind==="minecraft", heading=(game?"Minecraft":"Panel")+"-Passwort · "+row.username;
+      var enabled=game?row.grantGame:row.grantPanel;
+      var current=S.input({type:"password",autocomplete:"current-password",placeholder:"Dein eigenes Panel-Passwort",maxlength:256});
+      var next=S.input({type:"password",autocomplete:"new-password",placeholder:"Neues Passwort",maxlength:game?128:256});
+      var repeat=S.input({type:"password",autocomplete:"new-password",placeholder:"Neues Passwort wiederholen",maxlength:game?128:256});
+      var manual=h("input",{type:"checkbox"}), fields=h("div",{class:"stack"},next,repeat);
+      fields.hidden=true;
+      manual.addEventListener("change",function(){fields.hidden=!manual.checked;});
+      var detail=grant ? row.manager+(enabled?" verliert die Verwaltung dieses Passworts.":" darf für dieses Konto ein neues Passwort festlegen und damit Zugriff erhalten.") :
+        game?"Ersetzt das persönliche Passwort. Im Spiel ist eine erneute Anmeldung erforderlich.":
+        "Meldet alle Geräte ab und widerruft Einrichtungslinks. Beim Login muss ein eigenes Passwort gewählt werden. 2FA und Passkeys bleiben erhalten.";
+      var body=h("div",{class:"stack"},game?h("p",{text:row.minecraftName||row.minecraft}):null,
+        h("p",{text:detail}),!grant?h("label",{class:"check"},manual,"Selbst setzen statt generieren"):null,
+        !grant?fields:null,current);
+      var dlg=S.modal(heading,body,[S.btn(grant?(enabled?"Freigabe entziehen":"Verwaltung erlauben"):"Passwort ersetzen",{
+        kind:"primary",onClick:async function(){
+          var reset=!grant&&!manual.checked;
+          if(!current.value){S.toast("Eigenes Panel-Passwort erforderlich","err");return;}
+          if(!grant&&!reset&&(next.value.length<12||next.value!==repeat.value)){
+            S.toast("Mindestens 12 Zeichen und identische Eingaben erforderlich","err");return;
+          }
+          var payload={username:row.username,kind:kind,minecraft:row.minecraft,current:current.value,
+            operation:grant?"password-grant":reset?"password-reset":"password-set"};
+          if(grant){payload.manager=row.manager;payload.enabled=!enabled;}
+          else if(!reset)payload.next=next.value;
+          if(!await S.confirm(heading,detail))return;
+          var result;
+          try{result=await S.api(url,{body:payload});}
+          finally{current.value=next.value=repeat.value="";}
+          dlg.close();
+          if(result.generated){
+            var value=h("code",{text:result.generated});
+            S.modal(heading,h("div",{class:"stack"},h("p",{text:"Nur jetzt verfügbar. Privat weitergeben."}),
+              h("details",{},h("summary",{text:"Neues Passwort anzeigen"}),value),
+              S.btn("Passwort kopieren",{onClick:function(){return S.copy(value.textContent);}})),[],{onClose:function(){value.textContent="";}});
+          } else S.toast("Änderung gespeichert","ok");
+          await render();
+        }
+      })]);
     }
     function invite(data) {
       var name=S.input({placeholder:"Benutzername",autocapitalize:"none",maxlength:64});
