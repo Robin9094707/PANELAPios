@@ -46,7 +46,7 @@
     check(posts[2].operation==="password-reset" && posts[2].kind==="panel" && posts[2].username==="alex","Reset mismatch");
     check(document.querySelector(".modal code").textContent==="temporary-fixture","Generated password missing");
     document.querySelector(".modal header button").click();
-    check(!document.querySelector(".modal") && !document.body.textContent.includes("temporary-fixture"),"Reset result still visible");
+    check(!document.querySelector(".modal") && !document.body.innerText.includes("temporary-fixture"),"Reset result still visible");
     const prove = () => { document.querySelector(".modal input[autocomplete=current-password]").value="fixture"; };
     click("Minecraft-Passwort");
     document.querySelector(".modal input[type=checkbox]").click();
@@ -87,12 +87,13 @@
             && grant.kind===kind && grant.enabled===enabled && grant.manager==="lead"
             && grant.current==="fixture" && !("next" in grant),"Grant mismatch: "+kind);
     }
+    const inviteIndex=posts.length;
     click("Admin hinzufügen");
     document.querySelector(".modal input[placeholder=Benutzername]").value="sam";
     Array.from(document.querySelectorAll(".modal label")).find(el=>el.textContent.includes("Spielerliste")).click();
     click("Konto erstellen");
     await settle();
-    check(posts[6].username==="sam" && !posts[6].recruit && posts[6].rights.join()==="data.players","Invite mismatch");
+    check(posts[inviteIndex].username==="sam" && !posts[inviteIndex].recruit && posts[inviteIndex].rights.join()==="data.players","Invite mismatch");
     check(document.querySelector(".modal code").textContent==="fixture-only","Missing first login");
     document.body.dataset.result="passed";
 })().catch(err => {document.body.textContent=String(err);});
