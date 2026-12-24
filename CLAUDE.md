@@ -20,7 +20,7 @@ Was in jeder Version kam: `UPDATE-<App-Version>.md` im Root und `Companion/Admin
 
 ## Übergabe 5.30.0 / 10.37.0
 
-Wegen Kapazitätsengpässen auf den ARM-Runners nutzt der iOS-Job macos-26-intel mit Xcode 26.3. iOS-Ziel bleibt 26.0, IPA für ARM64.
+Der iOS-Job nutzt macos-26 mit stabilem Xcode und bei Wiederholung macos-26-intel. Der Simulatorstart ist auf zwölf Minuten begrenzt. iOS-Ziel bleibt 26.0, IPA für ARM64.
 
 [Bedienung und Upgrade](UPDATE-5.30.0.md). Teamverwaltung über /v1/admin-access in AdminDelegation.java, AppUsers.java, TeamInvite.swift, SuiteAdminAccess.swift und web/admin.js. Neue optionale Felder recruit, team-child, owner-lock und owner-paused. permissions() liefert für neue Unterkonten den wirksamen Umfang. Gespeicherte Rechte außerhalb einer Teilauswahl erhalten. Keine automatische Vergabe von OP oder LuckPerms. Tests in Release1360Harness, access-smoke.html und Panel5282Tests. Backup-Tests lesen die Version aus plugin.yml. Vor dem nächsten Update main, letzten erfolgreichen Actions-Lauf und Release prüfen.
 
