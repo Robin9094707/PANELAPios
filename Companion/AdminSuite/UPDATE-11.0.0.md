@@ -56,6 +56,7 @@ Java- und Bedrock-Pakete hochladen, Textdateien bearbeiten und verteilen. Java-S
 
 ## Grenzen
 
+- Geprüft mit Start auf Paper 26.3 (Build 278) und der Beta 26.4.1 (Build 94), jeweils mit Geyser 2.13.0 und Daten der Vorversion. Den Wechsel auf 26.4 erst mit einer stabilen Paper-Version machen.
 - iOS installiert Apps nicht selbst. Die Installation übernimmt immer Feather oder eine andere Signier-App.
 - Bei SpigotMC-Plugins ohne freien Download zeigt die Update-Zentrale nur den Link.
 - Bedrock-Pakete brauchen für den Wechsel beim nächsten Beitritt die Sentinel-Brücke 1.7.0. Ohne sie gelten Änderungen nach einem Neustart.
