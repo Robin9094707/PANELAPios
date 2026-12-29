@@ -57,7 +57,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .locks: return ("Rechte & Sperren", "lock.shield.fill", "Spieler & Rechte", "data.access-locks", "access-locks-v1")
         case .commands: return ("Befehle", "terminal.fill", "Spieler & Rechte", "data.commands", "command-rights-v1")
         case .management: return ("Suite-Verwaltung", "wrench.and.screwdriver.fill", "Einstellungen & Zugänge", "data.management", "")
-        case .team: return ("Admin-Team", "person.badge.shield.checkmark.fill", "Einstellungen & Zugänge", "data.management", "admin-roles-v3")
+        case .team: return ("Admin-Rollen", "person.badge.shield.checkmark.fill", "Einstellungen & Zugänge", "data.management", "admin-roles-v3")
         case .appSettings: return ("App-Einstellungen", "switch.2", "Einstellungen & Zugänge", "data.app-settings", "app-settings-v1")
         case .settings: return ("Suite-Einstellungen", "slider.horizontal.3", "Einstellungen & Zugänge", "data.settings", "")
         case .adminAccess: return ("Admin-Zugänge & Kontoverknüpfung", "person.badge.key.fill", "Einstellungen & Zugänge", "", "admin-delegation-v1")

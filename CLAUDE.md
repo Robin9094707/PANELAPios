@@ -18,7 +18,7 @@ Was in jeder Version kam: `UPDATE-<App-Version>.md` im Root und `Companion/Admin
 
 ## Übergabe 6.0.0 / 11.0.0
 
-[Bedienung und Grenzen](UPDATE-6.0.0.md). Regressionen: `Release1370Harness`, `center-smoke.html`, `Panel600Tests`, UI-Test `test600AdminTabPagesAndSettings`.
+[Bedienung und Grenzen](UPDATE-6.0.0.md). Regressionen: `Release1370Harness`, `center-smoke.html`, `Panel600Tests`, UI-Tests `test600…`.
 
 - **Updates:** `UpdateLogic` (rein: Versionen, Kanäle, Dringlichkeit), `PluginSources` (Modrinth, Hangar, Spiget, GitHub, GeyserMC), `PluginUpdates` (`/v1/plugin-updates`, `/sas updates`). Eigene Dateien kommen aus `update.json` des letzten GitHub-Releases, die `scripts/release_index.py` mit `source.json` (Feather/SideStore/AltStore) erzeugt. Repo über numerische ID bzw. alten Namen, GitHub leitet nach einer Umbenennung weiter.
 - **Pflichtversion der App:** `app-api.minimum-app-version`, Antwort HTTP 426, `/v1/health` bleibt offen. App: `Core/AppUpdate.swift`, `AppUpdateViews.swift`. Test-Fixtures müssen sich mit mindestens dieser App-Version melden.
@@ -28,7 +28,7 @@ Was in jeder Version kam: `UPDATE-<App-Version>.md` im Root und `Companion/Admin
 - **Shop / Discord-Bot:** `ShopAdmin` (`/v1/shop`), `DiscordBotAdmin` (`/v1/discord-bot`, gibt das Token nie zurück). Web-Seiten der neuen Werkzeuge in `web/center.js`.
 - **Neustart:** `RestartBar` (Bossleiste DE/EN). In Tests ohne Server sind Bossleisten `null`.
 - **LuckPerms:** `LuckPermsAdmin.explain` (`data/luckperms?player=&check=`), Tracks und Kopieren/Umbenennen in `command()`, Feature `luckperms-v3`.
-- **App-Design:** `.panelGlass(shape, interactive:)` in `Design.swift` für alle Glasflächen; neue `theme.*`-Schlüssel sind nur auf dem Gerät, weil `PanelHub` unbekannte Darstellungsschlüssel ablehnt. Neue Suite-Seiten mit `SuiteCenterLoader` und `.suiteCenterPage`. Ersetzte Werkzeuge stehen in `SuiteToolCatalog.nested`.
+- **App-Design:** `.panelGlass(shape, interactive:)` in `Design.swift` für alle Glasflächen; neue `theme.*`-Schlüssel sind nur auf dem Gerät, weil `PanelHub` unbekannte Darstellungsschlüssel ablehnt. Kacheln **in** einer Glas-Karte bleiben schlicht (`SuiteToolTile(plain:)`), verschachteltes Glas ließ den Admin-Tab ruckeln. Neue Suite-Seiten mit `SuiteCenterLoader` und `.suiteCenterPage`. Ersetzte Werkzeuge stehen in `SuiteToolCatalog.nested`.
 - **Echter Start in der CI:** `tools/smoke-paper.py` startet das neueste Paper 26.3 mit dem neuesten Geyser, erst mit dem letzten Release, dann mit den neuen JARs auf denselben Daten. 26.4 läuft als Vorschau mit und bricht den Lauf nicht ab. Geyser 2.13 braucht auf 26.3 ViaVersion.
 - **test-830.py** führt alle Tests aus und meldet alle Fehlschläge am Ende.
 

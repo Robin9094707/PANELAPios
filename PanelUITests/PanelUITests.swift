@@ -349,27 +349,35 @@ final class PanelUITests: XCTestCase {
         app.buttons["finish-dashboard"].tap()
     }
     /// 6.0.0: every new page opens from the Admin tab without the extra directory step.
-    func test600AdminTabPagesAndSettings() throws {
-        executionTimeAllowance = 420
+    func test600SettingsAndAppearance() throws {
+        executionTimeAllowance = 300
         let settings = app.buttons["Einstellungen"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 15)); settings.tap()
         XCTAssertTrue(app.buttons["Farben, Liquid Glass & Icon"].firstMatch.waitForExistence(timeout: 10)); capture("60-Einstellungen")
         app.buttons["Farben, Liquid Glass & Icon"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Vorschau"].waitForExistence(timeout: 10)); capture("61-Aussehen")
         app.navigationBars.buttons.element(boundBy: 0).tap(); app.buttons["Fertig"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["server-simplex1"].waitForExistence(timeout: 15))
+    }
+    func test600AdminTabTeamAndChat() throws { try adminPages([("adminTeam", "Admin-Team"), ("staffChat", "Staff-Chat")]) }
+    func test600AdminTabPacksAndShop() throws { try adminPages([("resourcePacks", "Ressourcenpakete"), ("shop", "Shop")]) }
+    func test600AdminTabBotAndUpdates() throws { try adminPages([("discordBot", "Discord-Bot"), ("pluginUpdates", "Update-Zentrale")]) }
+    /// Every new page is reachable from its tile right on the Admin tab.
+    private func adminPages(_ pages: [(String, String)]) throws {
+        executionTimeAllowance = 300
         let server = app.buttons["server-simplex1"]
         XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
         XCTAssertTrue(app.buttons["openAdminCenter"].waitForExistence(timeout: 10)); selectTab("Admin")
         XCTAssertTrue(app.staticTexts["adminCenterTitle"].waitForExistence(timeout: 10)); capture("62-Admin-Tab")
-        for (tool, title) in [("adminTeam", "Admin-Team"), ("staffChat", "Staff-Chat"), ("resourcePacks", "Ressourcenpakete"), ("shop", "Shop"), ("discordBot", "Discord-Bot"), ("pluginUpdates", "Update-Zentrale")] {
+        for (tool, title) in pages {
             let tile = app.buttons["suiteTool-" + tool].firstMatch
             for _ in 0..<14 { if tile.exists && tile.isHittable { break }; app.swipeUp() }
+            for _ in 0..<14 { if tile.exists && tile.isHittable { break }; app.swipeDown() }
             XCTAssertTrue(tile.waitForExistence(timeout: 5), tool); tile.tap()
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), title)
             capture("63-" + title)
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(app.navigationBars[title].waitForNonExistence(timeout: 5))
-            for _ in 0..<14 { if app.staticTexts["adminCenterTitle"].exists && app.staticTexts["adminCenterTitle"].isHittable { break }; app.swipeDown() }
         }
     }
     func testAdminCenterPlayerManagementAndWhatsNew() throws {

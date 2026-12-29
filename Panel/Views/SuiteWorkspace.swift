@@ -50,8 +50,9 @@ struct SuiteToolDirectoryView: View {
                 if embedded {
                     toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
                     // 6.0.0: every tool is one tap away; groups can be folded and stay that way.
+                    let pinned = Set(favoriteTools), open = tools.filter { !pinned.contains($0) }
                     ForEach(groups, id: \.self) { group in
-                        toolGroup(group, tools: tools.filter { $0.group == group && !favoriteTools.contains($0) }, foldable: true)
+                        toolGroup(group, tools: open.filter { $0.group == group }, foldable: true)
                     }
                     NavigationLink {
                         SuiteToolDirectoryView(suite: suite, actions: actions, panel: panel, server: server, live: live, badges: badges)
@@ -139,7 +140,7 @@ struct SuiteToolDirectoryView: View {
                 if !folded { LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                     ForEach(tools) { tool in
                         if editingPins { pinTile(tool, pinned: pinned) } else {
-                        SuiteToolTile(title: tool.title, symbol: tool.symbol, tint: tool.tint, badge: badges[tool] ?? 0, identifier: "suiteTool-" + tool.id) {
+                        SuiteToolTile(title: tool.title, symbol: tool.symbol, tint: tool.tint, badge: badges[tool] ?? 0, identifier: "suiteTool-" + tool.id, plain: true) {
                             SuiteToolDestination(suite: suite, tool: tool, actions: actions, panel: panel, server: server, live: live)
                         }.contextMenu {
                             Button(SuiteToolPins.isPinned(favorites, tool.rawValue) ? "Lösen" : "Anheften", systemImage: "pin") { toggle(tool) }

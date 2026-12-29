@@ -331,7 +331,7 @@ struct SuiteDirectControlCard: View {
                 Text(title).font(.subheadline.weight(.medium)).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }.padding(10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).contentShape(Rectangle())
-                .panelGlass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }.buttonStyle(.plain).disabled(busy)
     }
     private func attention(_ title: String, _ symbol: String, _ tint: Color) -> some View {
@@ -355,19 +355,24 @@ struct SuiteToolTile<Destination: View>: View {
     let tint: Color
     var badge = 0
     var identifier = ""
+    /// 6.0.0: tiles inside a glass card stay plain. Dozens of nested glass layers made the Admin tab stutter.
+    var plain = false
     @ViewBuilder let destination: () -> Destination
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
     var body: some View {
         NavigationLink { destination() } label: {
-            // 5.27.0: same Liquid Glass tile as everywhere else – gradient icon chip, glass surface.
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 30, height: 30).background(tint.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                if badge > 0 { Text(String(badge)).font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2).background(.orange, in: Capsule()).foregroundStyle(.white) }
-            }.padding(12).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .panelGlass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
+            if plain { content.background(Color.primary.opacity(0.06), in: shape) } else { content.panelGlass(shape, interactive: true) }
         }.buttonStyle(.plain).accessibilityIdentifier(identifier.isEmpty ? "adminTool-" + title : identifier)
+    }
+    private var content: some View {
+        // 5.27.0: same Liquid Glass tile as everywhere else – gradient icon chip, glass surface.
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 30, height: 30).background(tint.gradient, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            if badge > 0 { Text(String(badge)).font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2).background(.orange, in: Capsule()).foregroundStyle(.white) }
+        }.padding(12).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+            .contentShape(shape)
     }
 }
