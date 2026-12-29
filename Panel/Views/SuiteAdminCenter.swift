@@ -83,7 +83,8 @@ struct SuiteAdminCenterView: View {
     }
     func content(_ suite: SuiteAPI) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
+            // Not lazy on purpose, see PanelTileGrid.
+            VStack(alignment: .leading, spacing: 18) {
                 if toolSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     header(suite)
                     alerts(suite)
@@ -131,7 +132,7 @@ struct SuiteAdminCenterView: View {
         }.card()
     }
     var metrics: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 270 : 150), spacing: 12)], spacing: 12) {
+        PanelTileGrid(minimum: typeSize.isAccessibilitySize ? 270 : 150, spacing: 12) {
             SuiteMetricTile(title: "Spieler online", symbol: "person.2.fill", value: playersValue, detail: playersDetail, tint: Color.panelAccent, fraction: playersFraction)
             SuiteMetricTile(title: "Server-TPS", symbol: "speedometer", value: tpsValue, detail: tpsDetail, tint: tpsTint, fraction: tpsFraction)
             SuiteMetricTile(title: "Arbeitsspeicher", symbol: "memorychip", value: ramValue, detail: ramDetail, tint: .blue, fraction: SuiteAdminDashboard.ramFraction(dashboard))
@@ -303,7 +304,7 @@ struct SuiteDirectControlCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack { Label("Direkt steuern", systemImage: "switch.2").font(.headline); Spacer(); if busy { ProgressView() } }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+            PanelTileGrid() {
                 if suite.can("action.server.restart") { button(restarting ? "Neustart läuft" : "Neustart", "arrow.clockwise.circle.fill", .red, action: openRestart) }
                 ForEach(kinds) { kind in button(kind.title, kind.symbol, ThemeRGB(kind.color).color) { pending = SuiteQuickTile(kind: kind) } }
                 if suite.can("action.server.announce") { button("Ankündigung", "megaphone.fill", .purple) { announcing = true } }

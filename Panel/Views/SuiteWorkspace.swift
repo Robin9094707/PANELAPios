@@ -44,50 +44,53 @@ struct SuiteToolDirectoryView: View {
                 .accessibilityIdentifier("suiteToolDirectory")
         }
     }
-    var directoryContent: some View {
-        LazyVStack(alignment: .leading, spacing: 18) {
-            if selectedQuery.isEmpty {
-                if embedded {
-                    toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
-                    // 6.0.0: every tool is one tap away; groups can be folded and stay that way.
-                    let pinned = Set(favoriteTools), open = tools.filter { !pinned.contains($0) }
-                    ForEach(groups, id: \.self) { group in
-                        toolGroup(group, tools: open.filter { $0.group == group }, foldable: true)
-                    }
-                    NavigationLink {
-                        SuiteToolDirectoryView(suite: suite, actions: actions, panel: panel, server: server, live: live, badges: badges)
-                    } label: {
-                        Label("Anheften, sortieren & Kurzbefehle", systemImage: "pin.fill")
-                            .frame(maxWidth: .infinity, alignment: .leading).card()
-                    }.buttonStyle(.plain).accessibilityIdentifier("suiteAllTools")
-                    SuiteBriefingCard(suite: suite)
-                } else {
-                    if editingPins {
-                        Label("Tippe auf eine Kachel, um sie oben anzuheften oder zu lösen. Mit den Pfeilen änderst du die Reihenfolge.", systemImage: "pin.fill")
-                            .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).card()
-                    }
-                    toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
-                    categoryBar
-                    ForEach(groups.filter { groupFilter.isEmpty || editingPins || $0 == groupFilter }, id: \.self) { group in
-                        toolGroup(group, tools: tools.filter { $0.group == group && !favoriteTools.contains($0) })
-                    }
-                    NavigationLink { SuiteShortcutHelpView() } label: {
-                        Label("Kurzbefehle & Home-Bildschirm", systemImage: "square.stack.3d.up.fill")
+    /// Search results can be long and stay lazy; the tool groups on the Admin tab are laid out once.
+    @ViewBuilder var directoryContent: some View {
+        if embedded && selectedQuery.isEmpty { VStack(alignment: .leading, spacing: 18) { directoryRows }.frame(maxWidth: .infinity) }
+        else { LazyVStack(alignment: .leading, spacing: 18) { directoryRows }.padding(embedded ? 0 : 20).frame(maxWidth: 1000).frame(maxWidth: .infinity) }
+    }
+    @ViewBuilder private var directoryRows: some View {
+        if selectedQuery.isEmpty {
+            if embedded {
+                toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
+                // 6.0.0: every tool is one tap away; groups can be folded and stay that way.
+                let pinned = Set(favoriteTools), open = tools.filter { !pinned.contains($0) }
+                ForEach(groups, id: \.self) { group in
+                    toolGroup(group, tools: open.filter { $0.group == group }, foldable: true)
+                }
+                NavigationLink {
+                    SuiteToolDirectoryView(suite: suite, actions: actions, panel: panel, server: server, live: live, badges: badges)
+                } label: {
+                    Label("Anheften, sortieren & Kurzbefehle", systemImage: "pin.fill")
+                        .frame(maxWidth: .infinity, alignment: .leading).card()
+                }.buttonStyle(.plain).accessibilityIdentifier("suiteAllTools")
+                SuiteBriefingCard(suite: suite)
+            } else {
+                if editingPins {
+                    Label("Tippe auf eine Kachel, um sie oben anzuheften oder zu lösen. Mit den Pfeilen änderst du die Reihenfolge.", systemImage: "pin.fill")
+                        .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).card()
+                }
+                toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
+                categoryBar
+                ForEach(groups.filter { groupFilter.isEmpty || editingPins || $0 == groupFilter }, id: \.self) { group in
+                    toolGroup(group, tools: tools.filter { $0.group == group && !favoriteTools.contains($0) })
+                }
+                NavigationLink { SuiteShortcutHelpView() } label: {
+                    Label("Kurzbefehle & Home-Bildschirm", systemImage: "square.stack.3d.up.fill")
+                        .frame(maxWidth: .infinity, alignment: .leading).card()
+                }.buttonStyle(.plain)
+                if suite.connection.panel.hasPrefix("suite-direct:") {
+                    NavigationLink { SuiteDirectDashboard(connection: suite.connection) } label: {
+                        Label("Gespeicherten Zugang verwalten", systemImage: "key.horizontal.fill")
                             .frame(maxWidth: .infinity, alignment: .leading).card()
                     }.buttonStyle(.plain)
-                    if suite.connection.panel.hasPrefix("suite-direct:") {
-                        NavigationLink { SuiteDirectDashboard(connection: suite.connection) } label: {
-                            Label("Gespeicherten Zugang verwalten", systemImage: "key.horizontal.fill")
-                                .frame(maxWidth: .infinity, alignment: .leading).card()
-                        }.buttonStyle(.plain)
-                    }
                 }
-                SuitePinnedActionsView(suite: suite, actions: actions)
-            } else {
-                toolGroups
-                actionResults
             }
-        }.padding(embedded ? 0 : 20).frame(maxWidth: 1000).frame(maxWidth: .infinity)
+            SuitePinnedActionsView(suite: suite, actions: actions)
+        } else {
+            toolGroups
+            actionResults
+        }
     }
     private var categoryBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -137,7 +140,7 @@ struct SuiteToolDirectoryView: View {
                     Button { withAnimation(.snappy) { fold(title) } } label: { groupHeader(title, tools: tools, pinned: pinned, folded: folded, foldable: true) }
                         .buttonStyle(.plain).accessibilityIdentifier("suiteGroup-" + title).accessibilityValue(folded ? "Zugeklappt" : "Aufgeklappt")
                 } else { groupHeader(title, tools: tools, pinned: pinned, folded: false, foldable: false) }
-                if !folded { LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                if !folded { PanelTileGrid() {
                     ForEach(tools) { tool in
                         if editingPins { pinTile(tool, pinned: pinned) } else {
                         SuiteToolTile(title: tool.title, symbol: tool.symbol, tint: tool.tint, badge: badges[tool] ?? 0, identifier: "suiteTool-" + tool.id, plain: true) {

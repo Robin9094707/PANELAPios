@@ -63,4 +63,10 @@ import XCTest
         XCTAssertEqual(Set(AppearanceSettingsView.palettes.map(\.name)).count, AppearanceSettingsView.palettes.count)
         for palette in AppearanceSettingsView.palettes { XCTAssertEqual(ThemeRGB(palette.first).hex.count, 6); XCTAssertNotEqual(palette.first, palette.second) }
     }
+    func testTileGridColumns() {
+        XCTAssertEqual(PanelTileGrid.columns(width: 326, minimum: 140, spacing: 10), 2)
+        XCTAssertEqual(PanelTileGrid.columns(width: 100, minimum: 140, spacing: 10), 1)
+        XCTAssertEqual(PanelTileGrid.columns(width: 960, minimum: 140, spacing: 10), 6)
+        XCTAssertEqual(PanelTileGrid.columns(width: .infinity, minimum: 140, spacing: 10), 1)
+    }
 }

@@ -94,7 +94,7 @@ struct SuiteBriefingCard: View {
             }
             Text(SuiteBriefingModel.headline(pending.data, sections: sections)).font(.subheadline.weight(.medium))
             if !tiles.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+                PanelTileGrid(minimum: 104, spacing: 8) {
                     ForEach(tiles) { tile in link(tile.tool) { SuiteBriefingTileView(tile: tile) } }
                 }
             }
@@ -227,7 +227,7 @@ struct SuiteBriefingView: View {
                 Text("Seit " + SuiteRelativeTime.absolute(Date(timeIntervalSince1970: since)) + " Uhr").font(.caption).foregroundStyle(.secondary)
                 let tiles = SuiteBriefingModel.tiles(data, sections: sections)
                 if !tiles.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+                    PanelTileGrid(minimum: 104, spacing: 8) {
                         // 5.16.1: buttons – several NavigationLinks in one List row opened every tool at once.
                         ForEach(tiles) { tile in Button { openTool = tile.tool } label: { SuiteBriefingTileView(tile: tile) }.buttonStyle(.plain) }
                     }.padding(.vertical, 4)

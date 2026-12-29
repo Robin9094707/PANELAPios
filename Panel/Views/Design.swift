@@ -205,6 +205,47 @@ struct PanelCardStyle: ViewModifier {
     }
 }
 
+/// 6.0.0: adaptive tile grid that measures every tile once. A LazyVGrid inside another lazy stack only estimates
+/// its height; with all tools on the Admin tab that estimate never settled and scrolling could freeze the app.
+struct PanelTileGrid: Layout {
+    var minimum: CGFloat = 140
+    var spacing: CGFloat = 10
+    static func columns(width: CGFloat, minimum: CGFloat, spacing: CGFloat) -> Int {
+        guard width.isFinite, width > 0 else { return 1 }
+        return max(1, Int((width + spacing) / (minimum + spacing)))
+    }
+    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> (columns: Int, tile: CGFloat, rows: [CGFloat]) {
+        let count = Self.columns(width: width, minimum: minimum, spacing: spacing)
+        let gaps = spacing * CGFloat(count - 1)
+        let tile = max(0, (width - gaps) / CGFloat(count))
+        var rows: [CGFloat] = []
+        for (index, view) in subviews.enumerated() {
+            let height = view.sizeThatFits(ProposedViewSize(width: tile, height: nil)).height
+            if index % count == 0 { rows.append(height) } else { rows[rows.count - 1] = max(rows[rows.count - 1], height) }
+        }
+        return (count, tile, rows)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        var width = proposal.width ?? (minimum * 2 + spacing)
+        if !width.isFinite { width = minimum * 2 + spacing }
+        guard !subviews.isEmpty else { return CGSize(width: width, height: 0) }
+        let rows = arrange(width, subviews).rows
+        return CGSize(width: width, height: rows.reduce(0, +) + spacing * CGFloat(rows.count - 1))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let plan = arrange(bounds.width, subviews)
+        var y = bounds.minY
+        for (index, view) in subviews.enumerated() {
+            let column = index % plan.columns, row = index / plan.columns
+            if index > 0 && column == 0 { y += plan.rows[row - 1] + spacing }
+            let x = bounds.minX + CGFloat(column) * (plan.tile + spacing)
+            let center = CGPoint(x: x + plan.tile / 2, y: y + plan.rows[row] / 2)
+            view.place(at: center, anchor: .center, proposal: ProposedViewSize(width: plan.tile, height: nil))
+        }
+    }
+}
+
 /// 5.16.0: the visual part of a Liquid Glass tool tile (used inside Buttons and NavigationLinks).
 struct SuiteGlassTileLabel: View {
     let title: String
