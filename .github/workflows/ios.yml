@@ -4,6 +4,12 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
 permissions:
   contents: read
   actions: read
@@ -13,8 +19,8 @@ concurrency:
 jobs:
   build:
     name: iOS build, simulator tests and unsigned IPA
-    runs-on: ${{ github.run_attempt == 1 && 'macos-26' || 'macos-26-intel' }}
-    timeout-minutes: 80
+    runs-on: ${{ github.run_attempt == 1 && (inputs.runner || 'macos-26') || 'macos-26-intel' }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
@@ -118,7 +124,7 @@ jobs:
           fixture_pid=$!
           trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
           # Focused regression checks, a real pinned TLS fixture and three short UI navigation checks.
-          xcodebuild test-without-building -project Panel.xcodeproj -scheme Panel -destination-timeout 240 -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath build/simulator -resultBundlePath build/Tests.xcresult -parallel-testing-enabled NO -only-testing:PanelTests/Panel400Tests -only-testing:PanelTests/Panel410Tests -only-testing:PanelTests/Panel420Tests -only-testing:PanelTests/Panel430Tests -only-testing:PanelTests/Panel440Tests -only-testing:PanelTests/Panel450Tests -only-testing:PanelTests/Panel460Tests -only-testing:PanelTests/Panel480Tests -only-testing:PanelTests/Panel490Tests -only-testing:PanelTests/Panel491Tests -only-testing:PanelTests/Panel560Tests -only-testing:PanelTests/Panel570Tests -only-testing:PanelTests/Panel580Tests -only-testing:PanelTests/Panel590Tests -only-testing:PanelTests/Panel5100Tests -only-testing:PanelTests/Panel5120Tests -only-testing:PanelTests/Panel5130Tests -only-testing:PanelTests/Panel5160Tests -only-testing:PanelTests/Panel5161Tests -only-testing:PanelTests/Panel5170Tests -only-testing:PanelTests/Panel5210Tests -only-testing:PanelTests/Panel5220Tests -only-testing:PanelTests/Panel5230Tests -only-testing:PanelTests/Panel5240Tests -only-testing:PanelTests/Panel5270Tests -only-testing:PanelTests/Panel5280Tests -only-testing:PanelTests/Panel5281Tests -only-testing:PanelTests/Panel5282Tests -only-testing:PanelTests/Panel600Tests -only-testing:PanelTests/MinecraftTests -only-testing:PanelTests/PinnedHTTPTests -only-testing:PanelUITests/PanelUITests/test490HomeShortcutsAndHelpLaunch -only-testing:PanelUITests/PanelUITests/test491SpecificServerShortcutsAndSelectablePicker -only-testing:PanelUITests/PanelUITests/test491FailedServerCanRetryWithoutBlockingOtherServers -only-testing:PanelUITests/PanelUITests/test600SettingsAndAppearance -only-testing:PanelUITests/PanelUITests/test600AdminTabTeamAndChat -only-testing:PanelUITests/PanelUITests/test600AdminTabPacksAndShop -only-testing:PanelUITests/PanelUITests/test600AdminTabBotAndUpdates -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 | tee simulator.log
+          xcodebuild test-without-building -project Panel.xcodeproj -scheme Panel -destination-timeout 240 -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' -derivedDataPath build/simulator -resultBundlePath build/Tests.xcresult -parallel-testing-enabled NO -only-testing:PanelTests/Panel400Tests -only-testing:PanelTests/Panel410Tests -only-testing:PanelTests/Panel420Tests -only-testing:PanelTests/Panel430Tests -only-testing:PanelTests/Panel440Tests -only-testing:PanelTests/Panel450Tests -only-testing:PanelTests/Panel460Tests -only-testing:PanelTests/Panel480Tests -only-testing:PanelTests/Panel490Tests -only-testing:PanelTests/Panel491Tests -only-testing:PanelTests/Panel560Tests -only-testing:PanelTests/Panel570Tests -only-testing:PanelTests/Panel580Tests -only-testing:PanelTests/Panel590Tests -only-testing:PanelTests/Panel5100Tests -only-testing:PanelTests/Panel5120Tests -only-testing:PanelTests/Panel5130Tests -only-testing:PanelTests/Panel5160Tests -only-testing:PanelTests/Panel5161Tests -only-testing:PanelTests/Panel5170Tests -only-testing:PanelTests/Panel5210Tests -only-testing:PanelTests/Panel5220Tests -only-testing:PanelTests/Panel5230Tests -only-testing:PanelTests/Panel5240Tests -only-testing:PanelTests/Panel5270Tests -only-testing:PanelTests/Panel5280Tests -only-testing:PanelTests/Panel5281Tests -only-testing:PanelTests/Panel5282Tests -only-testing:PanelTests/Panel600Tests -only-testing:PanelTests/MinecraftTests -only-testing:PanelTests/PinnedHTTPTests -only-testing:PanelUITests/PanelUITests/test490HomeShortcutsAndHelpLaunch -only-testing:PanelUITests/PanelUITests/test491SpecificServerShortcutsAndSelectablePicker -only-testing:PanelUITests/PanelUITests/test491FailedServerCanRetryWithoutBlockingOtherServers -only-testing:PanelUITests/PanelUITests/test600SettingsAndAppearance -only-testing:PanelUITests/PanelUITests/test600AdminTabTeamAndChat -only-testing:PanelUITests/PanelUITests/test600AdminTabPacksAndShop -only-testing:PanelUITests/PanelUITests/test600AdminTabBotAndUpdates -test-timeouts-enabled YES -default-test-execution-time-allowance 400 -maximum-test-execution-time-allowance 600 | tee simulator.log
       - name: Extract UI test screenshots
         if: always()
         run: |

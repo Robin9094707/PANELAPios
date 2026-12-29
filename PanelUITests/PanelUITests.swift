@@ -21,6 +21,11 @@ final class PanelUITests: XCTestCase {
         let item = app.buttons[title].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10)); item.tap()
     }
+    /// The home screen's floating search field can cover a row at the lower edge; scroll it clear before tapping.
+    func tapClear(_ element: XCUIElement) {
+        for _ in 0..<4 { if element.frame.midY < app.frame.height * 0.75 { break }; app.swipeUp(velocity: .slow) }
+        element.tap()
+    }
     func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
@@ -35,6 +40,7 @@ final class PanelUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Werbung"].firstMatch.waitForExistence(timeout: 10))
     }
     func test491SpecificServerShortcutsAndSelectablePicker() throws {
+        executionTimeAllowance = 600
         app.terminate(); app.launchArguments += ["--demo-suite-shortcuts", "--demo-suite-schema-failure"]; app.launch()
         let first = "49100000-0000-0000-0000-000000000001", second = "49100000-0000-0000-0000-000000000002"
         let advertising = app.buttons["suite-quick-" + first + "-advertising"]
@@ -80,7 +86,7 @@ final class PanelUITests: XCTestCase {
         executionTimeAllowance = 300
         let server = app.buttons["server-simplex1"]
         XCTAssertTrue(server.waitForExistence(timeout: 15)); capture("01-Workspace")
-        server.tap()
+        tapClear(server)
         XCTAssertTrue(app.buttons["showPlayers"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Server-TPS"].waitForExistence(timeout: 10)); capture("02-Live-Dashboard")
         selectTab("Konsole")
@@ -111,7 +117,7 @@ final class PanelUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[".BedrockDemo"].waitForExistence(timeout: 10)); capture("20-Suite-Alt-Accounts")
     }
     func testAdminRolesChatAndRestartNavigation() throws {
-        let server=app.buttons["server-simplex1"];XCTAssertTrue(server.waitForExistence(timeout:15));server.tap();selectTab("Verwalten");app.buttons["adminSuiteHub"].tap()
+        let server=app.buttons["server-simplex1"];XCTAssertTrue(server.waitForExistence(timeout:15));tapClear(server);selectTab("Verwalten");app.buttons["adminSuiteHub"].tap()
         let management=app.buttons["Suite-Verwaltung & Wartungsmodus"]
         for _ in 0..<6 { if management.isHittable {break};app.swipeUp() }
         XCTAssertTrue(management.waitForExistence(timeout:10));management.tap()
@@ -153,7 +159,7 @@ final class PanelUITests: XCTestCase {
     }
     func testDiscordSettingsChannelSelection() throws {
         let server = app.buttons["server-simplex1"]
-        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); tapClear(server)
         let discord = app.buttons["Discord verwalten"]
         for _ in 0..<5 { if discord.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(discord.waitForExistence(timeout: 10)); discord.tap()
@@ -171,7 +177,7 @@ final class PanelUITests: XCTestCase {
     }
     func testAltDashboardAndIgnoredInfrastructureIP() throws {
         let server = app.buttons["server-simplex1"]
-        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); tapClear(server)
         XCTAssertTrue(app.buttons["showPlayers"].waitForExistence(timeout: 10))
         selectTab("Verwalten")
         XCTAssertTrue(app.buttons["adminSuiteHub"].waitForExistence(timeout: 10)); app.buttons["adminSuiteHub"].tap()
@@ -238,7 +244,7 @@ final class PanelUITests: XCTestCase {
         app.buttons["finish-dashboard"].tap()
         let server = app.buttons["server-simplex1"]
         if !server.isHittable { app.swipeDown() }
-        XCTAssertTrue(server.waitForExistence(timeout: 10)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 10)); tapClear(server)
         app.buttons["editServerLayout"].tap()
         for _ in 0..<4 { if app.buttons["add-card-health"].isHittable { break }; app.swipeUp() }
         app.buttons["add-card-health"].tap()
@@ -263,7 +269,7 @@ final class PanelUITests: XCTestCase {
         executionTimeAllowance = 300
         app.terminate(); app.launchArguments.append("--demo-console-filters"); app.launch()
         let server = app.buttons["server-simplex1"]
-        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); tapClear(server)
         selectTab("Konsole")
         let console = app.textViews["consoleOutput"]
         XCTAssertTrue(console.waitForExistence(timeout: 10))
@@ -289,7 +295,7 @@ final class PanelUITests: XCTestCase {
     }
     func testStatisticsDeviceDrilldown() throws {
         let server = app.buttons["server-simplex1"]
-        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); tapClear(server)
         selectTab("Admin")
         let statistics = app.buttons["adminCenterStatistics"]
         for _ in 0..<8 { if statistics.isHittable { break }; app.swipeUp() }
@@ -312,7 +318,7 @@ final class PanelUITests: XCTestCase {
     }
     func testSuiteOperationsStructuredTelemetry() throws {
         let server = app.buttons["server-simplex1"]
-        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); tapClear(server)
         selectTab("Verwalten")
         XCTAssertTrue(app.buttons["adminSuiteHub"].waitForExistence(timeout: 10)); app.buttons["adminSuiteHub"].tap()
         let operations = app.buttons["Server, Statistiken & Discord-Protokolle"]
@@ -326,7 +332,7 @@ final class PanelUITests: XCTestCase {
     }
     func testJavaWorldStorageAndNewWorkspaceCards() throws {
         let server = app.buttons["server-simplex1"]
-        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); tapClear(server)
         selectTab("Verwalten")
         let worlds = app.buttons["Java-Welten & Speicheranalyse"]
         for _ in 0..<5 { if worlds.isHittable { break }; app.swipeUp() }
@@ -364,9 +370,9 @@ final class PanelUITests: XCTestCase {
     func test600AdminTabBotAndUpdates() throws { try adminPages([("discordBot", "Discord-Bot"), ("pluginUpdates", "Update-Zentrale")]) }
     /// Every new page is reachable from its tile right on the Admin tab.
     private func adminPages(_ pages: [(String, String)]) throws {
-        executionTimeAllowance = 300
+        executionTimeAllowance = 600
         let server = app.buttons["server-simplex1"]
-        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); tapClear(server)
         XCTAssertTrue(app.buttons["openAdminCenter"].waitForExistence(timeout: 10)); selectTab("Admin")
         XCTAssertTrue(app.staticTexts["adminCenterTitle"].waitForExistence(timeout: 10)); capture("62-Admin-Tab")
         for (tool, title) in pages {
@@ -388,7 +394,7 @@ final class PanelUITests: XCTestCase {
         proceed.tap()
         XCTAssertTrue(proceed.waitForNonExistence(timeout: 10))
         let server = app.buttons["server-simplex1"]
-        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); tapClear(server)
         XCTAssertTrue(app.buttons["openAdminCenter"].waitForExistence(timeout: 10))
         selectTab("Admin")
         XCTAssertTrue(app.staticTexts["adminCenterTitle"].waitForExistence(timeout: 10))

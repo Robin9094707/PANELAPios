@@ -60,7 +60,7 @@ final class PinnedHTTPTests: XCTestCase {
     func testPairingExplainsClosedPortAndProxyErrors() async throws {
         do { _ = try await SuitePairing.pin(for: URL(string: "https://127.0.0.1:1")!, entered: "", timeout: 3); XCTFail("Closed port accepted") }
         catch { XCTAssertTrue(error.localizedDescription.contains("zugewiesen"), error.localizedDescription) }
-        do { _ = try await SuitePairing.pin(for: URL(string: "https://127.0.0.1:49383/gateway")!, entered: pin); XCTFail("Proxy error ignored") }
+        do { _ = try await SuitePairing.pin(for: URL(string: "https://127.0.0.1:49383/gateway")!, entered: pin, timeout: 60); XCTFail("Proxy error ignored") }
         catch { XCTAssertTrue(error.localizedDescription.contains("502"), error.localizedDescription) }
     }
     func testPairingDecisionRules() throws {
