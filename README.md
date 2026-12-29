@@ -1,3 +1,21 @@
+# Simplex Panel & Admin Suite
+
+iOS-App und Webpanel zur Verwaltung von Minecraft-Servern, dazu das Paper-Plugin „Simplex Admin Suite“ und zwei Geyser-Erweiterungen.
+
+| Komponente | Version | Quelltext |
+| --- | --- | --- |
+| iOS-App Simplex Panel | 6.0.0 | `Panel/`, `Shared/`, `PanelWidgets/` |
+| Paper-Plugin Simplex Admin Suite | 11.0.0 | `Companion/AdminSuite/` |
+| Geyser-Erweiterung Sentinel-Brücke | 1.7.0 | `Companion/SentinelBridge/` |
+| Geyser-Erweiterung Namensbrücke | 1.1.0 | `Companion/AdminSuite/geyser-name-bridge/` |
+| Starter SimplexStart | 2.2.0 | `Companion/AdminSuite/launcher/` |
+
+[Aktuelle Version herunterladen](https://github.com/Robin9094707/PANELAPios/releases/latest)
+
+## Panel 6.0.0 und Admin Suite 11.0.0
+
+Neuer Admin-Tab, Update-Zentrale, Admin-Team, Ressourcenpakete, Shop- und Bot-Verwaltung, neuer Staff-Chat, einstellbares Liquid Glass. [Installation und Bedienung](UPDATE-6.0.0.md)
+
 ## Panel 5.31.0 und Admin Suite 10.38.0
 
 [Passwortverwaltung für Teamkonten](UPDATE-5.31.0.md)

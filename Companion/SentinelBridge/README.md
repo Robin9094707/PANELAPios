@@ -1,10 +1,16 @@
-# SimplexSentinelBridge 1.6.0
+# SimplexSentinelBridge 1.7.0
 
 Geyser-Erweiterung für SimplexAdminSuite (empfohlen ab 10.3.0; ältere Suites bleiben kompatibel). Kein Paper-Plugin: Die JAR gehört in den `extensions`-Ordner der verwendeten Geyser-Instanz. Die Brücke führt keine eigene Spieler-/Ban-Datenbank und bestraft niemanden.
 
 ## Direktes Update
 
 Geyser und Paper stoppen, die alten beiden JARs entfernen und durch die neuen JARs ersetzen. Vorhandene Datenordner, `bridge.properties`, den Brückenschlüssel und die Suite-Konfiguration behalten. Die Erweiterungs-ID und der Datenordner bleiben identisch. Neue lokale Optionen haben Defaults, wenn sie in einer bestehenden Datei noch fehlen. Beide Prozesse vollständig starten; kein Plugin-Hot-Reload nötig.
+
+## Neu in 1.7.0
+
+- Bietet Bedrock-Pakete aus `extensions/simplexsentinelbridge/packs` jeder neuen Sitzung an. Ein geändertes Paket braucht nur einen neuen Beitritt.
+- Meldet der Suite, welche Pakete geladen sind und ob ein Fehler auftrat.
+- Verwendet dafür nur die öffentliche Geyser-API. Fehlt sie, laufen alle übrigen Funktionen weiter.
 
 ## Neu in 1.6.0
 

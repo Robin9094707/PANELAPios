@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 – Bedrock-Ressourcenpakete
+
+- Neuer Paket-Dienst für die Ressourcenpaket-Verwaltung der Admin Suite 11.0.0. Pakete werden je Sitzung angeboten, ein Geyser-Neustart entfällt.
+- Defekte Pakete werden übersprungen und gemeldet.
+- Erweiterungs-ID, Datenordner, `bridge.properties` und Brückenschlüssel bleiben unverändert.
+
 ## 1.6.0 – Identität ohne HTTP 422, Geyser 2.12.1, mehr Bedrock-Daten
 
 - **Behoben: „Could not deliver Bedrock identity metadata … HTTP 422“.** Beim sehr frühen Bedrock-Login kennt Geyser

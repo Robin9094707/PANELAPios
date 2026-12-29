@@ -2,17 +2,34 @@
 
 Arbeitssprache mit dem Besitzer: **Deutsch**. Nutzertexte in App, Plugin und Doku sind Deutsch (Plugin-Spielertexte teils DE/EN).
 
-## Aktueller Stand (24.12.2026)
+## Aktueller Stand (29.12.2026)
 
 | Komponente | Version | Ort |
 | --- | --- | --- |
-| iOS-App „Simplex Panel“ | **5.31.0** (Build 77) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
-| Paper-Plugin „Simplex Admin Suite“ | **10.38.0** | `Companion/AdminSuite/` |
-| Geyser-Extension „SentinelBridge“ | 1.6.0 (unverändert seit 4.6.0) | `Companion/SentinelBridge/` |
+| iOS-App „Simplex Panel“ | **6.0.0** (Build 78) | `Panel/`, `Shared/`, `PanelWidgets/`, `project.yml` |
+| Paper-Plugin „Simplex Admin Suite“ | **11.0.0** | `Companion/AdminSuite/` |
+| Geyser-Extension „SentinelBridge“ | 1.7.0 | `Companion/SentinelBridge/` |
+| Geyser-Extension „NameBridge“ | 1.1.0 | `Companion/AdminSuite/geyser-name-bridge/` |
+| Starter „SimplexStart“ | 2.2.0 | `Companion/AdminSuite/launcher/` |
 
 Hoster: **UltraServers** (`https://panel.ultraservers.com`, Pterodactyl-Client-API mit `ptlc_`-Schlüsseln). Kinetic wurde in 5.12.0 vollständig entfernt – nicht wieder einbauen.
 
-Was in jeder Version kam: `UPDATE-<App-Version>.md` im Root und `Companion/AdminSuite/UPDATE-<Suite-Version>.md`. Kurzfassung oben in `README.md`, Release-Notes in `.github/workflows/ios.yml` (Job `release`).
+Was in jeder Version kam: `UPDATE-<App-Version>.md` im Root und `Companion/AdminSuite/UPDATE-<Suite-Version>.md`. Kurzfassung oben in `README.md`, Release-Notes in `RELEASE-NOTES.md` (vom Job `release` übernommen).
+
+## Übergabe 6.0.0 / 11.0.0
+
+[Bedienung und Grenzen](UPDATE-6.0.0.md). Regressionen: `Release1370Harness`, `center-smoke.html`, `Panel600Tests`, UI-Test `test600AdminTabPagesAndSettings`.
+
+- **Updates:** `UpdateLogic` (rein: Versionen, Kanäle, Dringlichkeit), `PluginSources` (Modrinth, Hangar, Spiget, GitHub, GeyserMC), `PluginUpdates` (`/v1/plugin-updates`, `/sas updates`). Eigene Dateien kommen aus `update.json` des letzten GitHub-Releases, die `scripts/release_index.py` mit `source.json` (Feather/SideStore/AltStore) erzeugt. Repo über numerische ID bzw. alten Namen, GitHub leitet nach einer Umbenennung weiter.
+- **Pflichtversion der App:** `app-api.minimum-app-version`, Antwort HTTP 426, `/v1/health` bleibt offen. App: `Core/AppUpdate.swift`, `AppUpdateViews.swift`. Test-Fixtures müssen sich mit mindestens dieser App-Version melden.
+- **Admin-Team:** `AdminTeam.java` (`/v1/admin-team`), Modi full/ingame/panel/free, Durchsetzung `admin-team.enforce`. Hauptadmin und OPs sind immer frei. Ohne aktiven Bot wird Discord nicht verlangt.
+- **Setup-Link:** `/sas setup [Minuten]`, nur Konsole.
+- **Ressourcenpakete:** `PackFiles` (rein), `ResourcePacks` (`/v1/resource-packs`, Wege website → port → external → manual), Bedrock über `PackHost` der Sentinel-Brücke.
+- **Shop / Discord-Bot:** `ShopAdmin` (`/v1/shop`), `DiscordBotAdmin` (`/v1/discord-bot`, gibt das Token nie zurück). Web-Seiten der neuen Werkzeuge in `web/center.js`.
+- **Neustart:** `RestartBar` (Bossleiste DE/EN). In Tests ohne Server sind Bossleisten `null`.
+- **LuckPerms:** `LuckPermsAdmin.explain` (`data/luckperms?player=&check=`), Tracks und Kopieren/Umbenennen in `command()`, Feature `luckperms-v3`.
+- **App-Design:** `.panelGlass(shape, interactive:)` in `Design.swift` für alle Glasflächen; neue `theme.*`-Schlüssel sind nur auf dem Gerät, weil `PanelHub` unbekannte Darstellungsschlüssel ablehnt. Neue Suite-Seiten mit `SuiteCenterLoader` und `.suiteCenterPage`. Ersetzte Werkzeuge stehen in `SuiteToolCatalog.nested`.
+- **test-830.py** führt alle Tests aus und meldet alle Fehlschläge am Ende.
 
 ## Übergabe 5.31.0 / 10.38.0
 
@@ -47,7 +64,7 @@ Lokal in einer Cloud-Sitzung:
 
 ## Konventionen und Fallstricke
 
-- Versionssprung: `project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` +1), `plugin.yml` + `pom.xml`, JAR-Namen im Workflow, `WhatsNew.releases` (neuester Eintrag zuerst), UPDATE-Dateien, README-Kopf, Release-Notes im Workflow.
+- Versionssprung: `project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` +1), `plugin.yml` + `pom.xml`, JAR-Namen im Workflow, `WhatsNew.releases` (neuester Eintrag zuerst), UPDATE-Dateien, README-Kopf, `RELEASE-NOTES.md`, `changelog.json` (Spielmenü). Die JAR-Namen im Workflow kommen aus den `env`-Werten `SUITE_VERSION`, `BRIDGE_VERSION`, `NAME_VERSION`.
 - **Nie mehrere `NavigationLink`s in einer `List`-Zeile** (z. B. Kachel-Grid): iOS öffnet beim Tippen alle nacheinander. Kacheln als Buttons + eine `navigationDestination(item:)` (siehe `SuitePlayerTools.swift`).
 - Jedes Werkzeug hat genau einen Einstieg: das Werkzeug-Verzeichnis (`SuiteToolDirectoryView`). Unterseiten verlinken keine Verzeichnis-Werkzeuge erneut; verschachtelte Werkzeuge in `SuiteToolCatalog.nested`.
 - **Keine zwei Swift-Dateien mit gleichem Namen** (auch nicht in verschiedenen Ordnern) – Xcode bricht mit „Multiple commands produce …stringsdata“ ab.

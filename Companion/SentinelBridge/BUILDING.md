@@ -1,4 +1,4 @@
-# SimplexSentinelBridge 1.6.0 bauen
+# SimplexSentinelBridge 1.7.0 bauen
 
 ```bash
 python3 tools/build-real.py
@@ -6,7 +6,7 @@ python3 tools/build-real.py
 python3 tools/build-real.py --offline
 ```
 
-Python 3 und Java 17 oder neuer. Der Compiler und die echte Geyser-Distribution sind in `tools/build-dependencies.json` fest mit Downloadadresse und SHA-256 dokumentiert. Die fertige JAR liegt in `target/SimplexSentinelBridge-1.6.0.jar`. Nur eigene Erweiterungsklassen und Ressourcen werden gepackt.
+Python 3 und Java 17 oder neuer. Der Compiler und die echte Geyser-Distribution sind in `tools/build-dependencies.json` fest mit Downloadadresse und SHA-256 dokumentiert. Die fertige JAR liegt in `target/SimplexSentinelBridge-1.7.0.jar`. Nur eigene Erweiterungsklassen und Ressourcen werden gepackt.
 
 ```bash
 # End-to-End-HTTP/HMAC-Test mit ausschließlich isolierten API-Test-Fakes:
