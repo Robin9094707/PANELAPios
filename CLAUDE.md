@@ -29,6 +29,7 @@ Was in jeder Version kam: `UPDATE-<App-Version>.md` im Root und `Companion/Admin
 - **Neustart:** `RestartBar` (Bossleiste DE/EN). In Tests ohne Server sind Bossleisten `null`.
 - **LuckPerms:** `LuckPermsAdmin.explain` (`data/luckperms?player=&check=`), Tracks und Kopieren/Umbenennen in `command()`, Feature `luckperms-v3`.
 - **App-Design:** `.panelGlass(shape, interactive:)` in `Design.swift` für alle Glasflächen; neue `theme.*`-Schlüssel sind nur auf dem Gerät, weil `PanelHub` unbekannte Darstellungsschlüssel ablehnt. Neue Suite-Seiten mit `SuiteCenterLoader` und `.suiteCenterPage`. Ersetzte Werkzeuge stehen in `SuiteToolCatalog.nested`.
+- **Echter Start in der CI:** `tools/smoke-paper.py` startet das neueste Paper 26.3 mit dem neuesten Geyser, erst mit dem letzten Release, dann mit den neuen JARs auf denselben Daten. 26.4 läuft als Vorschau mit und bricht den Lauf nicht ab. Geyser 2.13 braucht auf 26.3 ViaVersion.
 - **test-830.py** führt alle Tests aus und meldet alle Fehlschläge am Ende.
 
 ## Übergabe 5.31.0 / 10.38.0

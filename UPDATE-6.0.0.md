@@ -10,6 +10,8 @@
 
 Konten, Schlüssel, Rollen, Spielerdaten und Einstellungen bleiben erhalten. App 6.0.0 ist Pflicht: Ältere Versionen erhalten in der Admin Suite einen Hinweis mit Download-Link. Die Grenze änderst du mit `/sas app minimum <Version|off>`.
 
+**Geyser und ViaVersion:** Geyser 2.13 erwartet Minecraft 26.4.1. Auf einem Server mit Paper 26.3 brauchst du für Bedrock-Spieler zusätzlich ViaVersion. Die Update-Zentrale warnt, wenn es fehlt.
+
 ## Einrichten ohne Umwege
 
 `/sas setup` in der Serverkonsole erstellt einen einmaligen Link für den Hauptadmin. Den Link auf dem iPhone öffnen oder in der App unter **Einstellungen → Setup-Link einlösen** einfügen. Er gilt 30 Minuten.

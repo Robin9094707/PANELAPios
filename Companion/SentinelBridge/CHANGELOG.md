@@ -3,6 +3,7 @@
 ## 1.7.0 – Bedrock-Ressourcenpakete
 
 - Neuer Paket-Dienst für die Ressourcenpaket-Verwaltung der Admin Suite 11.0.0. Pakete werden je Sitzung angeboten, ein Geyser-Neustart entfällt.
+- Gebaut und geprüft gegen Geyser **2.13.0 Build 1359**.
 - Defekte Pakete werden übersprungen und gemeldet.
 - Erweiterungs-ID, Datenordner, `bridge.properties` und Brückenschlüssel bleiben unverändert.
 

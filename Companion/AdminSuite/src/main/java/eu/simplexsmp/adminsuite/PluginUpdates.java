@@ -224,10 +224,13 @@ final class PluginUpdates implements Listener {
         row.put("latest", best.version()); row.put("source", best.source()); row.put("page", best.page()); row.put("published", best.published()); row.put("changelog", best.changelog());
         row.put("gameVersions", best.gameVersions()); row.put("fits", fits == null ? "unknown" : fits ? "yes" : "no"); row.put("step", step.name()); row.put("prerelease", best.prerelease()); row.put("size", best.size());
         row.put("verified", !best.checksum().isEmpty()); row.put("manual", best.manualOnly()); row.put("hint", best.hint()); row.put("trust", best.trust().name());
+        // The newest Geyser speaks the newest Minecraft version; an older server needs ViaVersion or Bedrock players cannot join.
+        boolean via = best.source().equals("geysermc") && best.project().equals("geyser") && Bukkit.getPluginManager().getPlugin("ViaVersion") == null;
+        if (via) row.put("hint", "Das neueste Geyser erwartet die neueste Minecraft-Version. Läuft dein Server mit einer älteren, installiere vorher ViaVersion, sonst können Bedrock-Spieler nicht beitreten.");
         String staged = String.valueOf(row.getOrDefault("staged", ""));
         row.put("status", !staged.isEmpty() ? "staged" : !newer || ignored ? "current" : Boolean.FALSE.equals(fits) ? "incompatible" : "update");
         row.put("importance", newer ? UpdateLogic.importance(step, best.changelog(), !Boolean.FALSE.equals(fits)) : "none");
-        row.put("automatic", newer && !ignored && best.trust() != PluginSources.Trust.NAME && !best.manualOnly() && !best.checksum().isEmpty() && !Boolean.FALSE.equals(fits) && !best.prerelease() && step != UpdateLogic.Step.MAJOR);
+        row.put("automatic", newer && !ignored && !via && best.trust() != PluginSources.Trust.NAME && !best.manualOnly() && !best.checksum().isEmpty() && !Boolean.FALSE.equals(fits) && !best.prerelease() && step != UpdateLogic.Step.MAJOR);
     }
     private static String key(String name) { return name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_"); }
 

@@ -16,11 +16,11 @@ for item in lock:
 classes=root/'target/real-build/classes'
 if classes.exists():shutil.rmtree(classes)
 classes.mkdir(parents=True)
-subprocess.run([os.environ.get('JAVA','java'),'-jar',str(cache/'ecj-3.46.0.jar'),'-17','-encoding','UTF-8','-warn:none','-cp',str(cache/'Geyser-Spigot-2.12.1-1284.jar'),'-d',str(classes),*[str(p) for p in (root/'src/main/java').rglob('*.java')]],check=True)
+subprocess.run([os.environ.get('JAVA','java'),'-jar',str(cache/'ecj-3.46.0.jar'),'-17','-encoding','UTF-8','-warn:none','-cp',str(cache/'Geyser-Spigot-2.13.0-1359.jar'),'-d',str(classes),*[str(p) for p in (root/'src/main/java').rglob('*.java')]],check=True)
 version=next(line.split(':',1)[1].strip() for line in (root/'src/main/resources/extension.yml').read_text().splitlines() if line.startswith('version:'))
 jar=root/f'target/SimplexSentinelBridge-{version}.jar'
 with zipfile.ZipFile(jar,'w',zipfile.ZIP_DEFLATED) as z:
- z.writestr('META-INF/MANIFEST.MF',f'Manifest-Version: 1.0\r\nImplementation-Version: {version}\r\nBuilt-Against: Geyser 2.12.1 build 1284\r\n\r\n')
+ z.writestr('META-INF/MANIFEST.MF',f'Manifest-Version: 1.0\r\nImplementation-Version: {version}\r\nBuilt-Against: Geyser 2.13.0 build 1359\r\n\r\n')
  for base in [classes,root/'src/main/resources']:
   for p in base.rglob('*'):
    if p.is_file(): z.write(p,p.relative_to(base).as_posix())

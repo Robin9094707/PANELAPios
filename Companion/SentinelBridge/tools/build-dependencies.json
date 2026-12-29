@@ -1,8 +1,8 @@
 [
   {
-    "name": "Geyser-Spigot-2.12.1-1284.jar",
-    "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1284/downloads/spigot",
-    "sha256": "2a8af1fc256864f4d76af219366bf28efa1558cacb6bb06cf0b1639c4c3e241d"
+    "name": "Geyser-Spigot-2.13.0-1359.jar",
+    "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1359/downloads/spigot",
+    "sha256": "0303a7bbdab52ba7d8474b45aea3336119228687ef696cae9d95f397ba32695a"
   },
   {
     "name": "ecj-3.46.0.jar",

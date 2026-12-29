@@ -29,6 +29,6 @@ public final class RealApiBridgeHarness {
   var result=(Properties)collect.invoke(bridge,connection,true);
   for(var pair:Map.of("bedrockProtocolVersion","2193","joinAddress","simplexsmp.eu","joinPort","19132","memoryTier","4","maxViewDistance","76","requestedViewDistance","24","collectionSource","geyser-clientdata-jwt").entrySet()) if(!pair.getValue().equals(result.getProperty(pair.getKey()))) throw new AssertionError(pair.getKey());
   if(result.containsKey("originalString")||result.containsKey("clientJwt")||!result.containsKey("geyserVersion"))throw new AssertionError("version/token handling");
-  System.out.println("PASS: release collector runs with real Geyser 2.12.1 API and ClientData.");
+  System.out.println("PASS: release collector runs with real Geyser 2.13.0 API and ClientData.");
  }
 }

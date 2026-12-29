@@ -56,7 +56,7 @@ class Server:
         self.fail(f'"{pattern}" did not appear')
 
     def fail(self, why):
-        print('\n'.join(self.lines[-250:])); self.process.kill()
+        print('\n'.join(self.lines[-600:])); self.process.kill()
         raise SystemExit(f'FAILED {self.label}: {why}')
 
     def run(self, command, pattern, seconds=40):
@@ -126,6 +126,12 @@ if os.environ.get('KEEP_OLD_LAUNCHER') != '1':
     shutil.copy(one(fresh, 'SimplexStart.jar'), work)
 for name in ('SimplexSentinelBridge-*[0-9].jar', 'SimplexNameBridge-*[0-9].jar'):
     shutil.copy(one(fresh, name), extensions)
+# 1b. a real installation has a shared secret on both sides
+secret = 'fixture-' + 'k3Vq9' * 8
+config = work / 'plugins/SimplexAdminSuite/config.yml'
+text = re.sub(r"(shared-secret: ).*", r"\g<1>'" + secret + "'", before, count=1); config.write_text(text)
+bridge = next(extensions.glob('simplexsentinelbridge/bridge.properties'))
+bridge.write_text(re.sub(r'(?m)^shared-secret=.*', 'shared-secret=' + secret, bridge.read_text()))
 new = Server(work, 'new release'); new.wait(r'Done \(', 420); time.sleep(10)
 health = json.loads(api('/v1/health', token))
 if health.get('version') != version:
@@ -139,9 +145,10 @@ for path in ('plugin-updates', 'admin-team', 'resource-packs', 'shop', 'discord-
         new.fail(f'/v1/{path}: {error} {getattr(error, "read", lambda: b"")()[:300]}')
 new.run('sas setup', r'Setup-Link ═+'); new.run('sas updates', r'\S'); time.sleep(3)
 new.run('version', 'Paper')
+new.wait(r'SimplexSentinelBridge v[\d.]+ active', 60)
 text = '\n'.join(new.lines); new.stop()
 (work / 'smoke.log').write_text('\n'.join(['==== previous', *old.lines, '==== new', *new.lines]))
-for needed in (r'SimplexSentinelBridge v1\.7', r'NameBridge'):
+for needed in (r'SimplexSentinelBridge v1\.7.* active', r'Simplex Name Bridge [\d.]+ ready'):
     if not re.search(needed, text):
         new.fail(needed + ' not loaded')
 problems = new.errors()
