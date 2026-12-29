@@ -250,10 +250,15 @@ struct SuiteServerUpdaterSettings: View {
     @State private var upgrade = false
     @State private var experimental = false
     @State private var keep = 3
+    @State private var autoCheck = true
+    @State private var autoInstall = false
 
     var body: some View {
         NavigationStack {
             Form {
+                if policy["autoCheck"] != .null {
+                    Section { Toggle("Täglich nach neuen Builds suchen", isOn: $autoCheck); Toggle("Neue Builds vormerken", isOn: $autoInstall).disabled(!autoCheck) } footer: { Text("Lädt nur Builds deiner installierten Minecraft-Version, prüft die Prüfsumme und sichert die alte Server-JAR. Aktiv nach dem nächsten Neustart.") }
+                }
                 Section {
                     Toggle("Minecraft-Versionswechsel erlauben", isOn: $upgrade)
                 } footer: { Text("Standard aus: Es werden nur neue Builds deiner installierten Minecraft-Version angeboten.") }
@@ -266,10 +271,10 @@ struct SuiteServerUpdaterSettings: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Speichern") { Task { await save(["operation": .string("settings"), "allowMinecraftUpgrade": .bool(upgrade), "includeExperimental": .bool(experimental), "keepBackups": .number(Double(keep))]); dismiss() } }
+                    Button("Speichern") { Task { await save(["operation": .string("settings"), "allowMinecraftUpgrade": .bool(upgrade), "includeExperimental": .bool(experimental), "keepBackups": .number(Double(keep)), "autoCheck": .bool(autoCheck), "autoInstall": .bool(autoCheck && autoInstall)]); dismiss() } }
                 }
             }
-            .onAppear { upgrade = policy["allowMinecraftUpgrade"].bool; experimental = policy["includeExperimental"].bool; keep = max(1, policy["keepBackups"].int) }
+            .onAppear { autoCheck = policy["autoCheck"].bool; autoInstall = policy["autoInstall"].bool; upgrade = policy["allowMinecraftUpgrade"].bool; experimental = policy["includeExperimental"].bool; keep = max(1, policy["keepBackups"].int) }
         }
     }
 }

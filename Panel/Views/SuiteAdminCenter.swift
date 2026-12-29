@@ -88,10 +88,11 @@ struct SuiteAdminCenterView: View {
                     header(suite)
                     alerts(suite)
                     if !compactDashboard { metrics }
+                    SuiteDirectControlCard(suite: suite, restarting: dashboard["restart"]["active"].bool, openRestart: { restartSheet = true }) { await center.load(suite) }
                     if compactDashboard { tools(suite) }
                     onlinePlayers(suite)
-                    if !compactDashboard { tools(suite) }
                     bookmarksCard(suite)
+                    if !compactDashboard { tools(suite) }
                     if !compactDashboard { activity(suite) }
                 } else {
                     tools(suite)
@@ -277,6 +278,77 @@ struct SuiteMetricTile: View {
     }
 }
 
+/// 6.0.0: the most used switches of the server right on the Admin tab, plus what needs attention.
+struct SuiteDirectControlCard: View {
+    let suite: SuiteAPI
+    let restarting: Bool
+    let openRestart: () -> Void
+    let changed: () async -> Void
+    @State private var maintenance: Bool?
+    @State private var updates = 0
+    @State private var incomplete = 0
+    @State private var pending: SuiteQuickTile?
+    @State private var announcing = false
+    @State private var message = ""
+    @State private var busy = false
+    @State private var notice = ""
+    @State private var error: String?
+    private var kinds: [SuiteQuickKind] {
+        var result: [SuiteQuickKind] = []
+        if suite.can("action.server.maintenance") { result.append(maintenance == true ? .maintenanceOff : .maintenanceOn) }
+        if suite.can("action.server.chat") { result += [.chatOff, .chatOn] }
+        if suite.can("action.server.save") { result.append(.saveWorlds) }
+        return result
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack { Label("Direkt steuern", systemImage: "switch.2").font(.headline); Spacer(); if busy { ProgressView() } }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                if suite.can("action.server.restart") { button(restarting ? "Neustart läuft" : "Neustart", "arrow.clockwise.circle.fill", .red, action: openRestart) }
+                ForEach(kinds) { kind in button(kind.title, kind.symbol, ThemeRGB(kind.color).color) { pending = SuiteQuickTile(kind: kind) } }
+                if suite.can("action.server.announce") { button("Ankündigung", "megaphone.fill", .purple) { announcing = true } }
+            }
+            if updates > 0 { NavigationLink { SuiteUpdateCenterView(suite: suite) } label: { attention("\(updates) Updates verfügbar", "arrow.down.circle.fill", .blue) }.buttonStyle(.plain).accessibilityIdentifier("adminDirectUpdates") }
+            if incomplete > 0 { NavigationLink { SuiteAdminTeamView(suite: suite) } label: { attention("\(incomplete) Admins noch nicht verknüpft", "person.crop.circle.badge.exclamationmark", .orange) }.buttonStyle(.plain).accessibilityIdentifier("adminDirectTeam") }
+            if !notice.isEmpty { Label(notice, systemImage: "checkmark.circle.fill").font(.caption).foregroundStyle(.green) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).card().accessibilityIdentifier("adminDirectControls")
+        .task { await load() }
+        .confirmationDialog(pending?.confirmation ?? "", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible, presenting: pending) { tile in
+            Button(tile.title) { Task { await run(tile) } }
+        }
+        .alert("Ankündigung senden", isPresented: $announcing) {
+            TextField("Nachricht an alle Spieler", text: $message)
+            Button("Senden") { var tile = SuiteQuickTile(kind: .announce); tile.value = message; Task { await run(tile); message = "" } }
+            Button("Abbrechen", role: .cancel) { }
+        }
+        .errorAlert($error)
+    }
+    private func button(_ title: String, _ symbol: String, _ tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                SuiteRowIcon(symbol: symbol, tint: tint)
+                Text(title).font(.subheadline.weight(.medium)).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }.padding(10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).contentShape(Rectangle())
+                .panelGlass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
+        }.buttonStyle(.plain).disabled(busy)
+    }
+    private func attention(_ title: String, _ symbol: String, _ tint: Color) -> some View {
+        HStack(spacing: 10) { Image(systemName: symbol).foregroundStyle(tint); Text(title).font(.subheadline.weight(.semibold)); Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) }.contentShape(Rectangle()).padding(.vertical, 4)
+    }
+    private func load() async {
+        if suite.can("data.management"), let status = try? await suite.data("management", query: ["section": "status"]) { maintenance = status["maintenance"].bool }
+        if suite.features.contains("plugin-updates-v1"), suite.can("data.plugins"), let value = try? await suite.request("plugin-updates") { updates = SuiteCenterModel.openCount(value) }
+        if suite.features.contains("admin-team-v1"), let value = try? await suite.request("admin-team"), value["manage"].bool { incomplete = value["incomplete"].whole }
+    }
+    private func run(_ tile: SuiteQuickTile) async {
+        busy = true; defer { busy = false }
+        do { notice = try await SuiteQuickRunner.run(tile, record: suite.connection); Feedback.success(); await load(); await changed() }
+        catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } }
+    }
+}
+
 struct SuiteToolTile<Destination: View>: View {
     let title: String
     let symbol: String
@@ -295,7 +367,7 @@ struct SuiteToolTile<Destination: View>: View {
                 if badge > 0 { Text(String(badge)).font(.caption2.bold()).padding(.horizontal, 6).padding(.vertical, 2).background(.orange, in: Capsule()).foregroundStyle(.white) }
             }.padding(12).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .panelGlass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
         }.buttonStyle(.plain).accessibilityIdentifier(identifier.isEmpty ? "adminTool-" + title : identifier)
     }
 }

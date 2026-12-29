@@ -38,6 +38,11 @@ struct AppearanceSettingsView: View {
     @AppStorage("theme.cardRadius") private var radius = 24.0
     @AppStorage("theme.cardTint") private var cardTint = 0.0
     @AppStorage("theme.backgroundStrength") private var backgroundStrength = 1.0
+    @AppStorage("theme.glassClear") private var clearGlass = false
+    @AppStorage("theme.glassTintSecondary") private var tintSecondary = false
+    @AppStorage("theme.glassBorder") private var border = 0.0
+    @AppStorage("theme.glassInteractive") private var reacts = false
+    @AppStorage("theme.backgroundStyle") private var backgroundStyle = "glow"
     @AppStorage("theme.launchAnimation") private var launchAnimation = true
     @AppStorage("theme.compactServerCards") private var compactServerCards = true
     @AppStorage("widgets.compactMetrics") private var compactMetrics = false
@@ -78,6 +83,57 @@ struct AppearanceSettingsView: View {
         else { restore(saved) }
         activeSync = record.id
     }
+    struct Palette { let name: String; let first: String; let second: String }
+    static let palettes = [
+        Palette(name: "Simplex", first: "008F83", second: "7046BA"), Palette(name: "Ozean", first: "0067C5", second: "00838F"),
+        Palette(name: "Abendrot", first: "BE3C16", second: "A62E70"), Palette(name: "Wald", first: "327345", second: "867016"),
+        Palette(name: "Amethyst", first: "7B3CC6", second: "B12862"), Palette(name: "Mitternacht", first: "4F46E5", second: "0E7490"),
+        Palette(name: "Kirsche", first: "BE185D", second: "B45309"), Palette(name: "Graphit", first: "475569", second: "0F766E"),
+        Palette(name: "Lava", first: "DC2626", second: "D97706"), Palette(name: "Polarlicht", first: "059669", second: "2563EB"),
+        Palette(name: "Gold", first: "B7791F", second: "7C2D12"), Palette(name: "Lavendel", first: "8B5CF6", second: "DB2777")
+    ]
+    private func paletteTile(_ palette: Palette) -> some View {
+        let active = primary == palette.first && secondary == palette.second
+        let colors = [ThemeRGB(palette.first).color, ThemeRGB(palette.second).color]
+        return Button { withAnimation(.snappy) { primary = palette.first; secondary = palette.second } } label: {
+            VStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)).frame(height: 44)
+                    .overlay { if active { Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.white) } }
+                Text(palette.name).font(.caption).foregroundStyle(.primary).lineLimit(1)
+            }
+        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+    }
+    private var material: Binding<String> {
+        Binding(get: { liquidGlass ? (clearGlass ? "clear" : "regular") : "matte" }, set: { value in liquidGlass = value != "matte"; clearGlass = value == "clear" })
+    }
+    private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack { Text(title); Spacer(); Text(text).foregroundStyle(.secondary).monospacedDigit() }
+            Slider(value: value, in: range, step: step).accessibilityLabel(title)
+        }
+    }
+    private var preview: some View {
+        Section {
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    Image(systemName: "server.rack").foregroundStyle(Color.panelAccent)
+                    VStack(alignment: .leading) { Text("Vorschau").font(.headline); Text("So sehen deine Karten aus").font(.caption).foregroundStyle(.secondary) }
+                    Spacer(); Text("20.0").font(.title3.bold()).foregroundStyle(Color.panelSecondary)
+                }.card()
+                HStack(spacing: 10) {
+                    SuiteGlassTileLabel(title: "Spieler", detail: "12 online", symbol: "person.2.fill", tint: .panelAccent)
+                    SuiteGlassTileLabel(title: "Konsole", detail: "Live", symbol: "terminal.fill", tint: .panelSecondary)
+                }
+            }.padding(14).background { PanelBackground().clipShape(RoundedRectangle(cornerRadius: 20)) }
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+        }
+    }
+    private func reset() {
+        withAnimation(.snappy) {
+            primary = "008F83"; secondary = "7046BA"; liquidGlass = true; clearGlass = false; tintSecondary = false; border = 0; reacts = false
+            radius = 24; cardTint = 0; backgroundStrength = 1; backgroundStyle = "glow"; compact = false
+        }
+    }
     var body: some View {
         Form {
             if !connections.values.isEmpty {
@@ -90,40 +146,35 @@ struct AppearanceSettingsView: View {
                         Text("Lokal gespeichert. Synchronisierung: " + error).font(.caption).foregroundStyle(.secondary)
                         Button("Erneut synchronisieren") { Task { await synchronizeStyle() } }
                     }
-                } footer: { Text("Farben, Dichte, Karten und Diagramme werden mit dem ausgewählten Suite-Konto synchronisiert.") }
+                } footer: { Text("Farben, Dichte, Karten und Diagramme werden mit dem ausgewählten Suite-Konto synchronisiert. Glasart, Rand und Hintergrundstil bleiben auf diesem Gerät.") }
             }
+            preview
             Section("Farbwelten") {
-                ForEach(["Simplex", "Ozean", "Sonnenuntergang", "Wald", "Amethyst", "Mitternacht", "Kirschblüte", "Graphit"], id: \.self) { name in
-                    Button(name) {
-                        let palettes = ["Simplex": ["008F83", "7046BA"], "Ozean": ["0067C5", "00838F"], "Sonnenuntergang": ["BE3C16", "A62E70"], "Wald": ["327345", "867016"], "Amethyst": ["7B3CC6", "B12862"], "Mitternacht": ["4F46E5", "0E7490"], "Kirschblüte": ["BE185D", "B45309"], "Graphit": ["475569", "0F766E"]]
-                        if let colors = palettes[name] { primary = colors[0]; secondary = colors[1] }
-                    }.foregroundStyle(Color.panelAccent)
-                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 10)], spacing: 10) {
+                    ForEach(Self.palettes, id: \.name) { palette in paletteTile(palette) }
+                }.padding(.vertical, 4)
+                ColorPicker("Hauptfarbe", selection: binding($primary), supportsOpacity: false)
+                ColorPicker("Zweitfarbe", selection: binding($secondary), supportsOpacity: false)
             }
             Section {
-                Toggle("Startanimation", isOn: $launchAnimation)
+                Picker("Material", selection: material) { Text("Klar").tag("clear"); Text("Standard").tag("regular"); Text("Matt").tag("matte") }.pickerStyle(.segmented)
+                slider("Farbtönung", value: $cardTint, in: 0...0.3, step: 0.025, text: "\(Int((cardTint / 0.3 * 100).rounded())) %")
+                Toggle("Mit Zweitfarbe tönen", isOn: $tintSecondary)
+                slider("Rand", value: $border, in: 0...0.6, step: 0.05, text: "\(Int((border * 100).rounded())) %")
+                slider("Eckenradius", value: $radius, in: 8...36, step: 2, text: String(Int(radius)))
+                Toggle("Auf Berührung reagieren", isOn: $reacts).disabled(!liquidGlass)
+            } header: { Text("Liquid Glass") } footer: { Text("Gilt für alle Karten und Kacheln. „Matt“ ist ruhiger und braucht weniger Akku.") }
+            Section("Hintergrund") {
+                Picker("Stil", selection: $backgroundStyle) { Text("Leuchten").tag("glow"); Text("Verlauf").tag("gradient"); Text("Schlicht").tag("plain") }.pickerStyle(.segmented)
+                if backgroundStyle != "plain" { slider("Stärke", value: $backgroundStrength, in: 0...2, step: 0.1, text: "\(Int((backgroundStrength * 100).rounded())) %") }
+            }
+            Section("Dichte & Diagramme") {
+                Toggle("Kompakte Karten", isOn: $compact)
                 Toggle("Kompakte Serverkarten", isOn: $compactServerCards)
                 Toggle("Kompakte Messwerte", isOn: $compactMetrics)
                 Picker("Diagrammstil", selection: $chartStyle) { Text("Fläche").tag("area"); Text("Linie").tag("line"); Text("Balken").tag("bars") }
-            } header: { Text("Simplex Panel 4") } footer: { Text("Kompakt zeigt dieselben Infos mit weniger Platz. Die Startanimation entfällt automatisch bei „Bewegung reduzieren“.") }
-            Section("Karten & Hintergrund") {
-                Toggle("Kompakte Karten", isOn: $compact)
-                Toggle("Liquid-Glass-Karten", isOn: $liquidGlass)
-                LabeledContent("Eckenradius", value: String(Int(radius)))
-                Slider(value: $radius, in: 8...36, step: 2).accessibilityLabel("Eckenradius")
-                Text("Farbtönung der Karten").font(.subheadline)
-                Slider(value: $cardTint, in: 0...0.3, step: 0.025).accessibilityLabel("Kartentönung")
-                Text("Hintergrundfarben").font(.subheadline)
-                Slider(value: $backgroundStrength, in: 0...2, step: 0.1).accessibilityLabel("Hintergrundstärke")
-                Label("So sehen deine Karten aus", systemImage: "square.stack.3d.up").frame(maxWidth: .infinity).card()
             }
-            Section("Farben") {
-                ColorPicker("Primärfarbe", selection: binding($primary), supportsOpacity: false)
-                ColorPicker("Sekundärfarbe", selection: binding($secondary), supportsOpacity: false)
-                Text("Text bleibt automatisch hell oder dunkel. Akzentfarben werden für ausreichenden Kontrast angepasst; Warnungen und Status behalten ihre eindeutigen Farben.").font(.footnote).foregroundStyle(.secondary)
-                HStack { Label("Primär", systemImage: "server.rack").foregroundStyle(Color.panelAccent); Spacer(); Label("Sekundär", systemImage: "sparkles").foregroundStyle(Color.panelSecondary) }.padding(.vertical)
-                Button("Simplex-Farben zurücksetzen") { primary = "008F83"; secondary = "7046BA" }
-            }
+            Section { Button("Aussehen zurücksetzen", systemImage: "arrow.counterclockwise") { reset() } } footer: { Text("Akzentfarben werden automatisch an ausreichenden Kontrast angepasst.") }
             Section("App-Icon") {
                 ForEach(PanelIcon.allCases) { candidate in
                     Button { changing = true; UIApplication.shared.setAlternateIconName(candidate == .simplex ? nil : candidate.rawValue) { failure in Task { @MainActor in changing = false; if let failure { error = failure.localizedDescription } else { icon = candidate.rawValue } } } } label: {
@@ -131,7 +182,7 @@ struct AppearanceSettingsView: View {
                     }.disabled(changing || !UIApplication.shared.supportsAlternateIcons)
                 }
             }
-        }.panelScreen().navigationTitle("Farben & App-Icon").errorAlert($error)
+        }.panelScreen().navigationTitle("Aussehen").navigationBarTitleDisplayMode(.inline).errorAlert($error)
             .task(id: appearanceAccount) { await synchronizeStyle() }
             .onChange(of: style) { _, new in
                 guard let id = activeSync, syncConnection?.id == id else { return }

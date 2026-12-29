@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 final class UpdateLogic {
     enum Step { NONE, PATCH, MINOR, MAJOR }
     private static final Pattern NUMBERS = Pattern.compile("[0-9]+(?:\\.[0-9]+)*");
-    private static final Pattern PRE = Pattern.compile("(?i)(?:^|[^a-z])(alpha|beta|snapshot|pre|rc|dev|a(?=\\d)|b(?=\\d))(?:[^a-z]*)([0-9]*)");
+    private static final Pattern PRE = Pattern.compile("(?i)(?:^|[^a-z])(alpha|beta|snapshot|pre|rc|dev|a(?=\\d)|b(?=\\d))[^a-z0-9]*([0-9]*)");
     private static final Pattern SECURITY = Pattern.compile("(?i)\\b(security|vulnerab\\w*|exploit\\w*|cve-\\d+|sicherheit\\w*|dupe|duplication|duplizier\\w*|rce|backdoor|token leak|data loss|datenverlust)\\b");
     private static final Pattern STABILITY = Pattern.compile("(?i)\\b(crash\\w*|absturz\\w*|abstürz\\w*|memory leak|deadlock|corrupt\\w*|critical|kritisch\\w*|hotfix)\\b");
     private UpdateLogic() { }

@@ -29,8 +29,9 @@ enum SuiteDemo {
             return .object(["serverId": .string("synthetic-suite"), "places": .array([]), "texts": .array([]), "log": .array([]), "canPost": .bool(false), "canManage": .bool(false)])
         }
         if let value = operations[path] { return value }
+        if let value = SuiteCenterDemo.responses[path] { return value }
         switch path {
-        case "health": return .object(["apiVersion": .number(1), "serverId": .string("synthetic-suite"), "version": .string("9.3.0"), "features": .array([.string("overview"),.string("admin-roles-v3"),.string("public-chat-v1"),.string("restart-v1"),.string("admin-dashboard-v1"),.string("players-filters-v3"),.string("profile-v3")]), "scope": .string("full")])
+        case "health": return .object(["apiVersion": .number(1), "serverId": .string("synthetic-suite"), "version": .string("11.0.0"), "features": .array(SuiteCenterDemo.features.map(JSON.string) + [.string("overview"),.string("admin-roles-v3"),.string("public-chat-v1"),.string("restart-v1"),.string("admin-dashboard-v1"),.string("players-filters-v3"),.string("profile-v3")]), "scope": .string("full")])
         case "data/operations": return .object(["active":.bool(false),"remaining":.number(0)])
         case "data/admin-dashboard": return adminDashboard
         case "data/chat": return .object(["items":.array([]),"cursor":.string("0")])

@@ -15,6 +15,7 @@ struct SuiteToolDirectoryView: View {
     @AppStorage("suite.tools.favorites.v1") private var favorites = SuiteToolPins.defaults
     @State private var groupFilter = ""
     @State private var editingPins = false
+    @AppStorage("suite.admin.collapsed.v1") private var collapsed = ""
     var selectedQuery: String { (embedded ? query : search).trimmingCharacters(in: .whitespacesAndNewlines) }
     var tools: [SuiteTool] {
         SuiteTool.allCases.filter { $0 != .overview && allowed($0) && $0.matches(selectedQuery)
@@ -48,10 +49,14 @@ struct SuiteToolDirectoryView: View {
             if selectedQuery.isEmpty {
                 if embedded {
                     toolGroup("Angeheftet", tools: favoriteTools, pinned: true)
+                    // 6.0.0: every tool is one tap away; groups can be folded and stay that way.
+                    ForEach(groups, id: \.self) { group in
+                        toolGroup(group, tools: tools.filter { $0.group == group && !favoriteTools.contains($0) }, foldable: true)
+                    }
                     NavigationLink {
                         SuiteToolDirectoryView(suite: suite, actions: actions, panel: panel, server: server, live: live, badges: badges)
                     } label: {
-                        Label("Alle Admin-Werkzeuge", systemImage: "square.grid.2x2.fill")
+                        Label("Anheften, sortieren & Kurzbefehle", systemImage: "pin.fill")
                             .frame(maxWidth: .infinity, alignment: .leading).card()
                     }.buttonStyle(.plain).accessibilityIdentifier("suiteAllTools")
                     SuiteBriefingCard(suite: suite)
@@ -123,16 +128,15 @@ struct SuiteToolDirectoryView: View {
         }
         if tools.isEmpty && matches.isEmpty { ContentUnavailableView.search(text: selectedQuery) }
     }
-    @ViewBuilder func toolGroup(_ title: String, tools: [SuiteTool], pinned: Bool = false) -> some View {
+    @ViewBuilder func toolGroup(_ title: String, tools: [SuiteTool], pinned: Bool = false, foldable: Bool = false) -> some View {
         if !tools.isEmpty {
+            let folded = foldable && isFolded(title)
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Circle().fill(pinned ? Color.orange : (tools.first?.tint ?? .panelAccent)).frame(width: 8, height: 8)
-                    Text(title).font(.headline)
-                    Spacer()
-                    Text("\(tools.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                }.accessibilityElement(children: .combine)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
+                if foldable {
+                    Button { withAnimation(.snappy) { fold(title) } } label: { groupHeader(title, tools: tools, pinned: pinned, folded: folded, foldable: true) }
+                        .buttonStyle(.plain).accessibilityIdentifier("suiteGroup-" + title).accessibilityValue(folded ? "Zugeklappt" : "Aufgeklappt")
+                } else { groupHeader(title, tools: tools, pinned: pinned, folded: false, foldable: false) }
+                if !folded { LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
                     ForEach(tools) { tool in
                         if editingPins { pinTile(tool, pinned: pinned) } else {
                         SuiteToolTile(title: tool.title, symbol: tool.symbol, tint: tool.tint, badge: badges[tool] ?? 0, identifier: "suiteTool-" + tool.id) {
@@ -143,9 +147,24 @@ struct SuiteToolDirectoryView: View {
                         }
                         }
                     }
-                }
+                } }
             }.frame(maxWidth: .infinity, alignment: .leading).card()
         }
+    }
+    private func groupHeader(_ title: String, tools: [SuiteTool], pinned: Bool, folded: Bool, foldable: Bool) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(pinned ? Color.orange : (tools.first?.tint ?? .panelAccent)).frame(width: 8, height: 8)
+            Text(title).font(.headline)
+            Spacer()
+            Text("\(tools.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            if foldable { Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(.secondary).rotationEffect(.degrees(folded ? -90 : 0)) }
+        }.contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+    private func isFolded(_ group: String) -> Bool { collapsed.components(separatedBy: "|").contains(group) }
+    private func fold(_ group: String) {
+        var list = collapsed.components(separatedBy: "|").filter { !$0.isEmpty }
+        if let index = list.firstIndex(of: group) { list.remove(at: index) } else { list.append(group) }
+        collapsed = list.joined(separator: "|")
     }
     func toggle(_ tool: SuiteTool) { withAnimation(.snappy) { favorites = SuiteToolPins.toggle(favorites, tool.rawValue) } }
     /// 5.21.0: edit mode tile – tap pins or unpins, arrows reorder the pinned row.
@@ -216,6 +235,11 @@ struct SuiteToolDestination: View {
             case .worldViewer: SuiteWorldViewerView(suite: suite)
             case .joinShield: SuiteJoinShieldView(suite: suite)
             case .clientGuard: SuiteClientGuardView(suite: suite)
+            case .pluginUpdates: SuiteUpdateCenterView(suite: suite)
+            case .adminTeam: SuiteAdminTeamView(suite: suite)
+            case .resourcePacks: SuiteResourcePacksView(suite: suite)
+            case .shop: SuiteShopView(suite: suite)
+            case .discordBot: SuiteDiscordBotView(suite: suite)
             case .liveMode: SuiteLiveModeView(suite: suite)
             case .commandVisibility: SuiteCommandVisibilityView(suite: suite)
             case .website: SuiteWebsiteView(suite: suite)

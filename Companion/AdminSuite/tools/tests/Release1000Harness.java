@@ -98,7 +98,7 @@ public final class Release1000Harness {
     static HttpResponse<String> send(HttpRequest.Builder b) throws Exception { return client.send(b.timeout(java.time.Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString()); }
     static HttpRequest.Builder req(String path) { return HttpRequest.newBuilder(base.resolve(path)); }
     static HttpResponse<String> app(String path, String token, Object body) throws Exception {
-        var b = req(path).header("X-Simplex-Device", "model=iPhone18%2C1;os=iOS%2026.1;app=4.3.0");
+        var b = req(path).header("X-Simplex-Device", "model=iPhone18%2C1;os=iOS%2026.1;app=6.0.0");
         if (token != null) b.header("Authorization", "Bearer " + token);
         if (body != null) b.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json(body)));
         return send(b);

@@ -191,7 +191,7 @@ public final class Release980Harness {
     static HttpResponse<String> send(HttpRequest.Builder b) throws Exception { return client.send(b.timeout(java.time.Duration.ofSeconds(30)).build(), HttpResponse.BodyHandlers.ofString()); }
     static HttpRequest.Builder req(String path) { return HttpRequest.newBuilder(base.resolve(path)); }
     static HttpResponse<String> app(String path, String token, Object body) throws Exception {
-        var b = req(path).header("X-Simplex-Device", "model=iPhone18%2C1;os=iOS%2026.1;app=4.1.0");
+        var b = req(path).header("X-Simplex-Device", "model=iPhone18%2C1;os=iOS%2026.1;app=6.0.0");
         if (token != null) b.header("Authorization", "Bearer " + token);
         if (body != null) b.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json(body)));
         return send(b);
@@ -249,6 +249,12 @@ public final class Release980Harness {
             var config = obj(send(req("/v1/web/config")).body());
             check(Boolean.FALSE.equals(config.get("passkeys")) && !String.valueOf(config.get("version")).isBlank(), "public web config without domain");
 
+            // 11.0.0: an app older than the minimum is asked to update; health stays reachable so it can say so.
+            var gate = api.security.issue("Altes iPhone", "full"); String old = "model=iPhone18%2C1;os=iOS%2026.1;app=5.31.0";
+            var refused = send(req("/v1/data/overview").header("X-Simplex-Device", old).header("Authorization", "Bearer " + gate.token()));
+            check(refused.statusCode() == 426 && refused.body().contains("6.0.0"), "old app must update");
+            check(send(req("/v1/health").header("X-Simplex-Device", old).header("Authorization", "Bearer " + gate.token())).statusCode() == 200, "health answers old apps");
+
             // Migration of the classic main key into the main admin account.
             var full = api.security.issue("Robin iPhone", "full"); var read = api.security.issue("Leser", "read");
             var health = obj(app("/v1/health", full.token(), null).body());
@@ -264,7 +270,7 @@ public final class Release980Harness {
             check(account.get("kind").equals("user") && Boolean.TRUE.equals(account.get("owner")) && Boolean.TRUE.equals(account.get("manager")), "account reports main admin");
             var sessions = obj(app("/v1/sessions", ownerToken, null).body());
             var mine = ((List<Map<String, Object>>) sessions.get("items")).get(0);
-            check("iPhone 17 Pro".equals(mine.get("model")) && "4.1.0".equals(mine.get("app")) && "127.0.0.1".equals(mine.get("ip")) && Boolean.TRUE.equals(mine.get("current")), "app device details recorded");
+            check("iPhone 17 Pro".equals(mine.get("model")) && "6.0.0".equals(mine.get("app")) && "127.0.0.1".equals(mine.get("ip")) && Boolean.TRUE.equals(mine.get("current")), "app device details recorded");
             check(((List<?>) sessions.get("keys")).size() == 2, "main admin sees API keys as devices");
 
             // 2FA via API, then two-step login.

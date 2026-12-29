@@ -179,6 +179,13 @@ enum SuiteDevice {
             if [.serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot, .secureConnectionFailed, .cancelled].contains(error.code) { throw PanelError(message: "HTTPS-Verbindung konnte nicht bestätigt werden. In „Suite verbinden“ auf „Prüfen & sicher speichern“ tippen – die App prüft die Adresse und zeigt ein neues Zertifikat zum Bestätigen.") }
             throw error
         }
+        // 6.0.0: the server requires a newer app. The update screen opens, every other request keeps its normal error.
+        if let http = response as? HTTPURLResponse, http.statusCode == 426 {
+            let reply = (try? JSONDecoder().decode(JSON.self, from: data)) ?? .null
+            let message = reply["error"].string.isEmpty ? reply["message"].string : reply["error"].string
+            AppUpdateCenter.shared.require(message)
+            throw PanelError(message: message.isEmpty ? "Die Admin Suite verlangt eine neuere App-Version." : message)
+        }
         // 5.11.0: a gateway error comes from a proxy in front of the Suite, never from the Suite itself.
         if let http = response as? HTTPURLResponse, [502, 504, 521, 522, 523].contains(http.statusCode) { throw PanelError(message: "Der Proxy vor der Admin Suite erreicht sie nicht (Fehler \(http.statusCode)). Läuft die App-API? /sas app status zeigt Port und Adresse; das Ziel im Proxy muss https://<Server-IP>:<API-Port> sein.") }
         try PanelAPI.validate(data, response: response)

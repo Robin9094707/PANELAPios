@@ -17,6 +17,7 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
     case website
     case antiSpam
     case clientGuard
+    case pluginUpdates, adminTeam, resourcePacks, shop, discordBot
     var id: String { rawValue }
     var title: String { metadata.0 }
     var symbol: String { metadata.1 }
@@ -98,6 +99,11 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .website: return ("Website", "globe", "Kommunikation & Studio", "data.website", "website-v1")
         case .antiSpam: return ("Anti-Spam & Link-Filter", "text.badge.xmark", "Moderation & PowerBot", "data.anti-spam", "anti-spam-v2")
         case .clientGuard: return ("Client-Schutz & Vanilla-Pflicht", "checkmark.shield.fill", "Moderation & PowerBot", "data.client-guard", "client-guard-v1")
+        case .pluginUpdates: return ("Update-Zentrale", "arrow.down.circle.fill", "Server & Diagnose", "data.plugins", "plugin-updates-v1")
+        case .adminTeam: return ("Admin-Team", "person.3.fill", "Spieler & Rechte", "", "admin-team-v1")
+        case .resourcePacks: return ("Ressourcenpakete", "photo.stack.fill", "Kommunikation & Studio", "data.resource-packs", "resource-packs-v1")
+        case .shop: return ("Shop", "cart.fill", "Kommunikation & Studio", "data.community-tools", "shop-admin-v2")
+        case .discordBot: return ("Discord-Bot", "bubble.left.and.bubble.right.fill", "Kommunikation & Studio", "data.discord-channels", "discord-bot-admin-v1")
         }
     }
     func matches(_ query: String) -> Bool {
@@ -119,6 +125,11 @@ enum SuiteTool: String, CaseIterable, Identifiable, Codable {
         case .website: extra = " Webseite Homepage Domain simplexsmp.eu Port Seiten Reiter News Banner Ankündigung Galerie Geschichte Regeln HTML Bilder Vorschau veröffentlichen"
         case .antiSpam: extra = " Spam Link Links Werbung Domain IP Regex Muster Filter Chat bereinigen Zalgo Unicode Lookalike Discord Einladung Servername"
         case .clientGuard: extra = " Meteor Wurst Hack Cheat Client Mods Fabric Forge Vanilla Pflicht nur Vanilla Brand Kanal Voice Chat Fingerabdruck Schild Probe Keybind Mod-Erkennung Baritone Freecam"
+        case .pluginUpdates: extra = " Plugin Plugins Update aktualisieren Modrinth Hangar Spigot GitHub Geyser Bibliotheken veraltet Version"
+        case .adminTeam: extra = " Admins Rollen Discord Minecraft Panel verknüpfen Setup-Link hinzufügen Operator"
+        case .resourcePacks: extra = " Resource Pack Texturen Texturepack Bedrock Java Geyser mcpack zip hochladen"
+        case .shop: extra = " Artikel Angebot Preise Points Kauf Erstattung Items verkaufen Bestand"
+        case .discordBot: extra = " Discord Token Kanäle Befehle Meldungen Protokoll verbinden"
         case .commandVisibility: extra = " Tab Vervollständigung WorldEdit verstecken ausblenden LuckPerms Befehle sichtbar"
         case .banCenter: extra = " Bann Banns gesperrt entsperren aufheben Alt-Konto Alts IP LiteBans Migration Sperren Hauptbann"
         case .homes: extra = " SimplexHomes Koordinaten Favoriten Limit"
@@ -141,6 +152,9 @@ enum SuiteToolCatalog {
         case .lagMap, .spark, .crashes, .console: return features.contains("diagnostics-v1")   // inside Diagnose
         case .bans, .ultrabans: return features.contains("ban-center-v1")                      // inside the Bann-Zentrale (5.27.0: Ultrabanns too)
         case .statistics: return !live                                                         // identical to Serverbetrieb without live data
+        case .team: return features.contains("admin-team-v1")                                  // 6.0.0: inside Admin-Team
+        case .discord: return features.contains("discord-bot-admin-v1")                        // 6.0.0: inside Discord-Bot
+        case .dependencies: return features.contains("plugin-updates-v1")                      // 6.0.0: replaced by the Update-Zentrale
         default: return false
         }
     }

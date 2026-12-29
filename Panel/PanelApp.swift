@@ -11,6 +11,7 @@ import SwiftUI
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage(WhatsNew.lastSeenKey) private var whatsNewSeen = ""
     @State private var whatsNew: WhatsNewRelease?
+    @ObservedObject private var updates = AppUpdateCenter.shared
     @AppStorage("theme.launchAnimation") private var launchAnimation = true
     @State private var launching = !ProcessInfo.processInfo.arguments.contains("--demo")
     @StateObject private var adPosts = AdPostInbox.shared
@@ -26,7 +27,10 @@ import SwiftUI
                 .onChange(of: store.servers) { _, servers in if scenePhase == .active { ServerActivityManager.shared.resume(api: store.api, servers: servers) } }
                 .errorAlert($store.error)
                 .sheet(item: $whatsNew, onDismiss: { whatsNewSeen = WhatsNew.current }) { WhatsNewView(release: $0).presentationDetents([.large]) }
-                .task(id: store.locked) { presentWhatsNewIfNeeded() }
+                .task(id: store.locked) { presentWhatsNewIfNeeded(); await updates.checkIfDue() }
+                .fullScreenCover(isPresented: Binding(get: { updates.required != nil && !store.locked }, set: { if !$0 { updates.required = nil } })) {
+                    NavigationStack { AppUpdateView(forced: true) }.tint(Color.panelAccent)
+                }
                 .privacySensitive()
                 .onOpenURL { url in if SuiteNavigationInbox.shared.open(url) { return }; if adPosts.open(url) { return }; _ = SuiteSetupInbox.shared.open(url) }
                 .onChange(of: suiteNavigation.request?.id) { _, id in if id != nil { whatsNew = nil; adPosts.prompt = nil } }

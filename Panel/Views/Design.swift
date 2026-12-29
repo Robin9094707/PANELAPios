@@ -9,13 +9,19 @@ struct PanelBackground: View {
     @AppStorage("theme.primary") private var themePrimary = "008F83"
     @AppStorage("theme.secondary") private var themeSecondary = "7046BA"
     @AppStorage("theme.backgroundStrength") private var strength = 1.0
+    @AppStorage("theme.backgroundStyle") private var style = "glow"
+    private var gradient: LinearGradient {
+        let first = ThemeRGB(themePrimary).color.opacity(min(1, 0.22 * strength)), second = ThemeRGB(themeSecondary).color.opacity(min(1, 0.18 * strength))
+        return LinearGradient(colors: [first, second], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
     var body: some View {
         ZStack {
             (scheme == .dark ? Color(red: 0.025, green: 0.05, blue: 0.085) : Color(red: 0.94, green: 0.97, blue: 0.97))
-            GeometryReader { geo in
+            if style == "gradient" { gradient }
+            if style == "glow" { GeometryReader { geo in
                 Circle().fill(ThemeRGB(themePrimary).color.opacity((scheme == .dark ? 0.18 : 0.10) * strength)).frame(width: geo.size.width * 1.2).blur(radius: 95).offset(x: geo.size.width * 0.25, y: -180)
                 Circle().fill(ThemeRGB(themeSecondary).color.opacity(0.12 * strength)).frame(width: geo.size.width).blur(radius: 110).offset(x: -geo.size.width * 0.6, y: geo.size.height * 0.6)
-            }.accessibilityHidden(true)
+            }.accessibilityHidden(true) }
         }.ignoresSafeArea()
     }
 }
@@ -159,24 +165,43 @@ struct JSONDetails: View {
 }
 func pathJoin(_ root: String, _ name: String) -> String { (root == "/" ? "" : root) + "/" + name }
 
+/// 6.0.0: every card and tile goes through this one material, so the glass settings apply everywhere at once.
+struct PanelGlass<S: InsettableShape>: ViewModifier {
+    let shape: S
+    var interactive = false
+    /// 5.16.0: Liquid Glass by default; the classic material stays available in Darstellung.
+    @AppStorage("theme.liquidGlass") private var liquidGlass = true
+    @AppStorage("theme.glassClear") private var clear = false
+    @AppStorage("theme.cardTint") private var tint = 0.0
+    @AppStorage("theme.glassTintSecondary") private var secondaryTint = false
+    @AppStorage("theme.glassBorder") private var border = 0.0
+    @AppStorage("theme.glassInteractive") private var reacts = false
+    private var color: Color { secondaryTint ? .panelSecondary : .panelAccent }
+    private var glass: Glass {
+        let base: Glass = clear ? .clear : .regular
+        let tinted = tint > 0 ? base.tint(color.opacity(tint)) : base
+        return interactive || reacts ? tinted.interactive() : tinted
+    }
+    @ViewBuilder func body(content: Content) -> some View {
+        if liquidGlass {
+            content.glassEffect(glass, in: shape)
+                .overlay { shape.strokeBorder(color.opacity(border)).allowsHitTesting(false) }
+        } else {
+            content.background(.regularMaterial, in: shape)
+                .background(color.opacity(tint), in: shape)
+                .overlay { shape.strokeBorder(color.opacity(max(border, tint > 0 ? 0.18 : 0.06))).allowsHitTesting(false) }
+        }
+    }
+}
+extension View {
+    func panelGlass<S: InsettableShape>(_ shape: S, interactive: Bool = false) -> some View { modifier(PanelGlass(shape: shape, interactive: interactive)) }
+}
+
 struct PanelCardStyle: ViewModifier {
     @AppStorage("theme.compactCards") private var compact = false
     @AppStorage("theme.cardRadius") private var radius = 24.0
-    @AppStorage("theme.cardTint") private var tint = 0.0
-    /// 5.16.0: cards use iOS 26 Liquid Glass by default; the classic material stays available in Darstellung.
-    @AppStorage("theme.liquidGlass") private var liquidGlass = true
-    @ViewBuilder func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius)
-        if liquidGlass {
-            content.padding(compact ? 12 : 18)
-                .background(Color.panelAccent.opacity(tint), in: shape)
-                .glassEffect(.regular, in: shape)
-        } else {
-            content.padding(compact ? 12 : 18)
-                .background(.regularMaterial, in: shape)
-                .background(Color.panelAccent.opacity(tint), in: shape)
-                .overlay { shape.strokeBorder(Color.panelAccent.opacity(tint > 0 ? 0.18 : 0.06)) }
-        }
+    func body(content: Content) -> some View {
+        content.padding(compact ? 12 : 18).panelGlass(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
@@ -186,6 +211,7 @@ struct SuiteGlassTileLabel: View {
     let detail: String
     let symbol: String
     var tint: Color = .panelAccent
+    @AppStorage("theme.cardRadius") private var radius = 24.0
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: symbol)
@@ -199,8 +225,8 @@ struct SuiteGlassTileLabel: View {
         }
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
         .padding(12)
-        .contentShape(RoundedRectangle(cornerRadius: 18))
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 18))
+        .contentShape(RoundedRectangle(cornerRadius: radius * 0.75))
+        .panelGlass(RoundedRectangle(cornerRadius: radius * 0.75, style: .continuous), interactive: true)
         .accessibilityElement(children: .combine)
     }
 }

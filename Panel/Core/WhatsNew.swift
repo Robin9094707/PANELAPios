@@ -18,6 +18,16 @@ struct WhatsNewRelease: Identifiable, Equatable {
 enum WhatsNew {
     static let lastSeenKey = "whatsNew.lastSeenVersion"
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "6.0.0", title: "Alles an seinem Platz", summary: "Der Admin-Tab zeigt jetzt alle Werkzeuge direkt. Plugins, Team, Pakete, Shop und Bot haben eigene Seiten. Braucht Admin Suite 11.0.0.", items: [
+            .init(symbol: "arrow.down.circle.fill", title: "Update-Zentrale", detail: "Findet neue Versionen deiner Plugins auf Modrinth, Hangar, SpigotMC, GitHub und GeyserMC. Vormerken, neu starten, fertig."),
+            .init(symbol: "person.3.fill", title: "Admin-Team", detail: "Minecraft, Discord und Panel-Konto jeder Person auf einen Blick. Fehlendes kannst du selbst verknüpfen."),
+            .init(symbol: "switch.2", title: "Direkt steuern", detail: "Neustart, Wartung, Chat und Ankündigung liegen oben im Admin-Tab. Die Werkzeuggruppen darunter lassen sich einklappen."),
+            .init(symbol: "paintpalette.fill", title: "Liquid Glass nach Wunsch", detail: "Glasart, Tönung, Rand, Ecken und Hintergrund mit Vorschau unter Einstellungen → Farben, Liquid Glass & Icon."),
+            .init(symbol: "photo.stack.fill", title: "Ressourcenpakete", detail: "Java- und Bedrock-Pakete hochladen, Dateien bearbeiten und sofort verteilen."),
+            .init(symbol: "cart.fill", title: "Shop", detail: "Artikel mit Item-Bildern anlegen, sortieren und bearbeiten. Offene Käufe klärst du am selben Ort."),
+            .init(symbol: "bubble.left.and.text.bubble.right.fill", title: "Staff-Chat", detail: "Antworten, reagieren, bearbeiten, löschen und anheften, gemeinsam mit Discord."),
+            .init(symbol: "square.and.arrow.down.fill", title: "App-Updates", detail: "Neue Versionen erscheinen in der App und lassen sich mit Feather, SideStore oder AltStore installieren.")
+        ]),
         WhatsNewRelease(version: "5.31.0", title: "Passwörter im Team", summary: "Unter Admin-Zugänge kannst du das Passwort direkt beim verwalteten Konto ersetzen.", items: [
             .init(symbol: "key.fill", title: "Setzen oder generieren", detail: "Bestätige die Änderung mit deinem eigenen Panel-Passwort. Ein generiertes Passwort wird nur einmal angezeigt."),
             .init(symbol: "person.badge.key.fill", title: "Gezielte Freigaben", detail: "Der Hauptadmin entscheidet für jedes Konto getrennt über Panel und Minecraft. Bestehende Passwörter bleiben geschützt.")

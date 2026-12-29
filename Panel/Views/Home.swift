@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var iconRevision = 0
     @State private var quickHub = false
     @State private var redeemSetup = false
+    @State private var updateSheet = false
     @ObservedObject private var setupInbox = SuiteSetupInbox.shared
     @ObservedObject private var layouts = DashboardLayouts.shared
     var layoutKey: String { "home:" + (store.api?.base.absoluteString ?? "none") + "|" + (store.demo ? "demo" : store.selected?.uuidString ?? "none") }
@@ -37,6 +38,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if searchQuery.isEmpty {
+                        AppUpdateBanner { updateSheet = true }
                         SuiteHomeBriefing()
                         SuiteServerShortcuts(query: "")
                         SuiteHomeEvents(refresh: iconRevision)
@@ -84,6 +86,7 @@ struct HomeView: View {
                 .sheet(isPresented: $directSuite) { SuiteDirectLoginView() }
                 .sheet(isPresented: $settings) { SettingsView() }
                 .sheet(isPresented: $transfers) { TransfersView() }
+                .sheet(isPresented: $updateSheet) { NavigationStack { AppUpdateView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fertig") { updateSheet = false } } } } }
                 .sheet(isPresented: $widgets) { NavigationStack { WidgetSettingsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { widgets = false } } } } }
                 .sheet(isPresented: $suiteEvents) { NavigationStack { SuiteEventInboxView() } }
                 .sheet(isPresented: $suiteTickets) { NavigationStack { SuiteEventInboxView(tickets: true) } }
@@ -128,7 +131,7 @@ struct HomeView: View {
         suiteRequest = nil
         add = false; directSuite = false; settings = false; transfers = false; widgets = false
         suiteEvents = false; suiteTickets = false; adHub = false; editLayout = false
-        quickHub = false; redeemSetup = false; shortcutHelp = false; shortcutSettings = false; setupInbox.link = nil
+        quickHub = false; redeemSetup = false; updateSheet = false; shortcutHelp = false; shortcutSettings = false; setupInbox.link = nil
         do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
         guard suiteNavigation.request?.id == request.id else { return }
         suiteRequest = request
@@ -243,7 +246,7 @@ struct HomeView: View {
     }
     func quickTileLabel(_ title: String, _ symbol: String, _ tint: Color) -> some View {
         VStack(spacing: 6) { Image(systemName: symbol).font(.title3).foregroundStyle(tint); Text(title).font(.caption.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8) }
-            .frame(maxWidth: .infinity, minHeight: 64).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(tint.opacity(0.18)) }
+            .frame(maxWidth: .infinity, minHeight: 64).panelGlass(RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
     }
     func quickTile(_ title: String, _ symbol: String, _ tint: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) { quickTileLabel(title, symbol, tint) }.buttonStyle(.plain)
@@ -357,40 +360,4 @@ struct AddPanelView: View {
         }
     }
     func connect() { busy = true; Task { do { if provider == .amp { try await store.addAMP(name: name, address: url, username: username, password: key, otp: otp) } else { try await store.add(name: name, address: url, key: key) }; key = ""; otp = ""; dismiss() } catch { self.error = error.localizedDescription }; busy = false } }
-}
-struct SettingsView: View {
-    @EnvironmentObject private var store: AppStore
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage("appearance") private var appearance = "system"
-    @AppStorage("syntaxColors") private var syntaxColors = true
-    @AppStorage("haptics") private var haptics = true
-    @AppStorage("suite.playerHeads") private var playerHeads = true
-    @State private var remove: PanelProfile?
-    @State private var redeemSetup = false
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Darstellung") { NavigationLink("Farben & App-Icon") { AppearanceSettingsView() }; Picker("Design", selection: $appearance) { Text("System").tag("system"); Text("Dunkel").tag("dark"); Text("Hell").tag("light") } }
-                Section("Editor & Bedienung") { Toggle("Syntaxfarben im Texteditor", isOn: $syntaxColors); Toggle("Haptisches Feedback", isOn: $haptics) }
-                Section("Widgets & Übertragungen") { NavigationLink("Server-Widgets einrichten") { WidgetSettingsView() }; TransferLink() }
-                Section("Sicherheit") { Toggle("App mit Face ID / Gerätecode sperren", isOn: $store.biometricLock) }
-                Section { Button { redeemSetup = true } label: { Label("Setup-Link einlösen", systemImage: "link.badge.plus") } } header: { Text("Admin-Suite-Zugang") } footer: { Text("Einen einmaligen Link vom Hauptadmin einfügen – Adresse, Zertifikat und Anmeldung werden automatisch übernommen.") }
-                Section { Toggle("Spielerköpfe anzeigen", isOn: $playerHeads) } header: { Text("Admin Suite") } footer: { Text("Lädt öffentliche Avatare von Java-Spielern über mc-heads.net. Bedrock-Spieler zeigen weiterhin ihr Plattformsymbol.") }
-                Section("Gespeicherte Panels") {
-                    ForEach(store.profiles) { p in HStack { VStack(alignment: .leading) { Text(p.name); Text(p.provider.title + " · " + p.url).font(.caption).foregroundStyle(.secondary) }; Spacer(); Button("Entfernen", systemImage: "trash", role: .destructive) { remove = p }.labelStyle(.iconOnly) } }
-                    if store.profiles.isEmpty { Text("Noch kein Panel gespeichert").foregroundStyle(.secondary) }
-                }
-                if let api = store.api { Section("Account") { NavigationLink(api.amp == nil ? "Account & Sicherheit" : "AMP-Zugang") { if api.amp != nil { AMPAccountView(api: api) } else { AccountView(api: api) } } } }
-                Section {
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
-                    if let release = WhatsNew.release(for: WhatsNew.current) { NavigationLink { WhatsNewView(release: release, embedded: true) } label: { Label("Was ist neu", systemImage: "sparkles") }.accessibilityIdentifier("settingsWhatsNew") }
-                    Text("Unabhängiger Client für Pterodactyl und CubeCoders AMP. Funktionen und Limits richten sich nach deinem Hoster und deinen Panel-Berechtigungen.").font(.footnote).foregroundStyle(.secondary)
-                }
-            }.panelScreen().navigationTitle("Einstellungen").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
-                .sheet(isPresented: $redeemSetup) { SuiteSetupRedeemView().environmentObject(store) }
-                .confirmationDialog("Gespeicherten Zugang entfernen?", isPresented: Binding(get: { remove != nil }, set: { if !$0 { remove = nil } }), titleVisibility: .visible) {
-                    Button("Zugang entfernen", role: .destructive) { if let p = remove { store.remove(p) }; remove = nil }
-                } message: { Text("Der lokale API-Schlüssel wird gelöscht. Dein Server bleibt bestehen.") }
-        }
-    }
 }

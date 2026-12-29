@@ -22,7 +22,7 @@ struct SuiteCommunityToolsView: View {
                 if overview["economy"].bool {
                     playerTools
                     pendingDeliveries
-                    shop
+                    if !suite.features.contains("shop-admin-v2") { shop }
                 } else {
                     Section { Label("Punkte, Shop und Quick Delivery sind auf diesem Server nicht verfügbar.", systemImage: "info.circle") }
                 }

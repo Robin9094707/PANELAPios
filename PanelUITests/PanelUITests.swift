@@ -348,6 +348,30 @@ final class PanelUITests: XCTestCase {
         app.buttons["reset-dashboard"].tap(); app.alerts.buttons["confirm-reset-dashboard"].firstMatch.tap()
         app.buttons["finish-dashboard"].tap()
     }
+    /// 6.0.0: every new page opens from the Admin tab without the extra directory step.
+    func test600AdminTabPagesAndSettings() throws {
+        executionTimeAllowance = 420
+        let settings = app.buttons["Einstellungen"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 15)); settings.tap()
+        XCTAssertTrue(app.buttons["Farben, Liquid Glass & Icon"].firstMatch.waitForExistence(timeout: 10)); capture("60-Einstellungen")
+        app.buttons["Farben, Liquid Glass & Icon"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Vorschau"].waitForExistence(timeout: 10)); capture("61-Aussehen")
+        app.navigationBars.buttons.element(boundBy: 0).tap(); app.buttons["Fertig"].firstMatch.tap()
+        let server = app.buttons["server-simplex1"]
+        XCTAssertTrue(server.waitForExistence(timeout: 15)); server.tap()
+        XCTAssertTrue(app.buttons["openAdminCenter"].waitForExistence(timeout: 10)); selectTab("Admin")
+        XCTAssertTrue(app.staticTexts["adminCenterTitle"].waitForExistence(timeout: 10)); capture("62-Admin-Tab")
+        for (tool, title) in [("adminTeam", "Admin-Team"), ("staffChat", "Staff-Chat"), ("resourcePacks", "Ressourcenpakete"), ("shop", "Shop"), ("discordBot", "Discord-Bot"), ("pluginUpdates", "Update-Zentrale")] {
+            let tile = app.buttons["suiteTool-" + tool].firstMatch
+            for _ in 0..<14 { if tile.exists && tile.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(tile.waitForExistence(timeout: 5), tool); tile.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), title)
+            capture("63-" + title)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.navigationBars[title].waitForNonExistence(timeout: 5))
+            for _ in 0..<14 { if app.staticTexts["adminCenterTitle"].exists && app.staticTexts["adminCenterTitle"].isHittable { break }; app.swipeDown() }
+        }
+    }
     func testAdminCenterPlayerManagementAndWhatsNew() throws {
         executionTimeAllowance = 300
         app.terminate(); app.launchArguments.append("--whats-new"); app.launch()
