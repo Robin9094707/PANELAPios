@@ -88,6 +88,7 @@ final class RestartBar {
             german = Bukkit.createBossBar("", color(seconds), style);
             english = Bukkit.createBossBar("", color(seconds), style);
         }
+        if (german == null || english == null) return; // a missing bar must never stop the restart itself
         double value = progress(seconds, total);
         german.setTitle(title(true, seconds, pick(true, de, en))); english.setTitle(title(false, seconds, pick(false, de, en)));
         for (BossBar bar : new BossBar[]{german, english}) { bar.setColor(color(seconds)); bar.setProgress(value); }
@@ -100,7 +101,9 @@ final class RestartBar {
     }
 
     void clear() {
-        if (german != null) { german.removeAll(); english.removeAll(); german = null; english = null; }
+        if (german != null) german.removeAll();
+        if (english != null) english.removeAll();
+        german = null; english = null;
         total = 1;
     }
 
