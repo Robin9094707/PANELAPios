@@ -330,6 +330,9 @@ struct SuiteAdHubView: View {
     @State private var newText = false
     @State private var early: AdHubItem?
     @State private var filter = "all"
+    /// 6.0.0: one topic at a time instead of one very long list. Searching still looks everywhere.
+    @State private var area = "places"
+    private func shows(_ id: String) -> Bool { area == id || !search.trimmingCharacters(in: .whitespaces).isEmpty }
     private var canManage: Bool { data["canManage"].bool }
     private var canPost: Bool { data["canPost"].bool }
     private var places: [JSON] { data["places"].array.filter { (filter == "all" || $0["platform"].string == filter) && SuiteSearch.matches(search, in: $0["name"].string + " " + $0["platform"].string + " " + $0["link"].string + " " + $0["note"].string) } }
@@ -340,11 +343,14 @@ struct SuiteAdHubView: View {
                 migrationSection
                 SuiteAdHubStats(data: data)
                 if !canPost { Section { Label("Nur ansehen – zum Werben ist manage- oder full-Zugriff nötig.", systemImage: "lock.fill").foregroundStyle(.secondary) } }
-                filterSection
-                placeSections
-                textsSection
-                SuiteAdHubSettingsSection(data: data, disabled: !canManage) { patch in Task { await run(patch) } }
-                logSection
+                Section {
+                    Picker("Bereich", selection: $area) { Text("Orte").tag("places"); Text("Texte").tag("texts"); Text("Verlauf").tag("log"); Text("Optionen").tag("settings") }
+                        .pickerStyle(.segmented).accessibilityIdentifier("adHubArea")
+                }
+                if shows("places") { nextSection; filterSection; placeSections }
+                if shows("texts") { textsSection }
+                if shows("log") { logSection }
+                if area == "settings" { SuiteAdHubSettingsSection(data: data, disabled: !canManage) { patch in Task { await run(patch) } } }
                 Section { Text("Es wird nie automatisch gepostet. Halte dich an die Regeln der Server und Gruppen – zu häufiges Posten kann zum Ausschluss führen.").font(.footnote).foregroundStyle(.secondary) }
             }
         }
@@ -374,6 +380,21 @@ struct SuiteAdHubView: View {
                 if migration["accounts"].int > 0 { Text("Der gespeicherte Discord-Token wurde gelöscht. Ändere am besten das Passwort des Zweitaccounts – dann ist er auch bei Discord ungültig.").font(.footnote) }
                 Button("Verstanden") { Task { await run(["operation": .string("migration.ack")]) } }
             }
+        }
+    }
+    /// The place that is due the longest, one tap away.
+    @ViewBuilder private var nextSection: some View {
+        let next = places.filter { $0["state"].string == "due" }.min { $0["dueAt"].double < $1["dueAt"].double }
+        if let next, canPost, search.isEmpty {
+            Section {
+                Button { Task { await post(next, force: false) } } label: {
+                    HStack(spacing: 12) {
+                        SuiteRowIcon(symbol: "megaphone.fill", tint: .orange)
+                        VStack(alignment: .leading, spacing: 2) { Text("Jetzt werben").font(.caption).foregroundStyle(.secondary); Text(next["name"].string).font(.headline).foregroundStyle(.primary) }
+                        Spacer(); if posting { ProgressView() } else { Image(systemName: "arrow.up.forward.app.fill").foregroundStyle(Color.panelAccent) }
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(posting).accessibilityIdentifier("adHubNext")
+            } footer: { Text("Kopiert den Text und öffnet den Ort.") }
         }
     }
     @ViewBuilder private var filterSection: some View {

@@ -238,6 +238,9 @@ struct SuiteLuckPermsView: View {
     @State private var lookup = ""
     @State private var newGroup = ""
     @State private var askGroup = false
+    @State private var askTrack = false
+    @State private var newTrack = ""
+    @State private var search = ""
     init(suite: SuiteAPI) { self.suite = suite; _runner = StateObject(wrappedValue: SuiteConfirmRunner(suite)) }
     var canEdit: Bool { suite.scope == "full" && suite.can("action.luckperms.edit") }
     var body: some View {
@@ -263,6 +266,12 @@ struct SuiteLuckPermsView: View {
             Button("Abbrechen", role: .cancel) { newGroup = "" }
             Button("Weiter") { let name = newGroup.lowercased(); newGroup = ""; Task { await runner.ask("luckperms.edit", ["operation": .string("group-create"), "group": .string(name)], title: "Gruppe anlegen?") } }
         }
+        .alert("Neue Beförderungsleiter", isPresented: $askTrack) {
+            TextField("name (a–z, 0–9, _ -)", text: $newTrack).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Abbrechen", role: .cancel) { newTrack = "" }
+            Button("Weiter") { let name = newTrack.lowercased(); newTrack = ""; Task { await runner.ask("luckperms.edit", ["operation": .string("track-create"), "track": .string(name)], title: "Leiter anlegen?") } }
+        }
+        .searchable(text: $search, prompt: "Gruppe suchen")
         .suiteConfirm(runner) { await load() }
     }
     private var playerSection: some View {
@@ -274,7 +283,7 @@ struct SuiteLuckPermsView: View {
     private var groupSection: some View {
         Section("Gruppen") {
             if data == .null { ProgressView() }
-            ForEach(data["groups"].array, id: \.["name"].string) { group in
+            ForEach(data["groups"].array.filter { search.isEmpty || SuiteSearch.matches(search, in: $0["name"].string + " " + $0["displayName"].string) }, id: \.["name"].string) { group in
                 NavigationLink { SuiteLuckPermsGroupView(suite: suite, name: group["name"].string) } label: { SuiteLuckPermsGroupRow(group: group) }
             }
         }
@@ -290,14 +299,19 @@ struct SuiteLuckPermsView: View {
             }
         }
     }
+    private var modern: Bool { suite.features.contains("luckperms-v3") }
     @ViewBuilder private var trackSection: some View {
-        if !data["tracks"].array.isEmpty {
-            Section("Tracks") {
+        if !data["tracks"].array.isEmpty || (modern && data["installed"].bool) {
+            Section {
                 ForEach(data["tracks"].array, id: \.["name"].string) { track in
-                    VStack(alignment: .leading, spacing: 2) { Text(track["name"].string).font(.subheadline.bold()); Text(track["groups"].array.map(\.string).joined(separator: " → ")).font(.caption).foregroundStyle(.secondary) }
+                    if modern { NavigationLink { SuiteLuckPermsTrackView(suite: suite, name: track["name"].string) } label: { trackLabel(track) } } else { trackLabel(track) }
                 }
-            }
+                if modern { Button("Neue Leiter", systemImage: "plus") { askTrack = true }.disabled(!canEdit) }
+            } header: { Text("Beförderungsleitern") } footer: { Text("Eine Leiter legt fest, in welcher Reihenfolge du Spieler beförderst.") }
         }
+    }
+    private func trackLabel(_ track: JSON) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text(track["name"].string).font(.subheadline.bold()); Text(track["groups"].array.map(\.string).joined(separator: " → ")).font(.caption).foregroundStyle(.secondary) }
     }
     func load() async { do { data = try await suite.data("luckperms") } catch { if !RequestFailure.isCancellation(error) { runner.error = error.localizedDescription } } }
 }
@@ -367,6 +381,12 @@ struct SuiteLuckPermsGroupView: View {
             Section("Recht hinzufügen") { SuitePermissionSuggestForm(disabled: !canEdit || runner.busy, known: known) { node, deny, duration, context in ask(["operation": .string(duration.isEmpty ? "group-permission-set" : "group-permission-temp"), "node": .string(node), "value": .string(deny ? "false" : "true"), "duration": .string(duration), "context": .string(context)], "Recht „" + node + "“ setzen?") } }
             nodeSection
             memberSection
+            if suite.features.contains("luckperms-v3") {
+                Section {
+                    Button("Gruppe kopieren", systemImage: "plus.square.on.square") { value = name + "-kopie"; edit = "Name der Kopie" }.disabled(!canEdit)
+                    if name != "default" { Button("Gruppe umbenennen", systemImage: "pencil") { value = name; edit = "Neuer Gruppenname" }.disabled(!canEdit) }
+                }
+            }
             if name != "default" { Section { Button("Gruppe löschen", systemImage: "trash", role: .destructive) { ask(["operation": .string("group-delete")], "Gruppe „" + name + "“ löschen?") }.disabled(!canEdit) } }
         }
         .panelScreen().navigationTitle(group["displayName"].string.isEmpty ? name : group["displayName"].string).task { await load() }.refreshable { await load() }
@@ -443,6 +463,8 @@ struct SuiteLuckPermsGroupView: View {
         let field = edit ?? ""; edit = nil
         switch field {
         case "Gewicht": ask(["operation": .string("group-weight"), "value": .string(value.trimmingCharacters(in: .whitespaces))], "Gewicht ändern?")
+        case "Name der Kopie": ask(["operation": .string("group-clone"), "value": .string(value.trimmingCharacters(in: .whitespaces).lowercased())], "Gruppe kopieren?")
+        case "Neuer Gruppenname": ask(["operation": .string("group-rename"), "value": .string(value.trimmingCharacters(in: .whitespaces).lowercased())], "Gruppe umbenennen?")
         case "Präfix": ask(["operation": .string("group-prefix"), "value": .string(value), "priority": .string(String(max(1, group["weight"].int)))], value.isEmpty ? "Präfix entfernen?" : "Präfix setzen?")
         default: ask(["operation": .string("group-displayname"), "value": .string(value.trimmingCharacters(in: .whitespaces))], "Anzeigename ändern?")
         }
@@ -483,6 +505,7 @@ struct SuiteLuckPermsPlayerView: View {
                 if suite.features.contains("access-locks-v1") { NavigationLink { SuiteAccessLockPlayerView(suite: suite, player: user["uuid"].string.isEmpty ? player : user["uuid"].string) } label: { Label("Rechte & Sperren", systemImage: "lock.shield.fill") }.disabled(!suite.can("data.access-locks")) }
                 if suite.features.contains("command-rights-v1") { NavigationLink { SuiteCommandPlayerView(suite: suite, player: user["uuid"].string.isEmpty ? player : user["uuid"].string) } label: { Label("Befehle erlauben & sperren", systemImage: "terminal.fill") }.disabled(!suite.can("data.commands")) }
             } header: { Text(who) } footer: { Text("Ein eigenes Präfix überschreibt das Gruppenpräfix nur für diesen Spieler; leer speichern = wieder das Gruppenpräfix.") }
+            if suite.features.contains("luckperms-v3") { SuitePermissionReason(suite: suite, player: player, who: who) }
             groupSection
             addGroupSection
             trackSection
@@ -637,4 +660,70 @@ struct SuiteLandsView: View {
         Task { await runner.ask("lands.access", ["player": member["uuid"], "node": .string(node), "operation": .string(on ? "grant" : "revoke")], title: title) }
     }
     func load() async { do { data = try await suite.data("lands") } catch { if !RequestFailure.isCancellation(error) { runner.error = error.localizedDescription } } }
+}
+
+/// 6.0.0: why a player may or may not do something – with every own and inherited entry.
+struct SuitePermissionReason: View {
+    let suite: SuiteAPI
+    let player: String
+    let who: String
+    @State private var node = ""
+    @State private var result: JSON = .null
+    @State private var busy = false
+    @State private var error = ""
+    var body: some View {
+        Section {
+            HStack {
+                TextField("Recht, z. B. essentials.fly", text: $node).textInputAutocapitalization(.never).autocorrectionDisabled().onSubmit { Task { await check() } }
+                if busy { ProgressView() } else { Button("Prüfen") { Task { await check() } }.buttonStyle(.borderless).disabled(node.trimmingCharacters(in: .whitespaces).isEmpty) }
+            }
+            if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.red) }
+            if result != .null {
+                let allowed = result["allowed"].bool
+                Label(allowed ? "Erlaubt" : result["state"].string == "FALSE" ? "Verweigert" : "Nicht gesetzt", systemImage: allowed ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(allowed ? .green : .red)
+                ForEach(Array(result["sources"].array.enumerated()), id: \.offset) { _, row in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row["key"].string).font(.subheadline.monospaced())
+                        Text((row["group"].string.isEmpty ? "Direkt beim Spieler" : "Gruppe " + row["group"].string) + (row["value"].bool ? " · erlaubt" : " · verweigert") + (row["context"].string.isEmpty ? "" : " · " + row["context"].string)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if result["sources"].array.isEmpty { Text("Kein passender Eintrag. Das Plugin entscheidet über seinen Standard.").font(.caption).foregroundStyle(.secondary) }
+            }
+        } header: { Text("Warum darf \(who) das?") }
+    }
+    private func check() async {
+        busy = true; defer { busy = false }
+        do { result = try await suite.data("luckperms", query: ["player": player, "check": node.trimmingCharacters(in: .whitespaces)]); error = "" }
+        catch { if !RequestFailure.isCancellation(error) { self.error = error.localizedDescription } }
+    }
+}
+
+struct SuiteLuckPermsTrackView: View {
+    let suite: SuiteAPI
+    let name: String
+    @StateObject private var runner: SuiteConfirmRunner
+    @State private var data: JSON = .null
+    init(suite: SuiteAPI, name: String) { self.suite = suite; self.name = name; _runner = StateObject(wrappedValue: SuiteConfirmRunner(suite)) }
+    private var canEdit: Bool { suite.scope == "full" && suite.can("action.luckperms.edit") }
+    private var steps: [String] { data["tracks"].array.first { $0["name"].string == name }?["groups"].strings ?? [] }
+    private var free: [String] { data["groups"].array.map { $0["name"].string }.filter { !steps.contains($0) } }
+    var body: some View {
+        List {
+            Section {
+                ForEach(Array(steps.enumerated()), id: \.element) { index, group in
+                    HStack { Text("\(index + 1)").font(.headline.monospacedDigit()).foregroundStyle(Color.panelAccent).frame(width: 28); Text(group) }
+                        .swipeActions { Button("Entfernen") { ask("track-remove", group, "„" + group + "“ aus der Leiter entfernen?") }.tint(.red).disabled(!canEdit) }
+                }
+                if steps.isEmpty && data != .null { Text("Noch keine Gruppen").foregroundStyle(.secondary) }
+                Menu { ForEach(free, id: \.self) { group in Button(group) { ask("track-append", group, "„" + group + "“ anhängen?") } } } label: { Label("Gruppe anhängen", systemImage: "plus") }.disabled(!canEdit || free.isEmpty)
+            } footer: { Text("Von oben nach unten wird befördert. Zum Entfernen nach links wischen.") }
+            Section { Button("Leiter löschen", systemImage: "trash", role: .destructive) { ask("track-delete", "", "Leiter „" + name + "“ löschen?") }.disabled(!canEdit) }
+        }
+        .panelScreen().navigationTitle(name).navigationBarTitleDisplayMode(.inline).task { await load() }.refreshable { await load() }
+        .suiteConfirm(runner) { await load() }
+    }
+    private func ask(_ operation: String, _ group: String, _ title: String) {
+        Task { await runner.ask("luckperms.edit", ["operation": .string(operation), "track": .string(name), "group": .string(group)], title: title) }
+    }
+    private func load() async { do { data = try await suite.data("luckperms") } catch { if !RequestFailure.isCancellation(error) { runner.error = error.localizedDescription } } }
 }

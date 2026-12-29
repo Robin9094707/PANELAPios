@@ -160,6 +160,36 @@ final class LuckPermsAdmin {
         return out;
     }
 
+    /** 11.0.0: does a stored entry decide about this permission? Exact entries beat wildcards, longer wildcards beat shorter ones. */
+    static int specificity(String key, String node) {
+        String k = key.toLowerCase(Locale.ROOT), n = node.toLowerCase(Locale.ROOT);
+        if (k.equals(n)) return Integer.MAX_VALUE;
+        if (k.equals("*")) return 1;
+        return k.endsWith(".*") && n.startsWith(k.substring(0, k.length() - 1)) ? k.length() : 0;
+    }
+    /** 11.0.0: "Why may this player do that?" – effective answer plus every own and inherited entry that matches. */
+    Map<String, Object> explain(UUID uuid, String raw) throws Exception {
+        String node = check(raw == null ? "" : raw.trim(), NODE, "Recht ungültig");
+        Object api = api(), users = call(api, "getUserManager"), groups = call(api, "getGroupManager"), user = call(users, "getUser", uuid);
+        if (user == null) user = ((Future<?>) call(users, "loadUser", uuid)).get(8, TimeUnit.SECONDS);
+        List<Map<String, Object>> sources = new ArrayList<>(); Deque<String> open = new ArrayDeque<>(); Set<String> seen = new HashSet<>();
+        collect(sources, open, "", nodes((Collection<?>) call(user, "getNodes")), node);
+        String primary = String.valueOf(optional(user, "getPrimaryGroup")); if (primary.matches(GROUP)) open.add(primary);
+        while (!open.isEmpty() && seen.size() < 200) {
+            String name = open.poll(); if (!seen.add(name)) continue;
+            Object group = call(groups, "getGroup", name); if (group != null) collect(sources, open, name, nodes((Collection<?>) call(group, "getNodes")), node);
+        }
+        Object data = call(call(user, "getCachedData"), "getPermissionData"); String state = String.valueOf(call(data, "checkPermission", node));
+        return SimplexAdminSuite.appMap("node", node, "allowed", state.equals("TRUE"), "state", state, "sources", sources);
+    }
+    private static void collect(List<Map<String, Object>> sources, Deque<String> open, String group, List<Map<String, Object>> nodes, String node) {
+        for (Map<String, Object> n : nodes) {
+            String key = String.valueOf(n.get("key"));
+            if (key.startsWith("group.")) { if (Boolean.TRUE.equals(n.get("value"))) open.add(key.substring(6)); }
+            else if (specificity(key, node) > 0 && sources.size() < 60) sources.add(SimplexAdminSuite.appMap("group", group, "key", key, "value", n.get("value"), "context", n.get("context"), "expiry", n.get("expiry")));
+        }
+    }
+
     private List<Map<String, Object>> nodes(Collection<?> nodes) throws Exception {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Object node : nodes) {
@@ -227,6 +257,14 @@ final class LuckPermsAdmin {
             case "user-suffix" -> { check(player, PLAYER, "Spieler ungültig"); yield affix.isBlank() ? "lp user " + player + " meta removesuffix " + priority(values) : "lp user " + player + " meta setsuffix " + priority(values) + " \"" + affix(affix) + "\""; }
             case "user-promote" -> "lp user " + check(player, PLAYER, "Spieler ungültig") + " promote " + check(track, GROUP, "Track ungültig");
             case "user-demote" -> "lp user " + check(player, PLAYER, "Spieler ungültig") + " demote " + check(track, GROUP, "Track ungültig");
+            // 11.0.0: copy and rename groups, build promotion tracks.
+            case "group-clone" -> "lp group " + check(group, GROUP, "Gruppe ungültig") + " clone " + check(value.toLowerCase(Locale.ROOT), GROUP, "Neuer Name: a–z, 0–9, _ oder -");
+            case "group-rename" -> { check(group, GROUP, "Gruppe ungültig"); if (group.equals("default")) throw new IllegalArgumentException("Die Gruppe default kann nicht umbenannt werden."); yield "lp group " + group + " rename " + check(value.toLowerCase(Locale.ROOT), GROUP, "Neuer Name: a–z, 0–9, _ oder -"); }
+            case "track-create" -> "lp createtrack " + check(track, GROUP, "Track-Name: a–z, 0–9, _ oder -");
+            case "track-delete" -> "lp deletetrack " + check(track, GROUP, "Track ungültig");
+            case "track-append" -> "lp track " + check(track, GROUP, "Track ungültig") + " append " + check(group, GROUP, "Gruppe ungültig");
+            case "track-remove" -> "lp track " + check(track, GROUP, "Track ungültig") + " remove " + check(group, GROUP, "Gruppe ungültig");
+            case "track-insert" -> "lp track " + check(track, GROUP, "Track ungültig") + " insert " + check(group, GROUP, "Gruppe ungültig") + " " + check(value, "[1-9][0-9]?", "Position: 1–99");
             case "sync" -> "lp sync";
             default -> throw new IllegalArgumentException("Unbekannte LuckPerms-Aktion");
         };

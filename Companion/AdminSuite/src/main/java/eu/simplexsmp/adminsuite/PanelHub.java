@@ -60,7 +60,7 @@ final class PanelHub {
                     String group = query.getOrDefault("group", ""), player = query.getOrDefault("player", "");
                     Object result;
                     if (!group.isBlank()) result = luckPerms.group(group);
-                    else if (!player.isBlank()) { UUID uuid = api.onMain(rev, () -> luckPerms.resolve(player)); result = luckPerms.user(uuid.toString()); }
+                    else if (!player.isBlank()) { UUID uuid = api.onMain(rev, () -> luckPerms.resolve(player)); result = query.getOrDefault("check", "").isBlank() ? luckPerms.user(uuid.toString()) : luckPerms.explain(uuid, query.get("check")); }
                     else {
                         Map<String, Object> overview = new LinkedHashMap<>(luckPerms.overview());
                         List<Map<String, Object>> staff = new ArrayList<>();

@@ -27,6 +27,12 @@ final class Release1370Harness {
         // Sources: only the known hosts over HTTPS are ever downloaded from.
         assert "modrinth".equals(PluginSources.parseLink("https://modrinth.com/plugin/viaversion")[0]) && "github".equals(PluginSources.parseLink("https://github.com/owner/repo/releases")[0]);
         for (String bad : List.of("http://modrinth.com/a", "https://modrinth.com.evil.example/a", "https://user@modrinth.com/a", "https://modrinth.com:8443/a")) assert !PluginSources.allowedHost(java.net.URI.create(bad)) : bad;
+        // LuckPerms: copy, rename, tracks and the reason behind a permission.
+        assert LuckPermsAdmin.command(Map.of("operation", "group-clone", "group", "mod", "value", "SeniorMod")).equals("lp group mod clone seniormod");
+        assert LuckPermsAdmin.command(Map.of("operation", "track-insert", "track", "team", "group", "mod", "value", "2")).equals("lp track team insert mod 2");
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("operation", "group-rename", "group", "default", "value", "x"), Map.of("operation", "group-clone", "group", "mod", "value", "a b"), Map.of("operation", "track-append", "track", "team;stop", "group", "mod"))) fails(() -> LuckPermsAdmin.command(bad), String.valueOf(bad));
+        assert LuckPermsAdmin.specificity("essentials.fly", "Essentials.Fly") > LuckPermsAdmin.specificity("essentials.*", "essentials.fly") && LuckPermsAdmin.specificity("essentials.*", "essentials.fly") > LuckPermsAdmin.specificity("*", "essentials.fly");
+        assert LuckPermsAdmin.specificity("essentials.*", "essentialsx.fly") == 0 && LuckPermsAdmin.specificity("essentials.fl", "essentials.fly") == 0;
         // Restart notice
         assert RestartBar.time(300).equals("5:00") && RestartBar.time(3661).equals("1:01:01") && RestartBar.span(true, 60).equals("einer Minute") && RestartBar.span(false, 120).equals("2 minutes");
         assert RestartBar.title(true, 30, "Update").contains("Serverneustart") && RestartBar.title(false, 30, "").contains("restart") && RestartBar.progress(300, 1800) == 1 && RestartBar.progress(0, 60) == 0;

@@ -250,10 +250,10 @@ public final class Release980Harness {
             check(Boolean.FALSE.equals(config.get("passkeys")) && !String.valueOf(config.get("version")).isBlank(), "public web config without domain");
 
             // 11.0.0: an app older than the minimum is asked to update; health stays reachable so it can say so.
-            var gate = api.security.issue("Altes iPhone", "full"); String old = "model=iPhone18%2C1;os=iOS%2026.1;app=5.31.0";
-            var refused = send(req("/v1/data/overview").header("X-Simplex-Device", old).header("Authorization", "Bearer " + gate.token()));
+            var gate = api.security.issue("Altes iPhone", "full"); String oldApp = "model=iPhone18%2C1;os=iOS%2026.1;app=5.31.0";
+            var refused = send(req("/v1/data/overview").header("X-Simplex-Device", oldApp).header("Authorization", "Bearer " + gate.token()));
             check(refused.statusCode() == 426 && refused.body().contains("6.0.0"), "old app must update");
-            check(send(req("/v1/health").header("X-Simplex-Device", old).header("Authorization", "Bearer " + gate.token())).statusCode() == 200, "health answers old apps");
+            check(send(req("/v1/health").header("X-Simplex-Device", oldApp).header("Authorization", "Bearer " + gate.token())).statusCode() == 200, "health answers old apps");
 
             // Migration of the classic main key into the main admin account.
             var full = api.security.issue("Robin iPhone", "full"); var read = api.security.issue("Leser", "read");

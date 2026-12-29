@@ -453,7 +453,13 @@
           await lp({ operation: "group-template", template: t.id, group: n.trim().toLowerCase() }, "Vorlage „" + t.title + "“ anwenden?");
         } }));
     }))) : null;
-    var tracks = (d.tracks || []).length ? S.card("Tracks (Beförderungsleitern)", { icon: "activity" }, h("div", { class: "stack" }, d.tracks.map(function (t) { return h("div", { class: "row wrap" }, h("b", { text: t.name }), h("span", { class: "muted small", text: t.groups.join(" → ") })); }))) : null;
+    var canLp = S.can("action.luckperms.edit"), v3 = S.has("luckperms-v3");
+    var tracks = (d.tracks || []).length || v3 ? S.card("Beförderungsleitern", { icon: "activity", actions: v3 ? S.btn("Neu", { size: "sm", icon: "plus", disabled: !canLp, onClick: async function () { var n = await S.prompt("Neue Leiter", "Name (a–z, 0–9, _ oder -)", "", "Anlegen"); if (n) await lp({ operation: "track-create", track: n.trim().toLowerCase() }, "Leiter „" + n + "“ anlegen?"); } }) : null }, h("div", { class: "stack" }, (d.tracks || []).map(function (t) {
+      var pick = h("select", { class: "input" }, h("option", { value: "", text: "Gruppe anhängen …" }), d.groups.filter(function (g) { return t.groups.indexOf(g.name) < 0; }).map(function (g) { return h("option", { value: g.name, text: g.displayName || g.name }); }));
+      pick.addEventListener("change", function () { if (pick.value) lp({ operation: "track-append", track: t.name, group: pick.value }, "„" + pick.value + "“ an „" + t.name + "“ anhängen?"); });
+      return h("div", { class: "stack" }, h("div", { class: "row wrap" }, h("b", { class: "grow", text: t.name }), v3 ? S.btn("", { size: "sm icon", icon: "trash", title: "Leiter löschen", disabled: !canLp, onClick: function () { return lp({ operation: "track-delete", track: t.name }, "Leiter „" + t.name + "“ löschen?", true); } }) : null),
+        h("div", { class: "row wrap" }, t.groups.map(function (g) { return h("span", { class: "chip" }, g, v3 ? h("button", { type: "button", title: "Entfernen", disabled: !canLp, onClick: function () { lp({ operation: "track-remove", track: t.name, group: g }, "„" + g + "“ aus der Leiter entfernen?"); } }, icon("x")) : null); })), v3 && canLp ? pick : null);
+    }))) : null;
     S.mount(h("div", { class: "stack" }, S.card("Spieler verwalten", { icon: "user" }, lookup), h("div", { class: "grid two" }, groups, h("div", { class: "stack" }, team, tracks)), templates,
       h("div", {}, S.btn("LuckPerms synchronisieren", { size: "sm", icon: "refresh", disabled: !S.can("action.luckperms.edit"), onClick: function () { return lp({ operation: "sync" }, "LuckPerms-Daten neu laden?"); } }))));
   };
@@ -470,6 +476,8 @@
         S.btn("Präfix", { size: "sm", icon: "edit", disabled: !S.can("action.luckperms.edit"), onClick: async function () { var v = S.affixDialog ? await S.affixDialog("Präfix von " + (g.displayName || g.name), { value: g.prefix, other: g.suffix, label: "Präfix (leer = entfernen)" }) : await S.prompt("Präfix (leer = entfernen)", "z. B. &c[Admin] ", g.prefix, "Speichern"); if (v !== null) await lp({ operation: "group-prefix", group: g.name, value: v, priority: String(Math.max(1, g.weight || 100)) }); } }),
         S.btn("Suffix", { size: "sm", icon: "edit", disabled: !S.can("action.luckperms.edit"), onClick: async function () { var v = S.affixDialog ? await S.affixDialog("Suffix von " + (g.displayName || g.name), { value: g.suffix, other: g.prefix, kind: "suffix", label: "Suffix (leer = entfernen)", placeholder: "z. B.  &7✦" }) : await S.prompt("Suffix (leer = entfernen)", "z. B. &7 ✦", g.suffix, "Speichern"); if (v !== null) await lp({ operation: "group-suffix", group: g.name, value: v, priority: String(Math.max(1, g.weight || 100)) }); } }),
         S.btn("Anzeigename", { size: "sm", icon: "edit", disabled: !S.can("action.luckperms.edit"), onClick: async function () { var v = await S.prompt("Anzeigename", "Name in Menüs", g.displayName || g.name, "Speichern"); if (v) await lp({ operation: "group-displayname", group: g.name, value: v.trim() }); } }),
+        S.has("luckperms-v3") ? S.btn("Kopieren", { size: "sm", icon: "copy", disabled: !S.can("action.luckperms.edit"), onClick: async function () { var v = await S.prompt("Gruppe kopieren", "Name der Kopie (a–z, 0–9, _ oder -)", g.name + "-kopie", "Kopieren"); if (v) await lp({ operation: "group-clone", group: g.name, value: v.trim() }); } }) : null,
+        S.has("luckperms-v3") && g.name !== "default" ? S.btn("Umbenennen", { size: "sm", icon: "edit", disabled: !S.can("action.luckperms.edit"), onClick: async function () { var v = await S.prompt("Gruppe umbenennen", "Neuer Name (a–z, 0–9, _ oder -)", g.name, "Umbenennen"); if (v && await lp({ operation: "group-rename", group: g.name, value: v.trim() })) setTimeout(function () { S.go("#/luckperms"); }, 900); } }) : null,
         g.name !== "default" ? S.btn("", { size: "sm icon", kind: "danger", icon: "trash", title: "Gruppe löschen", disabled: !S.can("action.luckperms.edit"), onClick: async function () { if (await lp({ operation: "group-delete", group: g.name }, "Gruppe „" + g.name + "“ löschen?", true)) setTimeout(function () { S.go("#/luckperms"); }, 900); } }) : null)));
     var parentSel = h("select", { class: "input" }, all.groups.filter(function (x) { return x.name !== g.name && g.parents.indexOf(x.name) < 0; }).map(function (x) { return h("option", { value: x.name, text: x.displayName || x.name }); }));
     var parents = S.card("Erbt von", { icon: "link" }, h("div", { class: "stack" }, h("div", { class: "row wrap" }, g.parents.length ? g.parents.map(function (p) {
@@ -503,6 +511,14 @@
           S.btn("Befördern", { size: "sm", icon: "chevRight", disabled: !S.can("action.luckperms.edit"), onClick: function () { return lp({ operation: "user-promote", player: u.uuid, track: t.name }, who + " auf „" + t.name + "“ befördern?"); } }),
           S.btn("Zurückstufen", { size: "sm", icon: "chevLeft", disabled: !S.can("action.luckperms.edit"), onClick: function () { return lp({ operation: "user-demote", player: u.uuid, track: t.name }, who + " auf „" + t.name + "“ zurückstufen?"); } }));
       })) : null));
+    var why = h("div", { class: "stack" }), whyInput = S.input({ placeholder: "z. B. essentials.fly" });
+    async function explain() {
+      try {
+        var r = await S.api("data/luckperms", { query: { player: u.uuid, check: whyInput.value.trim() } }); S.clear(why);
+        why.append(S.badge(r.allowed ? "Erlaubt" : r.state === "FALSE" ? "Verweigert" : "Nicht gesetzt", r.allowed ? "ok" : "danger"), h("div", { class: "list" }, r.sources.length ? r.sources.map(function (s) { return h("div", { class: "item" }, h("div", { class: "meta" }, h("b", { text: s.key }), h("small", { text: (s.group ? "Gruppe " + s.group : "Direkt beim Spieler") + (s.context ? " · " + s.context : "") })), S.badge(s.value ? "Erlaubt" : "Verweigert", s.value ? "ok" : "danger")); }) : h("div", { class: "item muted small", text: "Kein passender Eintrag. Das Plugin entscheidet über seinen Standard." })));
+      } catch (e) { S.toast(e.message, "err"); }
+    }
+    var whyCard = S.has("luckperms-v3") ? S.card("Warum darf " + who + " das?", { icon: "search" }, h("div", { class: "stack" }, h("div", { class: "row" }, whyInput, S.btn("Prüfen", { onClick: explain })), why)) : null;
     var nodes = nodeList("Eigene Rechte", u.nodes || [], (u.nodes || []).length + " Einträge", function (n) {
       var meta = /^(prefix|suffix|meta|weight|displayname)\./.test(n.key);
       return nodeRow(n, meta ? null : function () { return lp({ operation: "user-permission-unset", player: u.uuid, node: n.key, context: nodeContext(n) }, "Recht „" + n.key + "“ entfernen?"); },
@@ -516,7 +532,7 @@
         S.has("access-locks-v1") && S.can("data.access-locks") ? h("a", { class: "btn sm", href: "#/access-locks/" + u.uuid }, icon("lock"), "Rechte & Sperren") : null,
         S.has("command-rights-v1") && S.can("data.commands") ? h("a", { class: "btn sm", href: "#/commands/" + u.uuid }, icon("terminal"), "Befehle") : null,
         S.can("data.profile") ? h("a", { class: "btn sm", href: "#/player/" + u.uuid }, icon("user"), "Profil") : null)));
-    S.mount(h("div", { class: "stack" }, head, h("div", { class: "grid two" }, groupsCard, h("div", { class: "stack" }, add, nodes))));
+    S.mount(h("div", { class: "stack" }, head, h("div", { class: "grid two" }, h("div", { class: "stack" }, groupsCard, whyCard), h("div", { class: "stack" }, add, nodes))));
   }
 
   function kpi(label, value, ic) { return h("section", { class: "card kpi" }, h("div", { class: "ico" }, icon(ic)), h("div", { class: "label", text: label }), h("div", { class: "value", text: S.num(value) })); }
