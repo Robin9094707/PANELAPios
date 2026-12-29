@@ -99,15 +99,18 @@
       if (data.job && data.job.running) watchJob();
     }
     function settings() {
-      var p = data.policy || {}, upgrade = !!p.allowMinecraftUpgrade, exp = !!p.includeExperimental, keep = p.keepBackups || 3, dlg;
+      var p = data.policy || {}, upgrade = !!p.allowMinecraftUpgrade, exp = !!p.includeExperimental, keep = p.keepBackups || 3, check = p.autoCheck !== false, auto = !!p.autoInstall, dlg;
       var keepInput = S.input({ type: "number", min: 1, max: 10, value: String(keep) });
       dlg = S.modal("Server-Updater einstellen", h("div", { class: "stack" },
+        h("label", { class: "check" }, S.sw(check, function (v) { check = v; }), h("span", { text: "Täglich nach neuen Builds suchen" })),
+        h("label", { class: "check" }, S.sw(auto, function (v) { auto = v; }), h("span", { text: "Neue Builds derselben Minecraft-Version automatisch vorbereiten" })),
+        h("p", { class: "small muted", text: "Aktiv wird der neue Build erst beim nächsten Neustart." }),
         h("label", { class: "check" }, S.sw(upgrade, function (v) { upgrade = v; }), h("span", { text: "Minecraft-Versionswechsel erlauben (z. B. 26.2 → 26.3)" })),
         h("p", { class: "small muted", text: "Große Versionssprünge können Welten und Plugins betreffen. Vorher Backup und Plugin-Kompatibilität prüfen." }),
         h("label", { class: "check" }, S.sw(exp, function (v) { exp = v; }), h("span", { text: "Vorabversionen (Beta/Alpha) anzeigen" })),
         S.field("Gesicherte alte Server-JARs", keepInput)), [
         S.btn("Abbrechen", { onClick: function () { dlg.close(); } }),
-        S.btn("Speichern", { kind: "primary", onClick: async function () { dlg.close(); await post({ operation: "settings", allowMinecraftUpgrade: upgrade, includeExperimental: exp, keepBackups: Number(keepInput.value) || 3 }, "Gespeichert."); await load(true); } })], { icon: "settings" });
+        S.btn("Speichern", { kind: "primary", onClick: async function () { dlg.close(); await post({ operation: "settings", autoCheck: check, autoInstall: auto, allowMinecraftUpgrade: upgrade, includeExperimental: exp, keepBackups: Number(keepInput.value) || 3 }, "Gespeichert."); await load(true); } })], { icon: "settings" });
     }
     S.title("Server-Updater", "Paper-Builds sehen, Änderungen lesen und sicher aktualisieren", h("div", { class: "row" },
       S.btn("Prüfen", { icon: "refresh", onClick: function () { load(true).catch(fail); } }),

@@ -6,7 +6,7 @@
 
     <groupId>eu.simplexsmp</groupId>
     <artifactId>simplex-admin-suite</artifactId>
-    <version>10.38.0</version>
+    <version>11.0.0</version>
     <name>Simplex Admin Suite</name>
     <description>Crossplay-Admin-Suite mit Spielerprofilen, Moderation und Befehlsverwaltung.</description>
 
@@ -30,11 +30,11 @@
     </repositories>
 
     <dependencies>
-        <dependency><groupId>com.google.code.gson</groupId><artifactId>gson</artifactId><version>2.13.2</version></dependency>
-        <dependency><groupId>com.github.mwiede</groupId><artifactId>jsch</artifactId><version>2.28.0</version></dependency>
+        <dependency><groupId>com.google.code.gson</groupId><artifactId>gson</artifactId><version>2.15.0</version></dependency>
+        <dependency><groupId>com.github.mwiede</groupId><artifactId>jsch</artifactId><version>2.28.10</version></dependency>
         <dependency><groupId>org.mariadb.jdbc</groupId><artifactId>mariadb-java-client</artifactId><version>3.5.11</version></dependency>
         <dependency><groupId>io.netty</groupId><artifactId>netty-transport</artifactId><version>4.2.16.Final</version><scope>provided</scope></dependency>
-        <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId><version>3.54.1.0</version></dependency>
+        <dependency><groupId>org.xerial</groupId><artifactId>sqlite-jdbc</artifactId><version>3.55.0.0</version></dependency>
         <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>

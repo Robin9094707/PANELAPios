@@ -1254,6 +1254,8 @@ app-api:
   enabled: false
   bind: 0.0.0.0
   port: 39093
+  # Ältere Apps bekommen nur noch den Hinweis zum Aktualisieren. Leer = jede Version. Konsole: /sas app minimum <Version|off>
+  minimum-app-version: "6.0.0"
   # tls: erzeugt ein eigenes Zertifikat; SHA-256-Fingerabdruck in der App hinterlegen.
   # proxy: nur Loopback-Bindung erlaubt, davor eigenen HTTPS-Reverse-Proxy betreiben.
   transport: tls
@@ -1344,6 +1346,9 @@ player-mutes:
 server-updater:
   # false = nur neue Builds derselben Minecraft-Version (empfohlen). true = auch Minecraft-Versionswechsel.
   allow-minecraft-upgrade: false
+  # 11.0.0: täglich nach neuen Builds derselben Minecraft-Version suchen; auto-install bereitet sie für den nächsten Neustart vor.
+  auto-check: true
+  auto-install: false
   # Vorabversionen (Beta/Alpha, Release Candidates) anzeigen.
   include-experimental: false
   # Anzahl gesicherter alter Server-JARs unter plugins/SimplexAdminSuite/server-updates/backups.
@@ -1441,3 +1446,31 @@ menus:
 # 10.28.0: Wird eine Admin-Rolle entzogen, werden der verknüpfte App-Benutzer deaktiviert und seine Sitzungen beendet.
 admin-access:
   cascade: true
+# 11.0.0: Admin-Team. full = Minecraft, Discord und Panel-Konto nötig; ingame = nur Minecraft und Discord.
+# Server-Operatoren, der gebundene Hauptadmin und der Hauptadmin des Panels sind immer freigeschaltet.
+admin-team:
+  enforce: true
+  default-mode: full
+# 11.0.0: Update-Zentrale (/sas updates, App und Web). Quellen: Modrinth, Hangar, SpigotMC, GitHub, GeyserMC.
+plugin-updates:
+  enabled: true
+  interval-hours: 24
+  # notify = nur melden, stage = sichere Updates (Prüfsumme, passende Minecraft-Version, kein großer Sprung) vormerken.
+  mode: notify
+  include-prerelease: false
+  notify-ingame: true
+  notify-app: true
+  self:
+    # Simplex-JARs (Suite, SimplexStart, Geyser-Brücken) automatisch für den nächsten Neustart vorbereiten.
+    automatic: false
+# 11.0.0: Ressourcenpakete für Java und Bedrock (App/Web → Ressourcenpakete).
+resource-packs:
+  # auto = der erste Weg, der bei Spielern funktioniert. Möglich: website, port, external, manual.
+  route: auto
+  # Eigener HTTP-Port für Java-Pakete, 0 = aus. Beim Hoster als zusätzliche Allocation freigeben.
+  port: 0
+  bind: 0.0.0.0
+  # Domain oder IP ohne Port. Leer = Adresse der App-API.
+  public-host: ''
+  # true = Pakete dürfen öffentlich zu catbox.moe oder 0x0.st geladen werden.
+  external-hosts: false

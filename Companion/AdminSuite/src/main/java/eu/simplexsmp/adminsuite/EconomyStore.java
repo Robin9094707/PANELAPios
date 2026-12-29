@@ -36,6 +36,8 @@ final class EconomyStore implements AutoCloseable {
             addColumn("receipts","currency","BLOB NOT NULL DEFAULT X''");
             addColumn("notes","language","TEXT NOT NULL DEFAULT 'auto'");
             addColumn("notes","delay_seconds","INTEGER NOT NULL DEFAULT -1");
+            // 11.0.0: presentation only; an older JAR ignores this table and keeps working.
+            s.execute("CREATE TABLE IF NOT EXISTS offer_meta(offer TEXT PRIMARY KEY,category TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL DEFAULT 0,featured INTEGER NOT NULL DEFAULT 0,de TEXT NOT NULL DEFAULT '',en TEXT NOT NULL DEFAULT '')");
             s.execute("PRAGMA user_version=3");
         }
     }
@@ -94,6 +96,16 @@ final class EconomyStore implements AutoCloseable {
         if(o.price<=0||o.price>MAX||o.stock< -1||o.limit<0||o.expires<0||o.item.length==0||o.itemPayment()&&o.price>2304)throw new IllegalArgumentException("Invalid offer");
         exec("INSERT INTO offers(id,de,en,item,price,stock,lim,expires,icon,revision,enabled,currency) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET de=excluded.de,en=excluded.en,item=excluded.item,price=excluded.price,stock=excluded.stock,lim=excluded.lim,expires=excluded.expires,icon=excluded.icon,revision=offers.revision+1,enabled=excluded.enabled,currency=excluded.currency",o.id,o.de,o.en,o.item,o.price,o.stock,o.limit,o.expires,o.icon,o.revision,o.enabled?1:0,o.currency==null?new byte[0]:o.currency);
     }
+    record Meta(String category,long position,boolean featured,String de,String en) { static final Meta NONE=new Meta("",0,false,"",""); }
+    synchronized Map<String,Meta> metas()throws SQLException {Map<String,Meta> out=new HashMap<>();try(Statement s=db.createStatement();ResultSet r=s.executeQuery("SELECT * FROM offer_meta")){while(r.next())out.put(r.getString("offer"),new Meta(r.getString("category"),r.getLong("position"),r.getBoolean("featured"),r.getString("de"),r.getString("en")));}return out;}
+    synchronized void meta(String id,Meta m)throws SQLException {exec("INSERT INTO offer_meta(offer,category,position,featured,de,en) VALUES(?,?,?,?,?,?) ON CONFLICT(offer) DO UPDATE SET category=excluded.category,position=excluded.position,featured=excluded.featured,de=excluded.de,en=excluded.en",id,m.category,m.position,m.featured?1:0,m.de,m.en);}
+    /** Final removal is only possible while no purchase refers to the offer; otherwise it stays switched off. */
+    synchronized boolean erase(String id)throws SQLException {
+        try(PreparedStatement s=db.prepareStatement("SELECT COUNT(*) FROM receipts WHERE offer=?")){bind(s,id);try(ResultSet r=s.executeQuery()){r.next();if(r.getLong(1)>0){remove(id);return false;}}}
+        exec("DELETE FROM offers WHERE id=?",id);exec("DELETE FROM offer_meta WHERE offer=?",id);return true;
+    }
+    synchronized List<Receipt> recent(int limit)throws SQLException {List<Receipt> out=new ArrayList<>();try(PreparedStatement s=db.prepareStatement("SELECT * FROM receipts ORDER BY created DESC LIMIT ?")){bind(s,limit);try(ResultSet r=s.executeQuery()){while(r.next())out.add(receipt(r));}}return out;}
+    synchronized Map<String,long[]> sales()throws SQLException {Map<String,long[]> out=new HashMap<>();try(Statement s=db.createStatement();ResultSet r=s.executeQuery("SELECT offer,COUNT(*) n,SUM(CASE WHEN length(currency)=0 THEN price ELSE 0 END) sp FROM receipts WHERE state='DELIVERED' GROUP BY offer")){while(r.next())out.put(r.getString("offer"),new long[]{r.getLong("n"),r.getLong("sp")});}return out;}
     synchronized void remove(String id)throws SQLException {exec("UPDATE offers SET enabled=0,revision=revision+1 WHERE id=?",id);}
     synchronized boolean updateOfferDetails(Offer current, String de, String en, long price, long stock, boolean enabled) throws SQLException {
         try (PreparedStatement statement = db.prepareStatement(

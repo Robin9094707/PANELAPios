@@ -47,7 +47,7 @@ final class AdminDelegation {
         if (policy.requireDiscord() && (plugin.accountLinks == null || plugin.accountLinks.store.byMinecraft(minecraft) == null)) {
             return "Discord-Konto in Minecraft mit /link verknüpfen";
         }
-        return "";
+        return plugin.adminTeam == null ? "" : plugin.adminTeam.panelHint(name);
     }
 
     boolean usable(AppApiSecurity.Key key) {

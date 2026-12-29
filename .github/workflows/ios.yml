@@ -174,13 +174,21 @@ jobs:
         with:
           path: Companion/SentinelBridge/target/build-deps
           key: bridge-build-deps-${{ hashFiles('Companion/SentinelBridge/tools/build-dependencies.json') }}
+      - name: Read component versions
+        run: |
+          read_version() { sed -n 's/^version: *//p' "$1" | tr -d "'\"\r"; }
+          {
+            echo "SUITE_VERSION=$(read_version Companion/AdminSuite/src/main/resources/plugin.yml)"
+            echo "BRIDGE_VERSION=$(read_version Companion/SentinelBridge/src/main/resources/extension.yml)"
+            echo "NAME_VERSION=$(read_version Companion/AdminSuite/geyser-name-bridge/src/main/resources/extension.yml)"
+          } | tee -a "$GITHUB_ENV"
       - name: Build with verified real Paper dependencies
         working-directory: Companion/AdminSuite
         run: python3 tools/build-real.py
       - name: Upload the JAR as an individual file
         uses: actions/upload-artifact@v7.0.2
         with:
-          path: Companion/AdminSuite/target/SimplexAdminSuite-10.38.0.jar
+          path: Companion/AdminSuite/target/SimplexAdminSuite-${{ env.SUITE_VERSION }}.jar
           archive: false
           if-no-files-found: error
           retention-days: 30
@@ -194,6 +202,8 @@ jobs:
         run: |
           google-chrome --headless --disable-gpu --window-size=390,844 --virtual-time-budget=3000 --dump-dom "file://$PWD/tools/tests/access-smoke.html" > "$RUNNER_TEMP/access-test.html"
           grep -q 'data-result="passed"' "$RUNNER_TEMP/access-test.html" || { tail -c 800 "$RUNNER_TEMP/access-test.html"; exit 1; }
+          google-chrome --headless --disable-gpu --window-size=1200,900 --virtual-time-budget=8000 --dump-dom "file://$PWD/tools/tests/center-smoke.html" > "$RUNNER_TEMP/center-test.html"
+          grep -q 'data-result="passed"' "$RUNNER_TEMP/center-test.html" || { tail -c 1200 "$RUNNER_TEMP/center-test.html"; exit 1; }
       - name: Verify integrated backup engine and launcher
         working-directory: Companion/AdminSuite/target
         run: |
@@ -206,23 +216,29 @@ jobs:
           python3 tools/package-source.py
           cp ../../docs/Simplex-Admin-Recovery.pdf target/
           cd target
-          sha256sum SimplexStart.jar SimplexAdminSuite-10.38.0.jar SimplexAdminSuite-10.38.0-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
+          sha256sum SimplexStart.jar SimplexAdminSuite-${{ env.SUITE_VERSION }}.jar SimplexAdminSuite-${{ env.SUITE_VERSION }}-source.zip Simplex-Admin-Recovery.pdf > AdminSuite-SHA256SUMS.txt
       - name: Build and test SimplexSentinelBridge (Geyser extension) against the real Geyser API
         working-directory: Companion/SentinelBridge
         run: |
           python3 tools/build-real.py
           python3 tools/test-real.py
           bash tools/run-bridge-test.sh
-          zip -qr target/SimplexSentinelBridge-1.6.0-source.zip src stubs tools README.md CHANGELOG.md BUILDING.md INSTALLATION-ALT-DETECTION.md
-          cd target && sha256sum SimplexSentinelBridge-1.6.0.jar SimplexSentinelBridge-1.6.0-source.zip > SentinelBridge-SHA256SUMS.txt
+          zip -qr target/SimplexSentinelBridge-${{ env.BRIDGE_VERSION }}-source.zip src stubs tools README.md CHANGELOG.md BUILDING.md INSTALLATION-ALT-DETECTION.md
+          cd target && sha256sum SimplexSentinelBridge-${{ env.BRIDGE_VERSION }}.jar SimplexSentinelBridge-${{ env.BRIDGE_VERSION }}-source.zip > SentinelBridge-SHA256SUMS.txt
+      - name: Build the Geyser name bridge against the real Geyser distribution
+        working-directory: Companion/AdminSuite/geyser-name-bridge
+        run: |
+          python3 build.py
+          cp "target/SimplexNameBridge-${NAME_VERSION}.jar" ../../SentinelBridge/target/
+          cd ../../SentinelBridge/target && sha256sum "SimplexNameBridge-${NAME_VERSION}.jar" >> SentinelBridge-SHA256SUMS.txt
       - name: Upload companion plugin
         uses: actions/upload-artifact@v7.0.2
         with:
           name: SimplexAdminSuite-unsigned-plugin
           path: |
-            Companion/AdminSuite/target/SimplexAdminSuite-10.38.0.jar
+            Companion/AdminSuite/target/SimplexAdminSuite-${{ env.SUITE_VERSION }}.jar
             Companion/AdminSuite/target/SimplexStart.jar
-            Companion/AdminSuite/target/SimplexAdminSuite-10.38.0-source.zip
+            Companion/AdminSuite/target/SimplexAdminSuite-${{ env.SUITE_VERSION }}-source.zip
             Companion/AdminSuite/target/Simplex-Admin-Recovery.pdf
             Companion/AdminSuite/target/AdminSuite-SHA256SUMS.txt
           if-no-files-found: error
@@ -231,8 +247,9 @@ jobs:
         with:
           name: SimplexSentinelBridge-geyser-extension
           path: |
-            Companion/SentinelBridge/target/SimplexSentinelBridge-1.6.0.jar
-            Companion/SentinelBridge/target/SimplexSentinelBridge-1.6.0-source.zip
+            Companion/SentinelBridge/target/SimplexSentinelBridge-${{ env.BRIDGE_VERSION }}.jar
+            Companion/SentinelBridge/target/SimplexSentinelBridge-${{ env.BRIDGE_VERSION }}-source.zip
+            Companion/SentinelBridge/target/SimplexNameBridge-${{ env.NAME_VERSION }}.jar
             Companion/SentinelBridge/target/SentinelBridge-SHA256SUMS.txt
           if-no-files-found: error
 
@@ -247,6 +264,7 @@ jobs:
       contents: write
       actions: read
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: Panel-unsigned-IPA
@@ -281,15 +299,12 @@ jobs:
             echo "This app version already has a release; increment the version before replacing it."
             exit 1
           fi
-          cat > build/release/RELEASE-NOTES.md <<'NOTES'
-          Simplex Panel 5.31.0 (Build 77) und Admin Suite 10.38.0 für Paper 26.3
-
-          - Passwörter in App und Web direkt beim verwalteten Panel-Konto setzen oder generieren.
-          - Separate Freigaben für Panel und verknüpfte Minecraft-Admins. Bestehende Rechte, 2FA und Passkeys bleiben erhalten.
-          - Die IPA ist unsigniert. Details in UPDATE-5.31.0.md.
-          NOTES
           (cd build/companion && sha256sum -c AdminSuite-SHA256SUMS.txt)
           (cd build/bridge && sha256sum -c SentinelBridge-SHA256SUMS.txt)
-          gh release create "$tag" build/companion/*.jar build/companion/*-source.zip build/companion/Simplex-Admin-Recovery.pdf build/companion/AdminSuite-SHA256SUMS.txt build/bridge/*.jar build/bridge/*-source.zip build/bridge/SentinelBridge-SHA256SUMS.txt "${ipa_files[0]}" "$ipa_directory/SHA256SUMS.txt" build/release/validation-proof.json --target "$GITHUB_SHA" --title "Simplex Panel ${ipa_version}" --notes-file build/release/RELEASE-NOTES.md --latest
+          mkdir -p build/index
+          cp build/companion/*.jar build/bridge/*.jar "${ipa_files[0]}" build/index/
+          build_number=$(sed -n "s/^ *CURRENT_PROJECT_VERSION: *'\([0-9]*\)'.*/\1/p" project.yml | head -1)
+          python3 scripts/release_index.py build/index "$GH_REPO" "$tag" RELEASE-NOTES.md "$build_number"
+          gh release create "$tag" build/companion/*.jar build/companion/*-source.zip build/companion/Simplex-Admin-Recovery.pdf build/companion/AdminSuite-SHA256SUMS.txt build/bridge/*.jar build/bridge/*-source.zip build/bridge/SentinelBridge-SHA256SUMS.txt "${ipa_files[0]}" "$ipa_directory/SHA256SUMS.txt" build/release/validation-proof.json build/index/update.json build/index/source.json --target "$GITHUB_SHA" --title "Simplex Panel ${ipa_version}" --notes-file RELEASE-NOTES.md --latest
 
 

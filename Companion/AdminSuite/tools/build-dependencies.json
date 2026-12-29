@@ -5,9 +5,9 @@
     "url": "https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/26.3.build.273-stable/paper-api-26.3.build.273-stable.jar"
   },
   {
-    "name": "ecj-3.46.100.jar",
-    "url": "https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.46.100/ecj-3.46.100.jar",
-    "sha256": "74c93172475fee0cd4e6eefb44233516dd40525642da35d009146d97ea598229"
+    "name": "ecj-3.47.0.jar",
+    "url": "https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.47.0/ecj-3.47.0.jar",
+    "sha256": "3f3b20eb897228435ed74d7f15de7a2ca637af3156a46e1000a61230bde70562"
   },
   {
     "name": "adventure-api-5.2.0.jar",
@@ -50,9 +50,9 @@
     "sha256": "ce930b3ee048520a0ab538eb8d1627b301367fc1b300837235387aded6d89ba1"
   },
   {
-    "name": "sqlite-jdbc-3.54.1.0.jar",
-    "url": "https://repo.maven.apache.org/maven2/org/xerial/sqlite-jdbc/3.54.1.0/sqlite-jdbc-3.54.1.0.jar",
-    "sha256": "f8dce420a6016278497f4f0560f65602b9db858de141b541cf91a4644ebe4639"
+    "name": "sqlite-jdbc-3.55.0.0.jar",
+    "url": "https://repo.maven.apache.org/maven2/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0.jar",
+    "sha256": "e3c658125a6faf6399baa84bb4418c739f4eab8266be9648c0c1a0df97ec2c0f"
   },
   {
     "name": "guava-33.6.0-jre.jar",
@@ -85,13 +85,13 @@
     "sha256": "42604178b9e57ec08ee0035079961516f086e455d0141f0b22c6eff29fb2fff4"
   },
   {
-    "name": "gson-2.13.2.jar",
-    "url": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar",
-    "sha256": "dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0"
+    "name": "gson-2.15.0.jar",
+    "url": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.15.0/gson-2.15.0.jar",
+    "sha256": "96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d"
   },
   {
-    "name": "jsch-2.28.0.jar",
-    "url": "https://repo.maven.apache.org/maven2/com/github/mwiede/jsch/2.28.0/jsch-2.28.0.jar",
-    "sha256": "916f950708937fa1e7813f1e0b6879854e456c10770033dee54fa4df1de73974"
+    "name": "jsch-2.28.10.jar",
+    "url": "https://repo.maven.apache.org/maven2/com/github/mwiede/jsch/2.28.10/jsch-2.28.10.jar",
+    "sha256": "df69bf8c042e9335fdd11542eab6f27413105f4b9789c56f0ffaf5c72a2abc38"
   }
 ]

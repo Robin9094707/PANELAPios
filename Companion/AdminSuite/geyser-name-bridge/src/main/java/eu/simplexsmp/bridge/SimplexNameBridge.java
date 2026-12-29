@@ -17,22 +17,25 @@ public final class SimplexNameBridge implements Extension {
     private final AtomicBoolean queued=new AtomicBoolean();
     private volatile boolean running;
     private long pulse;
+    /** Internal Geyser classes may change with an update; after repeated failures the bridge pauses instead of retrying every second. */
+    private volatile int failures;
+    private volatile long pausedUntil;
 
     @Subscribe public void initialize(GeyserPostInitializeEvent event){
         if(timer!=null)timer.shutdownNow();running=true;
         timer=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"Simplex-Name-Bridge");t.setDaemon(true);return t;});
         timer.scheduleWithFixedDelay(this::poll,1,1,TimeUnit.SECONDS);
-        logger().info("Simplex Name Bridge 1.0.0 ready. Geyser-Spigot + AdminSuite 7.17+ required. Sentinel remains independent.");
+        logger().info("Simplex Name Bridge 1.1.0 ready. Geyser on the same Paper server + AdminSuite 7.17+ required. Sentinel remains independent.");
     }
     @Subscribe public void shutdown(GeyserShutdownEvent event){running=false;if(timer!=null)timer.shutdownNow();timer=null;restore();previous.clear();}
     private void poll(){
-        if(!running||!queued.compareAndSet(false,true))return;
+        if(!running||System.currentTimeMillis()<pausedUntil||!queued.compareAndSet(false,true))return;
         try{
             Class<?> bukkit=Class.forName("org.bukkit.Bukkit");Object manager=bukkit.getMethod("getPluginManager").invoke(null);
             Object suite=invoke(manager,"getPlugin","SimplexAdminSuite");
             if(suite==null||!Boolean.TRUE.equals(invoke(suite,"isEnabled"))){queued.set(false);restore();warn("AdminSuite unavailable; no names modified.");return;}
-            Object scheduler=bukkit.getMethod("getScheduler").invoke(null);Object owner=invoke(manager,"getPlugin","Geyser-Spigot");
-            if(owner==null){queued.set(false);warn("This bridge supports Geyser-Spigot in the same server JVM. Standalone/proxy needs a separate authenticated transport and is not silently assumed.");return;}
+            Object scheduler=bukkit.getMethod("getScheduler").invoke(null);Object owner=null;for(String id:new String[]{"Geyser-Spigot","Geyser-Paper","Geyser"}){owner=invoke(manager,"getPlugin",id);if(owner!=null)break;}
+            if(owner==null){queued.set(false);warn("This bridge supports Geyser in the same server JVM. Standalone/proxy needs a separate authenticated transport and is not silently assumed.");return;}
             invoke(scheduler,"runTask",owner,(Runnable)()->{
                 try{
                     if(!running)return;long now=++pulse;
@@ -58,13 +61,13 @@ public final class SimplexNameBridge implements Extension {
                 Object entity=invoke(cache,"getPlayerEntity",e.getKey());
                 if(entity==null||!Boolean.TRUE.equals(invoke(entity,"isListed"))){old.remove(e.getKey());continue;}
                 if(e.getValue().equals(old.get(e.getKey()))&&now%5!=0)continue;
-                sendName(session,entity,e.getValue());old.put(e.getKey(),e.getValue());
+                sendName(session,entity,e.getValue());old.put(e.getKey(),e.getValue());failures=0;
             }
             // Integration disabled: restore still-listed entries from the original cached profile.
             for(UUID uuid:new ArrayList<>(old.keySet()))if(!names.containsKey(uuid)){
                 Object entity=invoke(cache,"getPlayerEntity",uuid);if(entity!=null&&Boolean.TRUE.equals(invoke(entity,"isListed")))sendName(session,entity,null);old.remove(uuid);
             }
-        }catch(ReflectiveOperationException|RuntimeException e){warn("Geyser player-list adapter unavailable: "+root(e)+". Account/profile names and entity usernames remain untouched.");}
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError e){if(++failures>=5){failures=0;pausedUntil=System.currentTimeMillis()+600_000L;}warn("Geyser player-list adapter unavailable: "+root(e)+". Account/profile names and entity usernames remain untouched.");}
     }
     private void sendName(Object session,Object entity,String name)throws ReflectiveOperationException{
         ClassLoader loader=session.getClass().getClassLoader();Class<?> skin=Class.forName("org.geysermc.geyser.skin.SkinManager",true,loader);

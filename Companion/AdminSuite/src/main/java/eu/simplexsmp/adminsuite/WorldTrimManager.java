@@ -175,6 +175,7 @@ final class WorldTrimManager {
     private volatile long remainingLoadedChunks;
     private volatile String toolVersion = "";
     private volatile String toolSha256 = "";
+    private volatile String toolMinecraft = "";
     private volatile Process activeProcess;
     private volatile long activeProcessPid;
     private volatile BukkitTask countdownTask;
@@ -1424,11 +1425,13 @@ final class WorldTrimManager {
         try { Files.move(temporary, toolFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
         catch (AtomicMoveNotSupportedException ignored) { Files.move(temporary, toolFile, StandardCopyOption.REPLACE_EXISTING); }
         toolVersion = release.version;
+        toolMinecraft = Bukkit.getMinecraftVersion();
         toolSha256 = hash;
         saveToolState();
     }
 
     private void verifyToolReady() throws Exception {
+        if (!toolMatchesServer()) throw new IOException("MCA Selector wurde für Minecraft " + family(toolMinecraft) + " eingerichtet. Bitte im Trimmer das Werkzeug aktualisieren, bevor Welten von " + family(Bukkit.getMinecraftVersion()) + " bearbeitet werden.");
         if (!Files.isRegularFile(toolFile)) throw new IOException("MCA Selector ist nicht installiert.");
         validateToolArchive(toolFile);
         if (toolVersion.isBlank()) toolVersion = detectToolVersion(toolFile);
@@ -1441,8 +1444,12 @@ final class WorldTrimManager {
         }
     }
 
+    /** 11.0.0: chunk formats may change with a Minecraft version; after such a switch the tool has to be renewed first. */
+    static String family(String minecraft) { String[] v = String.valueOf(minecraft).split("[.\\- ]"); return v.length < 2 ? String.valueOf(minecraft) : v[0] + "." + v[1]; }
+    private boolean toolMatchesServer() { return toolMinecraft.isBlank() || family(toolMinecraft).equals(family(Bukkit.getMinecraftVersion())); }
+
     private boolean toolReadyFast() {
-        return Files.isRegularFile(toolFile) && !toolVersion.isBlank()
+        return toolMatchesServer() && Files.isRegularFile(toolFile) && !toolVersion.isBlank()
                 && compareVersions(toolVersion, minimumToolVersion()) >= 0;
     }
 
@@ -1752,12 +1759,14 @@ final class WorldTrimManager {
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(toolStateFile);
         toolVersion = normalizeVersion(yaml.getString("version", ""));
         toolSha256 = yaml.getString("sha256", "").trim().toLowerCase(Locale.ROOT);
+        toolMinecraft = yaml.getString("minecraft", "");
+        if (toolMinecraft.isBlank() && !toolVersion.isBlank()) { toolMinecraft = Bukkit.getMinecraftVersion(); saveToolState(); }
     }
 
     private void saveToolState() {
         try {
             YamlConfiguration yaml = new YamlConfiguration();
-            yaml.set("version", toolVersion); yaml.set("sha256", toolSha256);
+            yaml.set("version", toolVersion); yaml.set("sha256", toolSha256); yaml.set("minecraft", toolMinecraft);
             yaml.set("source", "https://github.com/Querz/mcaselector"); yaml.set("installed-at", System.currentTimeMillis());
             saveAtomic(yaml, toolStateFile);
         } catch (Exception error) { plugin.getLogger().warning("Trimmer-Werkzeugstatus konnte nicht gespeichert werden: " + error.getMessage()); }

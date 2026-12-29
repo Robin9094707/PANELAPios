@@ -8,6 +8,35 @@ import java.nio.file.*;
 import java.util.jar.JarFile;
 
 public final class SimplexStart {
+  static final String RELEASE = "2.2.0";
+
+  /** An old JAR left in plugins is moved aside, so an update by hand never blocks the start. */
+  static Path newest(java.util.List<Path> jars) throws IOException {
+    var versions = new java.util.HashMap<Path, int[]>();
+    for (Path jar : jars) {
+      try (var file = new JarFile(jar.toFile())) {
+        var entry = file.getEntry("plugin.yml");
+        if (entry == null || file.getEntry("eu/simplex/backups/SimplexBackups.class") == null)
+          throw new IOException("Wrong Admin Suite JAR: " + jar);
+        String yaml = new String(file.getInputStream(entry).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        var match = java.util.regex.Pattern.compile("(?m)^version:\\s*['\"]?(\\d+)\\.(\\d+)\\.(\\d+)").matcher(yaml);
+        if (!match.find()) throw new IOException("Admin Suite version unreadable: " + jar);
+        versions.put(jar, new int[] {Integer.parseInt(match.group(1)), Integer.parseInt(match.group(2)), Integer.parseInt(match.group(3))});
+      }
+    }
+    var sorted = new java.util.ArrayList<>(jars);
+    sorted.sort((a, b) -> java.util.Arrays.compare(versions.get(b), versions.get(a)));
+    if (java.util.Arrays.equals(versions.get(sorted.get(0)), versions.get(sorted.get(1))))
+      throw new IOException("The same SimplexAdminSuite version exists twice in plugins");
+    Path old = Path.of("plugins", "SimplexAdminSuite", "old-jars");
+    Files.createDirectories(old);
+    for (Path jar : sorted.subList(1, sorted.size())) {
+      Files.move(jar, old.resolve(jar.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+      System.out.println("[SimplexStart] Older JAR moved to " + old + ": " + jar.getFileName());
+    }
+    return sorted.get(0);
+  }
+
   public static void main(String[] args) throws Throwable {
     Path paper = Path.of("server.jar").toRealPath();
     Path data = Path.of("plugins", "SimplexAdminSuite", "backups");
@@ -17,10 +46,8 @@ public final class SimplexStart {
           files
               .filter(p -> p.getFileName().toString().matches("(?i)SimplexAdminSuite.*[.]jar"))
               .toList();
-      if (jars.size() != 1)
-        throw new IOException(
-            "Expected exactly one SimplexAdminSuite JAR in plugins, found " + jars.size());
-      plugin = jars.getFirst();
+      if (jars.isEmpty()) throw new IOException("No SimplexAdminSuite JAR in plugins");
+      plugin = jars.size() == 1 ? jars.getFirst() : newest(jars);
     }
     try (var jar = new JarFile(plugin.toFile())) {
       if (jar.getEntry("plugin.yml") == null
@@ -43,7 +70,7 @@ public final class SimplexStart {
     Path request = data.resolve("restore.request");
     long started = System.nanoTime();
     boolean recovering = Files.exists(request);
-    System.out.println("[SimplexStart] v2.1.0 • Preflight: " + plugin);
+    System.out.println("[SimplexStart] v" + RELEASE + " • Preflight: " + plugin);
     if (recovering)
       System.out.println(
           "[SimplexStart] Restore pending • "
@@ -76,7 +103,10 @@ public final class SimplexStart {
           "[SimplexStart] Restore completed • "
               + ((System.nanoTime() - started) / 1000000)
               + " ms");
-    System.setProperty("simplex.start.version","2.1.0");
+    // Launcher protocol, checked by every Admin Suite since 10.33. The release number is separate.
+    System.setProperty("simplex.start.version", "2.1.0");
+    System.setProperty("simplex.start.release", RELEASE);
+    System.setProperty("simplex.serverJar", paper.toString());
     System.out.println("[SimplexStart] Preflight OK - starting server.jar");
     try {
       launch.invoke(null, (Object) args);

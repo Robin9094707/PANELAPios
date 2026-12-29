@@ -23,7 +23,9 @@ final class StaffChat {
     private final ArrayDeque<Map<String, Object>> rows = new ArrayDeque<>();
     private final Map<String, String> members = new LinkedHashMap<>();
     private final Properties hook = new Properties();
-    private long sequence;
+    private long sequence, revision;
+    static final String FEATURE = "staff-chat-v2", MANAGE = "staff-chat.manage";
+    static final List<String> QUICK = List.of("👍", "✅", "❤️", "😂", "👀", "🎉", "❌", "❓");
     private String historyEpoch = UUID.randomUUID().toString();
     volatile String lastError = "";
 
@@ -45,7 +47,7 @@ final class StaffChat {
             sequence = AdminActivityLog.number(p.getProperty("sequence", "0"));
             for (int i = 0; i < LIMIT; i++) {
                 String raw = p.getProperty("row." + i); if (raw == null) break;
-                if (DiscordBotManager.Json.parse(raw) instanceof Map<?, ?> m) { Map<String, Object> row = new LinkedHashMap<>(); m.forEach((k, v) -> row.put(String.valueOf(k), v)); rows.addLast(row); }
+                if (DiscordBotManager.Json.parse(raw) instanceof Map<?, ?> m) { Map<String, Object> row = new LinkedHashMap<>(); m.forEach((k, v) -> row.put(String.valueOf(k), v)); rows.addLast(row); revision = Math.max(revision, AdminActivityLog.number(row.get("rev"))); }
             }
             for (int i = 0; i < 200; i++) { String raw = p.getProperty("member." + i); if (raw == null) break; String[] a = raw.split("\\|", 2); if (a.length == 2) members.put(a[0], a[1]); }
         } catch (Exception e) { plugin.getLogger().warning("Staff-Chat konnte nicht geladen werden; Datei bleibt erhalten: " + e.getMessage()); }
@@ -189,12 +191,18 @@ final class StaffChat {
     synchronized Object read(long after, String knownEpoch) {
         return read(!knownEpoch.equals(historyEpoch) ? 0 : after);
     }
-    synchronized Object read(long after) {
+    synchronized Object read(long after) { return read(after, Long.MAX_VALUE); }
+    /** 11.0.0: {@code changes} carries edited, deleted, pinned or reacted messages the client already has. */
+    synchronized Map<String, Object> read(long after, String knownEpoch, long knownRevision) {
+        Map<String, Object> out = read(!knownEpoch.equals(historyEpoch) ? 0 : after, knownRevision); return out;
+    }
+    private Map<String, Object> read(long after, long knownRevision) {
         List<Map<String, Object>> items = rows.stream().filter(r -> AdminActivityLog.number(r.get("id")) > after).toList();
+        List<Map<String, Object>> changes = rows.stream().filter(r -> AdminActivityLog.number(r.get("id")) <= after && AdminActivityLog.number(r.get("rev")) > knownRevision).toList();
         List<Map<String, Object>> people = new ArrayList<>();
         for (var e : members.entrySet()) people.add(SimplexAdminSuite.appMap("id", e.getKey(), "name", e.getValue()));
         people.sort(Comparator.comparing(m -> String.valueOf(m.get("name")), String.CASE_INSENSITIVE_ORDER));
-        return SimplexAdminSuite.appMap("items", items, "cursor", sequence, "epoch", historyEpoch, "members", people, "channel", channel(), "discord", discordEnabled(), "limit", LIMIT, "maxFile", MAX_FILE, "lastError", lastError, "ownerName", plugin.getConfig().getString("app-api.owner-name", ""));
+        return SimplexAdminSuite.appMap("items", items, "cursor", sequence, "changes", changes, "revision", revision, "quick", QUICK, "epoch", historyEpoch, "members", people, "channel", channel(), "discord", discordEnabled(), "limit", LIMIT, "maxFile", MAX_FILE, "lastError", lastError, "ownerName", plugin.getConfig().getString("app-api.owner-name", ""));
     }
 
     /** Known Discord staff: authors seen in the staff channel plus linked accounts of in-game staff. */
@@ -231,14 +239,108 @@ final class StaffChat {
                 } catch (Exception e) { lastError = "Discord-Anhang: " + e.getClass().getSimpleName(); }
             }
             if (text.isBlank() && stored.isEmpty()) return;
-            add(name, userId, "discord", text, stored, mentioned);
+            Map<String, Object> row = add(name, userId, "discord", text, stored, mentioned);
+            String origin = message.get("message_reference") instanceof Map<?, ?> ref ? String.valueOf(ref.get("message_id")) : "";
+            update(row, r -> { r.put("discord", String.valueOf(message.get("id"))); r.put("by", "discord:" + userId); reply(r, byDiscord(origin)); });
             Bukkit.getScheduler().runTask(plugin, () -> ingame(name, "Discord", text, stored));
         });
         return true;
     }
 
+    // ------------------------------------------------------------------ 11.0.0: replies, reactions, edit, delete, pin
+
+    private synchronized Map<String, Object> byDiscord(String id) { if (!id.matches("[0-9]{15,22}")) return null; for (Map<String, Object> r : rows) if (id.equals(r.get("discord"))) return r; return null; }
+    private synchronized Map<String, Object> row(long id) { for (Map<String, Object> r : rows) if (AdminActivityLog.number(r.get("id")) == id) return r; throw new AppApiManager.ApiError(404, "Nachricht nicht mehr vorhanden."); }
+    private synchronized void update(Map<String, Object> row, java.util.function.Consumer<Map<String, Object>> change) { change.accept(row); row.put("rev", ++revision); persist(); }
+    private static void reply(Map<String, Object> row, Map<String, Object> origin) {
+        if (origin == null || origin == row) return;
+        row.put("replyTo", origin.get("id")); row.put("replyAuthor", origin.get("author"));
+        String text = String.valueOf(origin.get("text")); row.put("replyText", clip(text.isBlank() ? "Anhang" : text.replace('\n', ' '), 140));
+    }
+    /** One emoji; letters, mentions and long strings never reach the Discord route. */
+    static boolean emoji(String value) {
+        return value != null && !value.isBlank() && value.length() <= 16 && value.codePointCount(0, value.length()) <= 8 && value.codePoints().noneMatch(c -> Character.isLetterOrDigit(c) && c < 0x2000 || Character.isWhitespace(c) || Character.isISOControl(c) || "/?#%&<>@:\"\\".indexOf(c) >= 0);
+    }
+    private static Map<String, List<String>> reactions(Map<String, Object> row) {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        if (row.get("reactions") instanceof Map<?, ?> m) m.forEach((k, v) -> { if (v instanceof List<?> l) out.put(String.valueOf(k), new ArrayList<>(l.stream().map(String::valueOf).toList())); });
+        return out;
+    }
+    private synchronized boolean react(Map<String, Object> row, String emoji, String who, Boolean on) {
+        Map<String, List<String>> all = reactions(row); List<String> names = all.computeIfAbsent(emoji, k -> new ArrayList<>());
+        boolean add = on == null ? !names.contains(who) : on;
+        if (add && !names.contains(who)) { if (all.size() > 12) throw new IllegalArgumentException("Höchstens 12 verschiedene Reaktionen."); names.add(who); } else if (!add) names.remove(who);
+        if (names.isEmpty()) all.remove(emoji);
+        update(row, r -> r.put("reactions", all));
+        return add;
+    }
+
+    /** Gateway events of the staff channel. */
+    boolean discordEvent(String type, Map<String, Object> data) {
+        if (!discordEnabled() || !channel().equals(String.valueOf(data.get("channel_id")))) return false;
+        Map<String, Object> row = byDiscord(String.valueOf(data.get(type.startsWith("MESSAGE_REACTION") ? "message_id" : "id")));
+        if (row == null) return true;
+        switch (type) {
+            case "MESSAGE_DELETE" -> { if (!Boolean.TRUE.equals(row.get("deleted"))) erase(row); }
+            case "MESSAGE_UPDATE" -> { if (!data.containsKey("content") || data.containsKey("webhook_id") || !"discord".equals(row.get("source"))) return true;
+                String text = clip(RelayText.fromDiscord(data, false), MAX_TEXT); if (!text.equals(row.get("text"))) update(row, r -> { r.put("text", text); r.put("edited", System.currentTimeMillis()); }); }
+            case "MESSAGE_REACTION_ADD", "MESSAGE_REACTION_REMOVE" -> {
+                String user = String.valueOf(data.get("user_id")); DiscordBotManager bot = plugin.discordRelay();
+                if (bot != null && user.equals(bot.ticketApplication()) || !(data.get("emoji") instanceof Map<?, ?> e) || e.get("id") != null || !emoji(String.valueOf(e.get("name")))) return true;
+                String name; synchronized (this) { name = members.get(user); }
+                if (name == null && data.get("member") instanceof Map<?, ?> m) { name = m.get("nick") != null ? String.valueOf(m.get("nick")) : m.get("user") instanceof Map<?, ?> u ? String.valueOf(u.get("global_name") != null ? u.get("global_name") : u.get("username")) : null; if (name != null) member(user, name); }
+                if (name != null) try { react(row, String.valueOf(e.get("name")), clip(name, 64), type.endsWith("ADD")); } catch (IllegalArgumentException ignored) { }
+            }
+            default -> { }
+        }
+        return true;
+    }
+    private void erase(Map<String, Object> row) { deleteFiles(row); update(row, r -> { r.put("text", ""); r.put("attachments", List.of()); r.put("reactions", Map.of()); r.put("deleted", true); r.put("pinned", false); }); }
+
+    Object operation(String sender, String me, String actor, boolean manage, Map<String, Object> body) throws Exception {
+        Map<String, Object> row = row(AdminActivityLog.number(body.get("id"))); String op = String.valueOf(body.get("operation")), message = String.valueOf(row.getOrDefault("discord", ""));
+        if (Boolean.TRUE.equals(row.get("deleted"))) throw new IllegalArgumentException("Diese Nachricht wurde gelöscht.");
+        boolean mine = me.equals(row.get("by")); DiscordBotManager bot = plugin.discordRelay(); boolean remote = bot != null && discordEnabled() && message.matches("[0-9]{15,22}");
+        String base = "/channels/" + channel() + "/messages/" + message;
+        switch (op) {
+            case "react" -> {
+                String emoji = String.valueOf(body.get("emoji")); if (!emoji(emoji)) throw new IllegalArgumentException("Ein einzelnes Emoji wählen.");
+                boolean on = react(row, emoji, sender, null);
+                // Discord shows app reactions once under the bot; the names stay visible in app and web.
+                if (remote && (on || !reactions(row).containsKey(emoji))) discord(bot, on ? "PUT" : "DELETE", base + "/reactions/" + java.net.URLEncoder.encode(emoji, StandardCharsets.UTF_8) + "/@me", null);
+            }
+            case "edit" -> {
+                if (!mine) throw new AppApiManager.ApiError(403, "Nur eigene Nachrichten können bearbeitet werden.");
+                String text = String.valueOf(body.getOrDefault("text", "")).replace("\r", "").trim();
+                if (text.isBlank() || text.length() > MAX_TEXT || text.codePoints().anyMatch(c -> Character.isISOControl(c) && c != '\n')) throw new IllegalArgumentException("Nachricht: 1–" + MAX_TEXT + " Zeichen ohne Steuerzeichen");
+                update(row, r -> { r.put("text", text); r.put("edited", System.currentTimeMillis()); });
+                if (remote) {
+                    String safe = text.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere"); Map<String, Object> none = SimplexAdminSuite.appMap("parse", List.of());
+                    if (Boolean.TRUE.equals(row.get("hook")) && !hook.getProperty("id", "").isBlank()) discord(bot, "PATCH", "/webhooks/" + hook.getProperty("id") + "/" + hook.getProperty("token") + "/messages/" + message, SimplexAdminSuite.appMap("content", clip(safe, 1990), "allowed_mentions", none));
+                    else discord(bot, "PATCH", base, SimplexAdminSuite.appMap("embeds", List.of(SimplexAdminSuite.appMap("author", SimplexAdminSuite.appMap("name", clip(String.valueOf(row.get("author")), 250)), "description", clip(safe, 3900), "color", 0x14B8A6)), "allowed_mentions", none));
+                }
+            }
+            case "delete" -> {
+                if (!mine && !manage) throw new AppApiManager.ApiError(403, "Fremde Nachrichten löschen benötigt das Recht " + MANAGE + ".");
+                erase(row); if (remote) discord(bot, "DELETE", base, null);
+                plugin.expansionAudit(actor, null, "Staff-Chat", "Nachricht von " + row.get("author") + " gelöscht");
+            }
+            case "pin" -> {
+                if (!manage) throw new AppApiManager.ApiError(403, "Anpinnen benötigt das Recht " + MANAGE + ".");
+                boolean on = !Boolean.TRUE.equals(row.get("pinned")); update(row, r -> r.put("pinned", on));
+                if (remote) discord(bot, on ? "PUT" : "DELETE", "/channels/" + channel() + "/pins/" + message, null);
+            }
+            default -> throw new IllegalArgumentException("Unbekannte Staff-Chat-Aktion.");
+        }
+        return SimplexAdminSuite.appMap("ok", true, "item", row);
+    }
+    private void discord(DiscordBotManager bot, String method, String path, Map<String, Object> body) {
+        bot.ticketJob(() -> { try { HttpResponse<String> r = bot.ticketHttp(method, path, body == null ? "" : DiscordBotManager.Json.stringify(body)); if (r.statusCode() / 100 != 2 && r.statusCode() != 404) lastError = "Discord: HTTP " + r.statusCode() + " " + DiscordDiagnostics.detail(r.body(), ""); } catch (Exception e) { lastError = "Discord: " + e.getClass().getSimpleName(); } });
+    }
+
     /** App message (text and optional attachment) in the sender's name. */
-    Object fromApp(String sender, String text, List<Map<String, Object>> attachments, List<String> pings, String auditActor) {
+    Object fromApp(String sender, String text, List<Map<String, Object>> attachments, List<String> pings, String auditActor) { return fromApp(sender, text, attachments, pings, auditActor, "", 0); }
+    Object fromApp(String sender, String text, List<Map<String, Object>> attachments, List<String> pings, String auditActor, String me, long replyTo) {
         String clean = text == null ? "" : text.replace("\r", "").trim();
         if (clean.length() > MAX_TEXT || clean.codePoints().anyMatch(c -> Character.isISOControl(c) && c != '\n')) throw new IllegalArgumentException("Nachricht: maximal " + MAX_TEXT + " Zeichen ohne Steuerzeichen");
         if (clean.isBlank() && (attachments == null || attachments.isEmpty())) throw new IllegalArgumentException("Nachricht oder Datei fehlt");
@@ -250,7 +352,9 @@ final class StaffChat {
             }
         }
         List<String> unique = new ArrayList<>(new LinkedHashSet<>(ids));
+        Map<String, Object> origin = replyTo <= 0 ? null : row(replyTo);
         Map<String, Object> row = add(sender, "", "app", clean, attachments, names);
+        if (!me.isEmpty() || origin != null) update(row, r -> { r.put("by", me); reply(r, origin); });
         forward(row, avatar(sender), unique.size() > 50 ? unique.subList(0, 50) : unique);
         Bukkit.getScheduler().runTask(plugin, () -> { ingame(sender, "App", clean, attachments == null ? List.of() : attachments); plugin.suiteAudit(auditActor, "Staff-Chat", clip(clean, 200)); });
         return SimplexAdminSuite.appMap("ok", true, "id", row.get("id"));
@@ -279,7 +383,7 @@ final class StaffChat {
             try {
                 String author = String.valueOf(row.get("author"));
                 String text = String.valueOf(row.get("text")).replace("@everyone", "@​everyone").replace("@here", "@​here");
-                String content = (pings.isEmpty() ? "" : String.join(" ", pings.stream().map(id -> "<@" + id + ">").toList()) + (text.isBlank() ? "" : "\n")) + text;
+                String content = (pings.isEmpty() ? "" : String.join(" ", pings.stream().map(id -> "<@" + id + ">").toList()) + (text.isBlank() ? "" : "\n")) + (row.get("replyText") == null ? "" : "> **" + row.get("replyAuthor") + "** " + String.valueOf(row.get("replyText")).replace("@", "@\u200b") + "\n") + text;
                 Map<String, Object> allowed = SimplexAdminSuite.appMap("parse", List.of(), "users", pings);
                 List<Object[]> upload = new ArrayList<>(); List<Object> meta = new ArrayList<>();
                 if (row.get("attachments") instanceof List<?> list) for (Object o : list) if (o instanceof Map<?, ?> a) {
@@ -307,6 +411,8 @@ final class StaffChat {
                     String path = "/channels/" + channel() + "/messages";
                     response = upload.isEmpty() ? bot.ticketHttp("POST", path, DiscordBotManager.Json.stringify(payload)) : bot.ticketMultipart(path, DiscordBotManager.Json.stringify(payload), upload);
                 }
+                boolean viaHook = webhook != null;
+                if (response.statusCode() / 100 == 2 && DiscordBotManager.Json.parse(response.body()) instanceof Map<?, ?> sent && sent.get("id") != null) update(row, r -> { r.put("discord", String.valueOf(sent.get("id"))); r.put("hook", viaHook); });
                 lastError = response.statusCode() / 100 == 2 ? "" : "Discord: HTTP " + response.statusCode() + " " + DiscordDiagnostics.detail(response.body(), "");
             } catch (Exception e) { lastError = "Discord: " + e.getClass().getSimpleName(); }
         });

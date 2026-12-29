@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><main id="app"></main>
+<link rel="stylesheet" href="../../src/main/resources/web/app.css">
+<script src="../../src/main/resources/web/core.js"></script>
+<script src="../../src/main/resources/web/pages.js"></script>
+<script src="../../src/main/resources/web/center.js"></script>
+<script>
+(async () => {
+  const S = window.Simplex, posts = [], check = (v, m) => { if (!v) throw Error(m); }, settle = () => new Promise(r => setTimeout(r, 60));
+  const text = () => document.getElementById("app").textContent, click = t => { const b = Array.from(document.querySelectorAll("button")).filter(x => x.textContent.trim() === t).pop(); check(b, "Button fehlt: " + t); b.click(); };
+  S.title = () => {}; S.toast = (m, k) => { if (k === "err") throw Error(m); }; S.confirm = async () => true; S.every = () => {};
+  S.health = { limited: false, scope: "full", permissions: ["*"], features: ["plugin-updates-v1", "admin-team-v1", "resource-packs-v1", "shop-admin-v2", "discord-bot-admin-v1", "staff-chat-v2", "staff-chat-v1"] };
+  const now = Date.now(), chat = [{ id: 1, at: now, author: "Alex", source: "app", text: "<b>Hallo</b>", reactions: { "👍": ["Robin"] }, pinned: true, rev: 1 }, { id: 2, at: now, author: "Robin", source: "discord", text: "Antwort", replyTo: 1, replyAuthor: "Alex", replyText: "Hallo", rev: 2 }];
+  const data = {
+    "plugin-updates": { manage: true, minecraft: "26.3", checkedAt: now, summary: "1 wichtiges Update", safe: 1, job: { phase: "idle" }, settings: { enabled: true, mode: "notify", notifyIngame: true }, sourceErrors: {}, libraries: [{ id: "com.zaxxer:HikariCP", version: "6.0.0", latest: "7.0.0", outdated: true, plugins: ["Demo"] }],
+      self: { available: true, version: "11.0.1", items: [{ id: "suite", name: "Admin Suite", installed: "11.0.0", latest: "11.0.1", newer: true }] },
+      items: [{ name: "ViaVersion", version: "5.0", latest: "5.1", status: "update", importance: "critical", source: "modrinth", sites: [{ source: "modrinth", title: "ViaVersion", version: "5.1", page: "https://modrinth.com/plugin/viaversion", trust: "HASH" }], fits: "yes" }, { name: "Alt", version: "1", status: "unknown", sites: [] }] },
+    "admin-team": { manage: true, defaultMode: "FULL", enforce: true, incomplete: 1, discordAvailable: true, modes: [{ id: "FULL", title: "Voll", explain: "alles" }], roles: [{ id: "SUPPORT", name: "Support" }], presets: [{ id: "support", title: "Support" }],
+      items: [{ name: "Robin", owner: true, exempt: true, missing: [], minecraft: "u", discord: "1", username: "robin", mode: "FREE" }, { name: "Alex", exempt: false, missing: ["Discord"], minecraft: "u2", discord: "", username: "alex", mode: "FULL", role: "SUPPORT" }] },
+    "resource-packs": { manage: true, geyser: true, bridge: { ready: true, packs: 1, geyserVersion: "2.9" }, geyserPacks: [], players: [{ name: "Alex", packs: { a: "loaded|x" } }], delivery: { route: "auto", port: 0, publicHost: "", external: true, portStatus: "Aus", website: true, host: "play.example.org" },
+      items: [{ id: "a", type: "java", name: "Haupt", description: "", size: 1000, enabled: true, route: "website", loaded: 1, prompt: "", promptEN: "", manualUrl: "", order: 1 }, { id: "b", type: "bedrock", name: "Bedrock", size: 10, enabled: false, route: "bridge" }] },
+    shop: { manage: true, enabled: true, categories: ["Blöcke | Blocks"], hands: [], held: [], recent: [], items: [{ id: "1", revision: 4, de: "Diamant", en: "Diamond", descriptionDE: "", descriptionEN: "", cost: "10 SP", price: 10, payment: "points", stock: -1, limit: 0, sold: 3, category: "Blöcke | Blocks", icon: "", enabled: true, item: { material: "diamond", amount: 2, name: "", lore: [], enchantments: {} } }] },
+    "invsee/icons": { icons: {} }, "data/staff-chat": { items: chat, changes: [], revision: 2, cursor: 2, epoch: "e", me: "Robin", quick: ["👍", "✅"], canManage: true, discord: true },
+    "discord-bot": { manage: true, owner: true, enabled: true, connected: true, name: "Bot", guildId: "1", token: "••••", interactions: 4, channels: [{ id: "5", name: "team" }], roles: [{ id: "7", name: "Admin" }], fields: [{ group: "Kanäle", key: "staff", title: "Staff-Kanal", kind: "channel", value: "5" }, { group: "Kanäle", key: "roles", title: "Rollen", kind: "roles", value: [] }] }
+  };
+  S.api = async (path, o) => { if (o && o.body) { posts.push([path, o.body]); return { notice: "ok", job: { phase: "idle" } }; } check(data[path], "Unbekannter Pfad " + path); return JSON.parse(JSON.stringify(data[path])); };
+  let current = ""; const open = async id => { current = id; document.querySelectorAll(".modal-bg").forEach(m => m.remove()); await S.pages[id]("", {}, () => current === id); await settle(); }, last = () => posts[posts.length - 1];
+  S.content = document.getElementById("app");
+  const only = new URLSearchParams(location.search).get("only"); if (only) { await open(only); return; }
+  await open("plugin-updates"); check(text().includes("ViaVersion") && !text().includes("Keine Quelle"), "Filter Offen"); click("Alle"); check(text().includes("Alt"), "Filter Alle"); click("1 sichere vormerken"); await settle(); check(last()[1].operation === "stage-safe" && last()[1].confirmed, "Vormerken");
+  await open("admin-team"); check(text().includes("Discord fehlt"), "Fehlende Verknüpfung"); click("Bearbeiten"); document.querySelector(".modal input[inputmode=numeric]").value = "123"; click("Discord verknüpfen"); await settle(); check(last()[1].discord === "123" && last()[1].minecraft === "u2", "Discord-Verknüpfung");
+  await open("resource-packs"); click("Aktivieren"); await settle(); check(last()[1].id === "b" && last()[1].enabled === true, "Paket aktivieren");
+  await open("shop"); click("Bearbeiten"); await settle(); document.querySelector(".modal input[type=number][min='1']"); click("Speichern"); await settle(); check(last()[1].revision === 4 && !last()[1].item, "Unverändertes Item muss exakt bleiben");
+  await open("discord-bot"); click("Admin"); click("Speichern"); await settle(); check(last()[1].values.roles[0] === "7", "Rollen");
+  await open("staff-chat"); check(!document.querySelector(".bubble b:not(.quote b)"), "Chat als Markup"); check(document.querySelector(".quote") && document.querySelector(".reaction.on"), "Antwort und Reaktion");
+  data["data/staff-chat"].items = []; data["data/staff-chat"].changes = [Object.assign({}, chat[1], { deleted: true, rev: 3 })]; document.querySelector(".reaction").click(); await settle(); await settle(); check(last()[1].operation === "react" && text().includes("Nachricht gelöscht"), "Änderung im Verlauf");
+  current = ""; document.getElementById("app").textContent = "OK"; document.body.dataset.result = "passed";
+})().catch(e => { document.getElementById("app").textContent = "FEHLER " + e.message + "\n" + e.stack; document.title = "FEHLER"; });
+</script>

@@ -437,12 +437,42 @@
   function clock(ms) { return new Date(Number(ms)).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); }
   function chatPage(opts) {
     return async function (param, query, alive) {
-      var cursor = 0, epoch = "", me = "", msgs = h("div", { class: "msgs", role: "log", "aria-live": "polite" }), seen = {}, last = null;
+      var rev = 0, replyTo = null, state = {}, nodes = {}, quote = h("div", { class: "reply-bar hidden" }), pins = h("div", { class: "pin-bar hidden" }), cursor = 0, epoch = "", me = "", msgs = h("div", { class: "msgs", role: "log", "aria-live": "polite" }), seen = {}, last = null;
       var text = h("textarea", { class: "input", rows: 1, placeholder: opts.canSend() ? "Nachricht an " + opts.title + " …" : "Keine Berechtigung zum Senden", disabled: !opts.canSend(), "aria-label": "Nachricht" });
       function grow() { text.style.height = "auto"; text.style.height = Math.min(160, text.scrollHeight + 2) + "px"; }
       text.addEventListener("input", grow);
+      /** 11.0.0: replies, reactions, edits and pins. The bubble is decorated in place, so a change never moves the list. */
+      function act(m, body) { return S.api("staff-chat/action", { body: Object.assign({ id: m.id }, body) }).then(function () { return poll(); }).catch(function (e) { S.toast(e.message, "err"); }); }
+      function answer(m) {
+        replyTo = m; S.clear(quote); quote.classList.toggle("hidden", !m); if (!m) return;
+        quote.append(h("div", { class: "grow" }, h("b", { text: "Antwort an " + m.author }), h("div", { class: "small muted", text: String(m.text || "Anhang").slice(0, 120) })), S.btn("", { kind: "ghost", size: "sm icon", icon: "x", title: "Antwort abbrechen", onClick: function () { answer(null); } })); text.focus();
+      }
+      function menu(m, mine) {
+        var dlg, close = function (fn) { return function () { dlg.close(); return fn(); }; };
+        dlg = S.modal("Nachricht", h("div", { class: "stack" }, opts.canSend() ? h("div", { class: "row wrap" }, (opts.quick || []).map(function (e) { return h("button", { type: "button", class: "btn", text: e, onClick: close(function () { return act(m, { operation: "react", emoji: e }); }) }); })) : null,
+          opts.canSend() ? S.btn("Antworten", { block: true, onClick: close(function () { answer(m); }) }) : null, S.btn("Text kopieren", { block: true, onClick: close(function () { return S.copy(m.text || "", "Text"); }) }),
+          opts.canSend() ? S.btn(m.pinned ? "Lösen" : "Anheften", { block: true, onClick: close(function () { return act(m, { operation: "pin" }); }) }) : null,
+          mine ? S.btn("Bearbeiten", { block: true, onClick: close(async function () { var v = await S.prompt("Nachricht bearbeiten", "Text", m.text || "", "Speichern"); if (v !== null) await act(m, { operation: "edit", text: v }); }) }) : null,
+          mine || opts.moderate ? S.btn("Löschen", { block: true, kind: "danger", onClick: close(async function () { if (await S.confirm("Nachricht löschen?", "Sie verschwindet auch in Discord.", "Löschen", true)) await act(m, { operation: "delete" }); }) }) : null), [], { noFocus: true });
+      }
+      function extra(m, bubble, mine) {
+        if (m.deleted) { S.clear(bubble); bubble.append(h("p", { class: "muted", text: "Nachricht gelöscht" })); return; }
+        if (m.replyTo) bubble.insertBefore(h("button", { type: "button", class: "quote", onClick: function () { var n = nodes[m.replyTo]; if (n) n.scrollIntoView({ block: "center", behavior: "smooth" }); } }, h("b", { text: m.replyAuthor || "?" }), h("span", { text: m.replyText || "Anhang" })), bubble.querySelector("p, .attachments, .stamp"));
+        if (m.edited) bubble.querySelector(".stamp").textContent += " · bearbeitet";
+        var list = m.reactions || {}, names = Object.keys(list);
+        if (names.length) bubble.append(h("div", { class: "reactions" }, names.map(function (e) { return h("button", { type: "button", class: "reaction" + (list[e].indexOf(me) >= 0 ? " on" : ""), title: list[e].join(", "), text: e + " " + list[e].length, disabled: !opts.canSend(), onClick: function () { return act(m, { operation: "react", emoji: e }); } }); })));
+        bubble.append(h("button", { type: "button", class: "msg-menu", title: "Aktionen", "aria-label": "Aktionen zur Nachricht", text: "⋯", onClick: function () { menu(m, mine); } }));
+      }
+      function redraw(m) {
+        var old = nodes[m.id]; if (!old) return; state[m.id] = m; seen[m.id] = false; var keep = last, spare = msgs; last = { author: old.classList.contains("grouped") ? m.author : "", source: m.source, at: Number(m.at) };
+        msgs = document.createDocumentFragment(); append(m); var fresh = nodes[m.id]; msgs = spare; last = keep; old.replaceWith(fresh);
+      }
+      function paintPins() {
+        var list = Object.keys(state).map(function (k) { return state[k]; }).filter(function (m) { return m.pinned && !m.deleted; }); S.clear(pins); pins.classList.toggle("hidden", !list.length); if (!list.length) return;
+        var m = list[list.length - 1]; pins.append(h("button", { type: "button", class: "quote", onClick: function () { nodes[m.id].scrollIntoView({ block: "center", behavior: "smooth" }); } }, h("b", { text: list.length > 1 ? "Angeheftet (" + list.length + ")" : "Angeheftet" }), h("span", { text: (m.author || "") + ": " + (m.text || "Anhang") })));
+      }
       function append(m) {
-        if (seen[m.id]) return; seen[m.id] = true;
+        if (seen[m.id]) return; seen[m.id] = true; state[m.id] = m;
         var at = Number(m.at || m.time) || Date.now(), author = m.author || m.name || "?", mine = opts.mine(m, me), src = SOURCES[String(m.source || "").toLowerCase()];
         if (!last || new Date(last.at).toDateString() !== new Date(at).toDateString()) { msgs.appendChild(h("div", { class: "day", text: dayLabel(at) })); last = null; }
         var grouped = last && last.author === author && last.source === m.source && at - last.at < 5 * 60e3;
@@ -450,24 +480,25 @@
           grouped ? null : h("div", { class: "by" }, h("span", { class: "name", text: author }), src ? h("span", { class: "src " + src[1], text: src[0] }) : null),
           m.text || m.message ? h("p", { text: m.text || m.message }) : null, h("time", { class: "stamp", text: clock(at), title: S.date(at) }));
         if ((m.attachments || []).length && opts.file) bubble.appendChild(h("div", { class: "attachments" }, m.attachments.map(function (a) { return attachmentView(a, function () { return S.blobUrl(opts.file, { id: a.id }); }); })));
-        msgs.appendChild(h("div", { class: "msg" + (mine ? " mine" : "") + (grouped ? " grouped" : "") }, grouped ? h("div", { class: "avatar-gap" }) : S.avatar(author, "sm"), bubble));
+        if (opts.v2 && opts.v2()) extra(m, bubble, mine);
+        var node = nodes[m.id] = h("div", { class: "msg" + (mine ? " mine" : "") + (grouped ? " grouped" : "") }, grouped ? h("div", { class: "avatar-gap" }) : S.avatar(author, "sm"), bubble); if (m.deleted) node.classList.add("removed"); msgs.appendChild(node);
         last = { author: author, source: m.source, at: at };
       }
       async function poll() {
-        var r = await S.api(opts.data, { query: { after: cursor, epoch: epoch } }); if (!alive()) return;
-        if (r.epoch && epoch !== r.epoch) { S.clear(msgs); seen = {}; last = null; cursor = 0; epoch = r.epoch;
+        var r = await S.api(opts.data, { query: { after: cursor, epoch: epoch, rev: rev } }); if (!alive()) return;
+        if (r.epoch && epoch !== r.epoch) { S.clear(msgs); seen = {}; state = {}; nodes = {}; rev = 0; last = null; cursor = 0; epoch = r.epoch;
           r = await S.api(opts.data, { query: { after: 0, epoch: epoch } });
           if (!alive()) return;
         }
-        if (r.you) me = r.you;
+        if (r.you || r.me) me = r.you || r.me; opts.quick = r.quick; opts.moderate = r.canManage;
         var stick = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
         if (msgs.querySelector(".empty") && (r.items || []).length) S.clear(msgs);
-        (r.items || []).forEach(append); cursor = Number(r.cursor) || cursor;
+        (r.items || []).forEach(append); (r.changes || []).forEach(redraw); rev = Number(r.revision) || rev; if (r.revision !== undefined) paintPins(); cursor = Number(r.cursor) || cursor;
         if (!msgs.children.length) msgs.appendChild(S.empty("chat", "Noch keine Nachrichten", opts.emptyText));
         if (stick) msgs.scrollTop = msgs.scrollHeight;
         if (opts.status) opts.status(r);
       }
-      var send = S.btn("", { kind: "primary", icon: "send", title: "Senden", disabled: !opts.canSend(), onClick: async function () { if (!text.value.trim()) return; await opts.send(text.value); text.value = ""; grow(); await poll(); msgs.scrollTop = msgs.scrollHeight; } });
+      var send = S.btn("", { kind: "primary", icon: "send", title: "Senden", disabled: !opts.canSend(), onClick: async function () { if (!text.value.trim()) return; await opts.send(text.value, replyTo && replyTo.id); answer(null); text.value = ""; grow(); await poll(); msgs.scrollTop = msgs.scrollHeight; } });
       text.addEventListener("keydown", function (e) {
         if (e.key !== "Enter" || e.isComposing) return;
         var enterSends = !(S.prefs && S.prefs.chatEnter === "newline");
@@ -477,21 +508,22 @@
       if (opts.upload && opts.canSend()) {
         var picker = filePicker(async function (file) {
           if (file.size > 8 * 1024 * 1024) { S.toast("Datei größer als 8 MiB", "err"); return; }
-          try { await S.api(opts.upload, { body: file, type: file.type || "application/octet-stream", query: { name: file.name, text: text.value } }); text.value = ""; await poll(); } catch (e) { S.toast(e.message, "err"); }
+          try { await S.api(opts.upload, { body: file, type: file.type || "application/octet-stream", query: { name: file.name, text: text.value, reply: replyTo ? replyTo.id : "" } }); answer(null); text.value = ""; await poll(); } catch (e) { S.toast(e.message, "err"); }
         });
         tools.push(picker.input, S.btn("", { kind: "ghost", icon: "clip", title: "Bild oder Datei senden", onClick: function () { picker.open(); } }));
       }
       var statusLine = h("div", { class: "row wrap", style: { gap: "8px" } });
       opts.status = opts.statusRender ? function (r) { S.clear(statusLine); S.add(statusLine, opts.statusRender(r)); } : null;
       S.title(opts.title, "", [statusLine, opts.headerActions ? opts.headerActions() : null]);
-      S.mount(S.card(null, { cls: "pad-0 chat-card" }, h("div", { class: "chat" }, msgs, h("div", { class: "composer" }, opts.composerExtra ? opts.composerExtra() : null, tools, text, send))));
+      S.mount(S.card(null, { cls: "pad-0 chat-card" }, h("div", { class: "chat" }, pins, msgs, quote, h("div", { class: "composer" }, opts.composerExtra ? opts.composerExtra() : null, tools, text, send))));
       await poll(); msgs.scrollTop = msgs.scrollHeight;
       S.every(opts.interval || 4000, function () { poll().catch(function () {}); });
     };
   }
   P["staff-chat"] = chatPage({ title: "Staff-Chat", data: "data/staff-chat", file: "staff-chat-file", upload: "staff-chat/upload", interval: 4000,
     canSend: function () { return S.can("staff-chat.send"); }, mine: function (m, me) { return me && m.author === me; },
-    send: function (text) { return S.api("staff-chat", { body: { text: text, pings: [] } }); },
+    v2: function () { return S.has("staff-chat-v2"); },
+    send: function (text, reply) { return S.api("staff-chat", { body: Object.assign({ text: text, pings: [] }, reply ? { reply: reply } : {}) }); },
     emptyText: "Nachrichten aus dem Spiel (/staffmsg), Discord und der App erscheinen hier.",
     headerActions: function () {
       return [

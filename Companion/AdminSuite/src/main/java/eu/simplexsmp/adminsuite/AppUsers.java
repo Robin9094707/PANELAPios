@@ -352,21 +352,24 @@ final class AppUsers {
     }
     private long seenAt(Properties p,String digest){Seen s=seen.get(digest);if(s!=null)return s.at();Object v=json(p.getProperty("m."+digest,"")).get("seen");return v instanceof Number n?n.longValue():0;}
     /** 9.7.0: one-time setup code for an existing, enabled user. A new code replaces the previous one of that user. */
-    synchronized String setupCode(String raw,int minutes,long now)throws IOException{
+    synchronized String setupCode(String raw,int minutes,long now)throws IOException{return setupCode(raw,minutes,now,false);}
+    /** 11.0.0: a link requested on the real server console may also open an account with two-factor protection once. */
+    synchronized String setupCode(String raw,int minutes,long now,boolean console)throws IOException{
         String name=username(raw);if(!enabled(name))throw new IllegalArgumentException("Benutzer existiert nicht oder ist deaktiviert");
-        if(mfa(name))throw new IllegalArgumentException("Dieser Benutzer nutzt Zwei-Faktor-Schutz und meldet sich mit Passwort und Code an.");
+        if(!console&&mfa(name))throw new IllegalArgumentException("Dieser Benutzer nutzt Zwei-Faktor-Schutz und meldet sich mit Passwort und Code an.");
         if(minutes<5||minutes>10080)throw new IllegalArgumentException("Gültigkeit: 5 Minuten bis 7 Tage");
         Properties next=copy();
         for(String k:new ArrayList<>(next.stringPropertyNames()))if(k.startsWith("t.")){String[] parts=next.getProperty(k).split("\\|");if(parts.length!=2||parts[0].equals(name)||Long.parseLong(parts[1])<now)next.remove(k);}
-        String code="sass_"+random();next.setProperty("t."+AppApiSecurity.hash(code),name+"|"+(now+minutes*60_000L));persist(next);return code;
+        for(String k:new ArrayList<>(next.stringPropertyNames()))if(k.startsWith("tc.")&&!next.containsKey("t."+k.substring(3)))next.remove(k);
+        String code="sass_"+random();next.setProperty("t."+AppApiSecurity.hash(code),name+"|"+(now+minutes*60_000L));if(console)next.setProperty("tc."+AppApiSecurity.hash(code),"1");persist(next);return code;
     }
     /** Redeems a setup code exactly once and returns {username, session}. Failed codes reveal nothing. */
     synchronized String[] redeem(String code,long now)throws IOException{return redeem(code,now,Map.of("kind","app","label","Setup-Link"));}
     synchronized String[] redeem(String code,long now,Map<String,?> device)throws IOException{
         if(code==null||!code.startsWith("sass_")||code.length()>160)return null;
         String key="t."+AppApiSecurity.hash(code),row=state.getProperty(key);if(row==null)return null;
-        Properties next=copy();next.remove(key);
-        String[] parts=row.split("\\|");if(parts.length!=2||Long.parseLong(parts[1])<now||!enabled(parts[0])||mfa(parts[0])){persist(next);return null;}
+        Properties next=copy();next.remove(key);boolean console=next.remove("tc."+AppApiSecurity.hash(code))!=null;
+        String[] parts=row.split("\\|");if(parts.length!=2||Long.parseLong(parts[1])<now||!enabled(parts[0])||mfa(parts[0])&&!console){persist(next);return null;}
         persist(next);return new String[]{parts[0],createSession(parts[0],now,APP_SESSION,device)};
     }
     synchronized long setupExpiry(String name){long best=0;for(String k:state.stringPropertyNames())if(k.startsWith("t.")){String[] parts=state.getProperty(k).split("\\|");if(parts.length==2&&parts[0].equals(name))best=Math.max(best,Long.parseLong(parts[1]));}return best>System.currentTimeMillis()?best:0;}

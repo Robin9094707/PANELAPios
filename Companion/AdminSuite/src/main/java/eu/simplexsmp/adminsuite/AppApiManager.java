@@ -242,6 +242,8 @@ final class AppApiManager {
             AppApiSecurity.Key key=security.authenticate(bearer!=null?bearer:cookie);
             if(key==null){if(cookie!=null)WebPanel.clearCookie(x);throw new ApiError(401,bearer==null&&browser?"Bitte anmelden.":"API-Schlüssel ungültig oder widerrufen.");}
             if(security.locked(key))throw new ApiError(423,"Dieses Gerät wurde vom Hauptadmin vorübergehend gesperrt. Bitte beim Hauptadmin melden.");
+            String outdated=cookie!=null?"":outdatedApp(AccountApi.appDevice(x).get("app"));
+            if(!outdated.isEmpty()&&!requestPath.equals("/v1/health"))throw new ApiError(426,outdated);
             security.touch(key,ip,cookie!=null?Map.of():AccountApi.appDevice(x));
             if(!(worldRoute?rate("world-key:"+key.id(),1800):rate("key:"+key.id(),180)))throw new ApiError(429,"Schlüssel-Anfragelimit erreicht.");
             if (requestPath.equals("/v1/schema") && requestMethod.equals("GET") && !delegation.usable(key)) {
@@ -279,6 +281,12 @@ final class AppApiManager {
             if(plugin.chatSilence!=null&&plugin.chatSilence.route(this,x,key,requestPath,requestMethod,rev))return;
             if(plugin.serverUpdater!=null&&plugin.serverUpdater.route(this,x,key,requestPath,requestMethod,rev))return;
             if(plugin.serverUpdater==null&&requestPath.equals("/v1/server-updater"))throw new ApiError(503,"Server-Updater nicht geladen");
+            // 11.0.0
+            if(plugin.pluginUpdates!=null&&plugin.pluginUpdates.route(this,x,key,requestPath,requestMethod,rev))return;
+            if(plugin.resourcePacks!=null&&plugin.resourcePacks.route(this,x,key,requestPath,requestMethod,rev))return;
+            if(DiscordBotAdmin.route(plugin,this,x,key,requestPath,requestMethod,rev))return;
+            if(ShopAdmin.route(plugin,this,x,key,requestPath,requestMethod,rev))return;
+            if(requestPath.equals("/v1/admin-team")){adminTeam(x,key,requestMethod,rev);return;}
             if(plugin.antiLag!=null&&plugin.antiLag.route(this,x,key,requestPath,requestMethod,rev))return;
             if(plugin.antiLag==null&&requestPath.equals("/v1/anti-lag"))throw new ApiError(503,"Smart Anti-Lag nicht geladen");
             if (requestPath.equals("/v1/player-restrictions/lift")) {
@@ -373,7 +381,7 @@ final class AppApiManager {
                         boolean playerAdmins = Boolean.parseBoolean(query.getOrDefault("playerAdmins","false"));
                         if(!query.containsKey("admin"))return plugin.adminLog.overview(viewer,self,views,playerAdmins);int offset;try{offset=Math.max(0,Integer.parseInt(query.getOrDefault("offset","0")));}catch(NumberFormatException e){offset=0;}
                         return plugin.adminLog.entries(viewer,self,query.getOrDefault("admin",""),query.getOrDefault("q",""),query.getOrDefault("category",""),offset,views,playerAdmins);});
-                    case "/v1/data/staff-chat"->{if(plugin.staffChat==null)throw new ApiError(503,"Staff-Chat nicht geladen");long after;try{after=Long.parseLong(query.getOrDefault("after","0"));}catch(NumberFormatException e){after=0;}Map<String,Object> chat=object(plugin.staffChat.read(after, query.getOrDefault("epoch", "")));chat.put("you",onMain(rev,()->senderName(key)));yield chat;}
+                    case "/v1/data/staff-chat"->{if(plugin.staffChat==null)throw new ApiError(503,"Staff-Chat nicht geladen");long after;try{after=Long.parseLong(query.getOrDefault("after","0"));}catch(NumberFormatException e){after=0;}Map<String,Object> chat=object(plugin.staffChat.read(after, query.getOrDefault("epoch", ""),query.getOrDefault("rev","").matches("[0-9]{1,18}")?Long.parseLong(query.get("rev")):Long.MAX_VALUE));chat.put("me",key.label());chat.put("canManage",allows(key,StaffChat.MANAGE));chat.put("you",onMain(rev,()->senderName(key)));yield chat;}
                     case "/v1/data/nameplates"->onMain(rev,()->SimplexAdminSuite.appMap("items",plugin.appNameplates(),"luckperms",Bukkit.getPluginManager().getPlugin("LuckPerms")!=null,"geyser",Bukkit.getPluginManager().getPlugin("Geyser-Spigot")!=null,
                         "tabPlugin",VisualIdentityManager.tabPlugin(),"aboveHead",plugin.getConfig().getBoolean("nameplates.rank-above-head",true)&&plugin.getConfig().getBoolean("nameplates.manage-nametags",true),"inPlayerList",plugin.getConfig().getBoolean("nameplates.rank-in-player-list",true),
                         "playerListManaged",plugin.getConfig().getBoolean("nameplates.manage-player-list",true)&&!(plugin.getConfig().getBoolean("nameplates.yield-to-tab-plugin",true)&&!VisualIdentityManager.tabPlugin().isEmpty())));
@@ -381,7 +389,7 @@ final class AppApiManager {
                     case "/v1/data/community-tools" -> onMain(rev, () -> communityTools.data(query.getOrDefault("player", "")));
                     case "/v1/data/staff-tasks"->onMain(rev,()->plugin.appStaffTasks());
                     case "/v1/data/setup-info"->onMain(rev,()->SimplexAdminSuite.appMap("fingerprint",fingerprint,"publicAddress",plugin.getConfig().getString("app-api.public-address",""),"port",plugin.getConfig().getInt("app-api.port",39093),"name",serverName));
-                    case "/v1/health"->SimplexAdminSuite.appMap("serverId",security.serverId(),"name",serverName,"version",plugin.getDescription().getVersion(),"features",List.of("overview","statistics","worlds","plugins","log-status","database-inspector","plugin-files-v1","moderation-center-v1","events-v1","offline-player-nbt-v1","player-nbt-backups-v1","management-v2","players-paged-v2","profile-v2","discord-settings-v1","admin-roles-v3",AdminDelegation.FEATURE,"public-chat-v1","restart-v1","admin-dashboard-v1","players-filters-v3","profile-v3","public-chat-v2","crossplay-v1","tickets-v1","tickets-v2","statistics-v2","player-warnings-v1","accounts-v1","links-v1","online-notifications-v1","memory-restart-v1","admin-log-v1","staff-chat-v1","setup-links-v1","quiet-hours-v1","nameplates-v1","app-settings-v1","staff-tasks-v1","accounts-v2","sessions-v1","mfa-v1","passkeys-v1","web-panel-v1","admin-log-v2","web-push-v1","web-prefs-v1","account-rename-v1","public-name-v1","luckperms-v1","lands-v1","nameplates-v2","access-locks-v1","player-rights-v1","luckperms-v2","changelog-v1","bans-sources-v2","permission-catalog-v2","command-rights-v1","luckperms-v3","live-switches-v1","diagnostics-v1","lag-map-v1","spark-v1","crash-manager-v1","player-connection-v1","command-rights-v2","simplex-backups-v1","world-trim-v1","discord-status-designer-v1","scoreboard-designer-v1","player-dossier-v1","bridge-v3","bark-test-v1","ad-hub-v1","history-management-v1","player-nbt-summary-v1","shortcut-preferences-v1","plugin-stage-v2",AiAdmin.FEATURE,AiAdmin.CHAT_FEATURE,"diagnostics-v3","visual-inventory-v1","console-archive-v1","server-events-v1",PowerBot.FEATURE,PowerBot.KEYWORDS_FEATURE,PowerBot.HOME_FEATURE,"moderation-qol-v1",PowerBot.CASES_FEATURE,PowerBot.BRIEFING_FEATURE,PowerBot.TIMELINE_FEATURE,"item-locker-v1",SmartRestart.FEATURE,Automations.FEATURE,"ai-chat-v2","invsee-move-v1","item-icons-v2","quick-center-v1","ai-context-v2",PowerBot.ESCALATION_FEATURE,DisconnectForensics.FEATURE,ChatSilence.FEATURE,PlayerMutes.FEATURE,"chat-sounds-v1",ServerUpdater.FEATURE,SmartAntiLag.FEATURE,"plugin-versioned-files-v1","profile-v4","visibility-fix-v1",SimplexAdminSuite.BanCenterCore.FEATURE,LiteBansMigration.FEATURE,CommunityTools.FEATURE,AccountTransfer.FEATURE,LandsAdmin.FEATURE,IdentitySignals.FEATURE,HomesAdmin.FEATURE,StructuresAdmin.FEATURE,"delivery-delay-v1",JoinShield.FEATURE,LiveMode.FEATURE,CommandVisibility.FEATURE,WorldViewer.FEATURE,PlayerSkins.FEATURE,"alt-display-v2","admin-cascade-v1",PublicWebsite.FEATURE,LinkGuard.FEATURE,ClientGuard.FEATURE).stream().filter(feature -> !feature.equals(HomesAdmin.FEATURE) || plugin.homesAdmin != null && plugin.homesAdmin.available()).filter(feature -> !feature.equals(PublicWebsite.FEATURE) || plugin.website != null).filter(feature -> !feature.equals(ClientGuard.FEATURE) || plugin.clientGuard != null).toList(),"apiVersion",1,"scope",key.scope(),"keyLabel",key.label(),"limited",key.id().startsWith("user:"),"permissions",key.id().startsWith("user:")?security.users.permissions(key.label()):List.of("*"),"time",System.currentTimeMillis(),
+                    case "/v1/health"->SimplexAdminSuite.appMap("serverId",security.serverId(),"name",serverName,"version",plugin.getDescription().getVersion(),"features",List.of("overview","statistics","worlds","plugins","log-status","database-inspector","plugin-files-v1","moderation-center-v1","events-v1","offline-player-nbt-v1","player-nbt-backups-v1","management-v2","players-paged-v2","profile-v2","discord-settings-v1","admin-roles-v3",AdminDelegation.FEATURE,"public-chat-v1","restart-v1","admin-dashboard-v1","players-filters-v3","profile-v3","public-chat-v2","crossplay-v1","tickets-v1","tickets-v2","statistics-v2","player-warnings-v1","accounts-v1","links-v1","online-notifications-v1","memory-restart-v1","admin-log-v1","staff-chat-v1","setup-links-v1","quiet-hours-v1","nameplates-v1","app-settings-v1","staff-tasks-v1","accounts-v2","sessions-v1","mfa-v1","passkeys-v1","web-panel-v1","admin-log-v2","web-push-v1","web-prefs-v1","account-rename-v1","public-name-v1","luckperms-v1","lands-v1","nameplates-v2","access-locks-v1","player-rights-v1","luckperms-v2","changelog-v1","bans-sources-v2","permission-catalog-v2","command-rights-v1","luckperms-v3","live-switches-v1","diagnostics-v1","lag-map-v1","spark-v1","crash-manager-v1","player-connection-v1","command-rights-v2","simplex-backups-v1","world-trim-v1","discord-status-designer-v1","scoreboard-designer-v1","player-dossier-v1","bridge-v3","bark-test-v1","ad-hub-v1","history-management-v1","player-nbt-summary-v1","shortcut-preferences-v1","plugin-stage-v2",AiAdmin.FEATURE,AiAdmin.CHAT_FEATURE,"diagnostics-v3","visual-inventory-v1","console-archive-v1","server-events-v1",PowerBot.FEATURE,PowerBot.KEYWORDS_FEATURE,PowerBot.HOME_FEATURE,"moderation-qol-v1",PowerBot.CASES_FEATURE,PowerBot.BRIEFING_FEATURE,PowerBot.TIMELINE_FEATURE,"item-locker-v1",SmartRestart.FEATURE,Automations.FEATURE,"ai-chat-v2","invsee-move-v1","item-icons-v2","quick-center-v1","ai-context-v2",PowerBot.ESCALATION_FEATURE,DisconnectForensics.FEATURE,ChatSilence.FEATURE,PlayerMutes.FEATURE,"chat-sounds-v1",ServerUpdater.FEATURE,PluginUpdates.FEATURE,ResourcePacks.FEATURE,ShopAdmin.FEATURE,DiscordBotAdmin.FEATURE,AdminTeam.FEATURE,StaffChat.FEATURE,SmartAntiLag.FEATURE,"plugin-versioned-files-v1","profile-v4","visibility-fix-v1",SimplexAdminSuite.BanCenterCore.FEATURE,LiteBansMigration.FEATURE,CommunityTools.FEATURE,AccountTransfer.FEATURE,LandsAdmin.FEATURE,IdentitySignals.FEATURE,HomesAdmin.FEATURE,StructuresAdmin.FEATURE,"delivery-delay-v1",JoinShield.FEATURE,LiveMode.FEATURE,CommandVisibility.FEATURE,WorldViewer.FEATURE,PlayerSkins.FEATURE,"alt-display-v2","admin-cascade-v1",PublicWebsite.FEATURE,LinkGuard.FEATURE,ClientGuard.FEATURE).stream().filter(feature -> !feature.equals(HomesAdmin.FEATURE) || plugin.homesAdmin != null && plugin.homesAdmin.available()).filter(feature -> !feature.equals(PublicWebsite.FEATURE) || plugin.website != null).filter(feature -> !feature.equals(ClientGuard.FEATURE) || plugin.clientGuard != null).filter(feature -> !feature.equals(PluginUpdates.FEATURE) || plugin.pluginUpdates != null).filter(feature -> !feature.equals(ResourcePacks.FEATURE) || plugin.resourcePacks != null).filter(feature -> !feature.equals(AdminTeam.FEATURE) || plugin.adminTeam != null).toList(),"apiVersion",1,"scope",key.scope(),"keyLabel",key.label(),"limited",key.id().startsWith("user:"),"permissions",key.id().startsWith("user:")?security.users.permissions(key.label()):List.of("*"),"time",System.currentTimeMillis(),
                         "account",SimplexAdminSuite.appMap("kind",key.id().startsWith("user:")?"user":"key","username",key.id().startsWith("user:")?key.label():"","owner",key.id().startsWith("user:")&&security.users.owner(key.label()),"manager",accounts.manager(key),"mfa",key.id().startsWith("user:")&&security.users.mfa(key.label()),"canMigrate",!key.id().startsWith("user:")&&key.scope().equals("full")&&security.users.ownerName().isEmpty()),"web",SimplexAdminSuite.appMap("domain",accounts.domain(),"url",accounts.webUrl(),"passkeys",!accounts.rpId().isEmpty()));
                     case "/v1/data/access"->{if(!key.scope().equals("full"))throw new ApiError(403,"Benutzerverwaltung benötigt full-Zugriff");yield SimplexAdminSuite.appMap("items",security.users.list(),"catalog",permissionCatalog(),"presets",rolePresets());}
                     case "/v1/data/links"->SimplexAdminSuite.appMap("items",plugin.accountLinks.store.all().stream().map(l->SimplexAdminSuite.appMap("player",l.minecraft().toString(),"name",l.name(),"discord",l.discord(),"linkedAt",l.linkedAt())).toList());
@@ -451,24 +459,29 @@ final class AppApiManager {
                 byte[] bytes=x.getRequestBody().readNBytes(1025);if(bytes.length>1024)throw new ApiError(413,"Anfrage zu groß");String text=new String(bytes,StandardCharsets.UTF_8);AppApiSecurity.checkJson(text);
                 String admin=String.valueOf(object(DiscordBotManager.Json.parse(text)).getOrDefault("admin",""));if(admin.length()>80)throw new IllegalArgumentException("Admin ungültig");
                 result=plugin.adminLog.markRead(security.notificationOwner(key),admin);
+            }else if(method.equals("POST")&&path.equals("/v1/staff-chat/action")){
+                if(plugin.staffChat==null)throw new ApiError(503,"Staff-Chat nicht geladen");
+                if(!rate("staff-chat-action:"+key.id(),60))throw new ApiError(429,"Bitte kurz warten.");
+                Map<String,Object> payload=body(x,8192);String sender=onMain(rev,()->senderName(key));
+                result=plugin.staffChat.operation(sender,key.label(),actor(key).auditName(),allows(key,StaffChat.MANAGE),payload);
             }else if(method.equals("POST")&&(path.equals("/v1/staff-chat")||path.equals("/v1/staff-chat/upload"))){
                 if(plugin.staffChat==null)throw new ApiError(503,"Staff-Chat nicht geladen");
                 if(!rate("staff-chat:"+key.id(),30))throw new ApiError(429,"Maximal 30 Staff-Nachrichten pro Minute");
-                String text;List<Map<String,Object>> files=new ArrayList<>();List<String> pings;
+                String text;long replyTo=0;List<Map<String,Object>> files=new ArrayList<>();List<String> pings;
                 if(path.endsWith("/upload")){
                     String type=String.valueOf(x.getRequestHeaders().getFirst("Content-Type")).split(";")[0].trim().toLowerCase(Locale.ROOT);
                     byte[] bytes=x.getRequestBody().readNBytes(StaffChat.MAX_FILE+1);if(bytes.length>StaffChat.MAX_FILE)throw new ApiError(413,"Datei größer als 8 MiB");
-                    text=query.getOrDefault("text","");files.add(plugin.staffChat.store(query.getOrDefault("name","datei"),type,bytes));
+                    text=query.getOrDefault("text","");replyTo=AdminActivityLog.number(query.getOrDefault("reply","0"));files.add(plugin.staffChat.store(query.getOrDefault("name","datei"),type,bytes));
                     pings=Arrays.stream(query.getOrDefault("pings","").split(",")).map(String::trim).filter(v->!v.isBlank()).toList();
                 }else{
                     if(!"application/json".equals(String.valueOf(x.getRequestHeaders().getFirst("Content-Type")).split(";")[0].trim()))throw new ApiError(415,"application/json erforderlich");
                     byte[] bytes=x.getRequestBody().readNBytes(8193);if(bytes.length>8192)throw new ApiError(413,"Nachricht zu groß");String body=new String(bytes,StandardCharsets.UTF_8);AppApiSecurity.checkJson(body);Map<String,Object> payload=object(DiscordBotManager.Json.parse(body));
-                    text=String.valueOf(payload.getOrDefault("text",""));pings=payload.get("pings") instanceof List<?> l?l.stream().map(String::valueOf).toList():List.of();
+                    text=String.valueOf(payload.getOrDefault("text",""));replyTo=AdminActivityLog.number(payload.getOrDefault("reply",0));pings=payload.get("pings") instanceof List<?> l?l.stream().map(String::valueOf).toList():List.of();
                 }
                 if(pings.size()>60)throw new IllegalArgumentException("Zu viele Erwähnungen");
                 if(generation.get()!=rev||!security.valid(key))throw new ApiError(401,"API-Zugang wurde geändert");
                 String sender=onMain(rev,()->senderName(key));
-                result=plugin.staffChat.fromApp(sender,text,files,pings,actor(key).auditName());
+                result=plugin.staffChat.fromApp(sender,text,files,pings,actor(key).auditName(),key.label(),replyTo);
             }else if(method.equals("POST")&&path.equals("/v1/chat/clear")){
                 if(!key.scope().equals("full"))throw new ApiError(403,"Chatverlauf leeren benötigt full-Zugriff");
                 if(!rate("chat-clear:"+key.id(),6))throw new ApiError(429,"Bitte kurz warten");
@@ -741,6 +754,10 @@ final class AppApiManager {
         out.add(SimplexAdminSuite.appMap("id",WorldViewer.VIEW,"title","Weltkarte und 3D-Welt ansehen","group","Welt","explain","Karte, 3D-Ansicht und Live-Positionen aller Spieler.","level","read"));
         out.add(SimplexAdminSuite.appMap("id",WorldViewer.TELEPORT,"title","Spieler über die Karte teleportieren","group","Welt","explain","Online-Spieler an eine Kartenposition versetzen.","level","critical"));
         out.add(SimplexAdminSuite.appMap("id",WorldViewer.TEXTURES,"title","Minecraft-Texturen laden","group","Welt","explain","Offizielle Texturen von Mojang für die 3D-Ansicht laden.","level","change"));
+        out.add(SimplexAdminSuite.appMap("id",ResourcePacks.VIEW,"title","Ressourcenpakete ansehen","group","Server","explain","Java- und Bedrock-Pakete, Auslieferung und Status je Spieler.","level","read"));
+        out.add(SimplexAdminSuite.appMap("id",ResourcePacks.MANAGE,"title","Ressourcenpakete verwalten","group","Server","explain","Pakete hochladen, bearbeiten, verteilen und Auslieferung einstellen. Benötigt Vollzugriff.","level","critical"));
+        out.add(SimplexAdminSuite.appMap("id",ShopAdmin.MANAGE,"title","Shop verwalten","group","Community","explain","Artikel, Items, Preise, Kategorien und Bestand ändern sowie offene Käufe klären.","level","change"));
+        out.add(SimplexAdminSuite.appMap("id",StaffChat.MANAGE,"title","Staff-Chat moderieren","group","Tickets & Chat","explain","Nachrichten anderer löschen und Nachrichten anpinnen.","level","change"));
         out.add(SimplexAdminSuite.appMap("id","devices.manage","title","Alle Geräte & Sitzungen sehen, umbenennen, sperren und abmelden","group","Zugänge","explain","Kann andere Admins abmelden oder Geräte sperren.","level","critical"));
         return out;
     }
@@ -749,7 +766,7 @@ final class AppApiManager {
         Set<String> known=new HashSet<>(permissionCatalog().stream().map(r->String.valueOf(r.get("id"))).toList());
         List<String> support=List.of("action.dashboard","data.overview","data.players","data.profile","data.tickets","data.ticket","ticket.reply","ticket.claim","ticket.priority","ticket.close","ticket.reopen","data.reports","action.reports.update","data.chat","data.staff-chat","staff-chat.send","data.staff-tasks","action.tasks.update","data.chat-silence",ChatSilence.MANAGE);
         List<String> moderator=new ArrayList<>(support);moderator.addAll(List.of(PowerBot.VIEW,PowerBot.MANAGE,"data.bans","action.bans.remove","data.litebans","data.ban-center",BanCenterApi.MANAGE,JoinShield.VIEW,ClientGuard.VIEW,AntiSpamApi.VIEW,"action.player.punish","action.player.info","action.player.history","action.player.notes","action.player.watchlist","data.alts","data.events","action.events.ack","data.access-locks","action.locks.update","data.commands","action.commands.update","data.admin-log","chat.send","data.diagnostics"));
-        List<String> admin=new ArrayList<>(moderator);admin.addAll(List.of("data.statistics","data.statistics-rows","data.worlds","data.plugins","data.luckperms","action.luckperms.edit","action.commands.global","data.lands","action.lands.access",LandsAdmin.MANAGE,"data.nameplates","data.inventory","data.snapshots","action.player.action","action.player.right","action.player.rights","data.vpn-whitelist","data.vpn-kicks","data.alt-dashboard","data.devices","data.operations","data.admin-dashboard","diagnostics.run","diagnostics.manage","data.server-updater","data.anti-lag",SmartAntiLag.MANAGE,JoinShield.VIEW,JoinShield.MANAGE,AntiSpamApi.MANAGE,WorldViewer.VIEW,WorldViewer.TELEPORT,ClientGuard.MANAGE));
+        List<String> admin=new ArrayList<>(moderator);admin.addAll(List.of("data.statistics","data.statistics-rows","data.worlds","data.plugins","data.luckperms","action.luckperms.edit","action.commands.global","data.lands","action.lands.access",LandsAdmin.MANAGE,"data.nameplates","data.inventory","data.snapshots","action.player.action","action.player.right","action.player.rights","data.vpn-whitelist","data.vpn-kicks","data.alt-dashboard","data.devices","data.operations","data.admin-dashboard","diagnostics.run","diagnostics.manage","data.server-updater","data.anti-lag",SmartAntiLag.MANAGE,ResourcePacks.VIEW,"data.community-tools",ShopAdmin.MANAGE,StaffChat.MANAGE,JoinShield.VIEW,JoinShield.MANAGE,AntiSpamApi.MANAGE,WorldViewer.VIEW,WorldViewer.TELEPORT,ClientGuard.MANAGE));
         List<Map<String,Object>> out=new ArrayList<>();
         out.add(SimplexAdminSuite.appMap("id","support","title","Supporter","explain","Tickets, Reports und Chat – keine Strafen.","permissions",support.stream().filter(known::contains).toList()));
         out.add(SimplexAdminSuite.appMap("id","moderator","title","Moderator","explain","Wie Supporter, dazu Banns, Strafen, Rechte-Sperren und Admin-Log.","permissions",moderator.stream().filter(known::contains).toList()));
@@ -901,6 +918,7 @@ final class AppApiManager {
                 // Shown only to the executing operator/console, never broadcast.
                 sender.sendMessage("§aEinmaliger Setup-Link für "+user+" ("+minutes+" min). Nicht öffentlich teilen:");if(!link.isBlank())sender.sendMessage(link);else{sender.sendMessage("§7Code: §f"+code);sender.sendMessage("§7Fingerabdruck: §f"+fingerprint);sender.sendMessage("§7Tipp: §f/sas app address <IP>:"+apiPort()+" §7einmal ausführen, dann entsteht ein vollständiger Link.");}
                 plugin.expansionAudit(sender.getName(),null,"Setup-Link erstellt",user+" · "+minutes+" min");}
+            case "minimum"->{if(args.length<2||!args[1].matches("off|[0-9]+(\\.[0-9]+){0,2}"))throw new IllegalArgumentException("/sas app minimum <Version|off>");plugin.getConfig().set("app-api.minimum-app-version",args[1].equals("off")?"":args[1]);plugin.saveConfig();sender.sendMessage(args[1].equals("off")?"§aJede App-Version ist erlaubt.":"§aAb jetzt ist mindestens App "+args[1]+" nötig.");}
             case "keys"->{for(var key:security.keys())sender.sendMessage(key.id()+" · "+key.label()+" · "+key.scope());}
             case "domain"->{String domain=AccountApi.validateDomain(args.length>1?args[1]:"");plugin.getConfig().set("app-api.public-domain",domain);plugin.saveConfig();sender.sendMessage(domain.isEmpty()?"§aDomain entfernt. Webpanel bleibt unter https://Server-IP:Port erreichbar; Passkeys sind ohne Domain aus.":"§aDomain gespeichert: https://"+domain+"/ · DNS und ein gültiges HTTPS-Zertifikat (z. B. Reverse-Proxy) einrichten, dann funktionieren Passkeys.");plugin.expansionAudit(sender.getName(),null,"Webpanel-Domain",domain.isEmpty()?"entfernt":domain);}
             case "rename"->{if(args.length<3)throw new IllegalArgumentException("/sas app rename <alter Name> <neuer Name>");hub.rename(AppUsers.username(args[1]),AppUsers.username(args[2]),sender instanceof Player?sender.getName():"Serverkonsole");sender.sendMessage("§aBenutzername geändert: §f"+AppUsers.username(args[1])+" §7→ §f"+AppUsers.username(args[2])+"§a. Passwort, 2FA, Passkeys, Rechte und Geräte bleiben erhalten.");}
@@ -954,6 +972,68 @@ final class AppApiManager {
         }catch(Exception e){sender.sendMessage("§cNotfall-Reset: "+e.getMessage());}
     }
     /** 9.9.0 recovery commands that only the real server console may run (never in-game, RCON relays, Discord or the app). */
+    /** 11.0.0: /sas setup on the server console – one command brings the main admin back into the app. */
+    void mainSetup(CommandSender sender,String[] args){
+        if(!(sender instanceof org.bukkit.command.ConsoleCommandSender)){sender.sendMessage("§cDer Setup-Link des Hauptadmins wird nur direkt in der Serverkonsole ausgegeben.");return;}
+        try{
+            int minutes=30;String wanted="";
+            for(int i=1;i<args.length;i++)if(args[i].matches("[0-9]{1,5}"))minutes=Math.max(5,Math.min(1440,Integer.parseInt(args[i])));else wanted=args[i];
+            boolean started=false;
+            if(!plugin.getConfig().getBoolean("app-api.enabled",false)){plugin.getConfig().set("app-api.enabled",true);plugin.saveConfig();reload();started=true;}
+            String user=security.users.ownerName(),password="";
+            if(user.isEmpty()){
+                if(wanted.isEmpty())wanted=plugin.mainAdminName();
+                String[] created=security.users.emergencyReset(wanted);user=created[0];password=created[1];
+            }else if(!security.users.enabled(user))security.users.setEnabled(user,true);
+            final String name=user,secret=password;final int time=minutes;
+            // A freshly started API needs a moment for its certificate; the fingerprint belongs into the link.
+            Bukkit.getScheduler().runTaskLater(plugin,()->printSetup(sender,name,secret,time),started?80L:1L);
+            if(started)sender.sendMessage("§7App-API war aus und wird eingeschaltet …");
+        }catch(Exception e){sender.sendMessage("§cSetup-Link: "+e.getMessage());}
+    }
+    private void printSetup(CommandSender sender,String user,String password,int minutes){
+        try{
+            String code=security.users.setupCode(user,minutes,System.currentTimeMillis(),true),endpoint=setupEndpoint(),link=setupLink(endpoint,code,user);
+            sender.sendMessage("§b════════ Simplex Panel · Setup-Link ════════");
+            sender.sendMessage("§7Hauptadmin: §f"+user+" §7· gültig §f"+minutes+" Minuten §7· nur einmal nutzbar");
+            if(!link.isBlank()){sender.sendMessage("§7Link kopieren und auf dem iPhone in Safari oder in der App unter „Link einfügen“ öffnen:");sender.sendMessage("§f"+link);}
+            else{sender.sendMessage("§eDie öffentliche Adresse ist noch nicht bekannt. Einmal setzen: §f/sas app address <IP>:"+apiPort()+"§e und danach §f/sas setup§e wiederholen.");sender.sendMessage("§7Code: §f"+code);sender.sendMessage("§7Fingerabdruck: §f"+fingerprint);}
+            if(!password.isEmpty())sender.sendMessage("§7Neuer Zugang · Einmal-Passwort: §f"+password+" §7(danach ändern)");
+            sender.sendMessage("§7Webpanel: §f"+webAddress());
+            sender.sendMessage("§cNicht weitergeben. Wer den Link öffnet, ist als Hauptadmin angemeldet.");
+            sender.sendMessage("§b═══════════════════════════════════════");
+            plugin.expansionAudit("Serverkonsole",null,"Setup-Link für Hauptadmin erstellt",user+" · "+minutes+" min");
+        }catch(Exception e){sender.sendMessage("§cSetup-Link: "+e.getMessage());}
+    }
+    List<Map<String,Object>> presets(){return rolePresets();}
+    @SuppressWarnings("unchecked") Set<String> presetRights(String id){
+        for(var p:rolePresets())if(p.get("id").equals(id))return new HashSet<>((List<String>)p.get("permissions"));
+        throw new IllegalArgumentException("Unbekannte Rechtevorlage.");
+    }
+    /** One-time setup link for an account; never logged. */
+    Map<String,Object> setupFor(String user,int minutes)throws java.io.IOException{
+        String code=security.users.setupCode(user,minutes,System.currentTimeMillis());
+        return SimplexAdminSuite.appMap("setupLink",setupLink(setupEndpoint(),code,user),"setupCode",code,"fingerprint",fingerprint,"minutes",minutes);
+    }
+    /** 11.0.0: old app builds get one clear message instead of half-working pages. Web panel and API keys send no app version. */
+    private String outdatedApp(String version){
+        String minimum=plugin.getConfig().getString("app-api.minimum-app-version","6.0.0").trim();
+        if(version==null||version.isBlank()||!minimum.matches("[0-9]+(\\.[0-9]+){0,2}")||UpdateLogic.compare(version,minimum)>=0)return "";
+        return "Bitte zuerst die App aktualisieren: Version "+minimum+" oder neuer ist erforderlich (installiert: "+AppUsers.clean(version,20)+"). Download: "+APP_DOWNLOAD;
+    }
+    static final String APP_DOWNLOAD="https://github.com/Robin9094707/PANELAPios/releases/latest";
+    /** Everyone who may manage access can see the roster; only the main admin changes it. */
+    private void adminTeam(HttpExchange x,AppApiSecurity.Key key,String method,long rev)throws Exception{
+        if(plugin.adminTeam==null)throw new ApiError(503,"Admin-Team nicht geladen");
+        boolean owner=key.id().startsWith("user:")?security.users.owner(key.label()):key.scope().equals("full");
+        if(!owner)requirePermission(key,"data.access");
+        if(method.equals("GET")){send(x,200,onMain(rev,()->plugin.adminTeam.data(owner)));return;}
+        if(!method.equals("POST"))throw new ApiError(405,"Methode nicht erlaubt");
+        if(!owner)throw new ApiError(403,"Nur der Hauptadmin kann das Admin-Team ändern.");
+        Map<String,Object> input=body(x,8192);String actor=actorName(key),discord=String.valueOf(input.getOrDefault("discord","")).trim();
+        if(!discord.isEmpty()&&discord.matches("[0-9]{15,22}")){var bot=onMain(rev,()->plugin.discordRelay());if(bot!=null&&bot.configured())bot.validateLinkTarget(discord);}
+        send(x,200,onMain(rev,()->plugin.adminTeam.apply(actor,input)));
+    }
     static final Set<String> CONSOLE_ONLY=Set.of("user-reset","owner-transfer","unlock","recovery");
     private void recovery(CommandSender sender,String[] args){
         if(!(sender instanceof org.bukkit.command.ConsoleCommandSender)){sender.sendMessage("§cDieser Wiederherstellungsbefehl ist nur direkt in der Serverkonsole möglich.");return;}
@@ -968,6 +1048,8 @@ final class AppApiManager {
             case "unlock"->{if(args.length<2)throw new IllegalArgumentException("/sas app unlock <Benutzer>");int n=security.users.unlockAll(args[1]);sender.sendMessage("§a"+n+" gesperrte Geräte von "+AppUsers.username(args[1])+" freigegeben.");}
             default->{
                 sender.sendMessage("§6════════ Simplex Panel · Wiederherstellung (nur Konsole) ════════");
+                sender.sendMessage("§fsas setup [Name] §7– Setup-Link für App und Web, auch wenn alles abgemeldet ist");
+                sender.sendMessage("§fsas app minimum <Version|off> §7– Mindestversion der App");
                 sender.sendMessage("§fsas app users §7– alle App-Benutzer, Hauptadmin, 2FA, Geräte");
                 sender.sendMessage("§fsas app owner-reset [Name] §7– Hauptadmin: Einmal-Passwort, 2FA/Passkeys entfernen");
                 sender.sendMessage("§fsas app user-reset <Name> §7– beliebiger Benutzer: Einmal-Passwort, 2FA/Passkeys entfernen");

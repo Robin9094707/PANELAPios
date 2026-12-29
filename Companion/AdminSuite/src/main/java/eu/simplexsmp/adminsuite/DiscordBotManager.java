@@ -1056,6 +1056,15 @@ final class DiscordBotManager {
         if(raw instanceof List<?> channels)for(Object value:channels)if(value instanceof Map<?,?> c&&visibleChannel(c)&&Set.of(0,5).contains(intValue(c.get("type"),-1)))rows.add(mapOf("id",string(c.get("id")),"name",string(c.get("name")),"category",string(c.get("parent_id"))));
         return mapOf("items",rows,"guild",guildId());
     }
+    Object appRoles()throws Exception {
+        var response=featureRequest("GET","/guilds/"+guildId()+"/roles",null);if(response.statusCode()!=200)return List.of();
+        List<Object> rows=new ArrayList<>();if(Json.parse(response.body()) instanceof List<?> all)for(Object value:all)if(value instanceof Map<?,?> r&&!Boolean.TRUE.equals(r.get("managed"))&&!guildId().equals(string(r.get("id"))))rows.add(mapOf("id",string(r.get("id")),"name",string(r.get("name")),"color",roleColor(r)));
+        return rows;
+    }
+    Map<String,Object> appStatus() {
+        return mapOf("enabled",enabled(),"configured",configured(),"connected",connected,"summary",summary(),"name",botDisplayName,"avatar",botAvatarUrl,"guildId",guildId(),"token",tokenMasked(),"lastCommandSync",lastCommandSyncAt,"interactions",interactionsReceived.get(),"interactionFailures",interactionFailures.get(),
+            "droppedLogs",droppedModerationLogs.get(),"pendingConfirmations",pendingAdminActions.size(),"error","connected".equals(lastError)||"disabled".equals(lastError)?"":DiscordDiagnostics.safe(lastError,token()));
+    }
     void appValidateChannel(String id)throws Exception {
         if(!id.matches("[0-9]{15,22}")||!enabled()||!configured())throw new IllegalArgumentException("Discord-Bot oder Kanal-ID nicht gültig.");
         var response=featureRequest("GET","/channels/"+id,null);Object raw=Json.parse(response.body());
@@ -1422,7 +1431,7 @@ final class DiscordBotManager {
         properties.put("device", "Simplex Admin Suite");
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("token", token());
-        data.put("intents", 33281);
+        data.put("intents", 34305); // guilds, messages, reactions (not privileged), message content
         data.put("properties", properties);
         sendGateway(mapOf("op", 2, "d", data));
     }
@@ -1539,6 +1548,7 @@ final class DiscordBotManager {
         } else if (type.equals("GUILD_ROLE_DELETE") && guildId().equals(string(data.get("guild_id")))) {
             guildRolePermissions.remove(string(data.get("role_id")));
         } else if (type.equals("MESSAGE_CREATE")) handleDiscordMessage(data);
+        else if (type.startsWith("MESSAGE_")) { if (plugin.staffChat != null) plugin.staffChat.discordEvent(type, data); }
         else if (type.equals("INTERACTION_CREATE")) handleInteraction(data);
         else if((type.equals("CHANNEL_DELETE")||type.equals("THREAD_DELETE"))&&guildId().equals(string(data.get("guild_id")))){String deleted=string(data.get("id"));if(plugin.tickets!=null)plugin.tickets.store.channelDeleted(deleted);featureJob(()->{if(deleted.equals(statisticsChannel))clearStatisticsChannel();});}
     }

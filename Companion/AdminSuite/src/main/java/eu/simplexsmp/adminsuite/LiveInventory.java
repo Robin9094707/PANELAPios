@@ -322,7 +322,7 @@ final class LiveInventory implements AutoCloseable {
             return true;
         }
         if (!path.equals("/v1/invsee") && !path.equals("/v1/invsee/pack") && !path.equals("/v1/invsee/icons")) return false;
-        if (!path.endsWith("/icons") || !api.allows(key, "data.snapshot-content")) api.requirePermission(key, READ);
+        if (!path.endsWith("/icons") || !api.allows(key, "data.snapshot-content") && !api.allows(key, ShopAdmin.VIEW)) api.requirePermission(key, READ);
         var query = AppApiManager.query(exchange.getRequestURI());
         Object out;
         if (path.endsWith("/pack") && method.equals("POST")) {

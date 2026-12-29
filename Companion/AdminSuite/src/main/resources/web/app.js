@@ -18,6 +18,7 @@
     { group: "Community", items: [
       { id: "players", label: "Spieler", icon: "users", perm: "data.players" },
       { id: "community-tools", label: "Community-Verwaltung", icon: "box", perm: "data.community-tools", feature: "community-tools-v1", keywords: "Simplex Points Punkte Shop Angebote Quick Delivery Zustellung Discord Einladung Spieltag Scoreboard" },
+      { id: "shop", label: "Shop", icon: "star", perm: "data.community-tools", feature: "shop-admin-v2", keywords: "Artikel Angebote Items Preise Punkte Käufe Kategorien" },
       { id: "account-transfer", label: "Account-Transfer", icon: "users", full: true, owner: true, mainAdmin: true, feature: "account-transfer-v1", keywords: "Spielerdaten Profil Inventar tauschen Homes umziehen LuckPerms" },
       { id: "tickets", label: "Tickets", icon: "ticket", perm: "data.tickets", badge: "tickets" },
       { id: "staff-chat", label: "Staff-Chat", icon: "team", perm: "data.staff-chat", feature: "staff-chat-v1" },
@@ -34,9 +35,11 @@
       { id: "smart-restart", label: "Smart-Neustart", icon: "clock", perm: "data.operations", feature: "smart-restart-v1" },
       { id: "anti-lag", label: "Smart Anti-Lag", icon: "activity", perm: "data.anti-lag", feature: "smart-anti-lag-v1", keywords: "Lag Lagmaschine Hotspot Mobs Redstone Trichter TPS MSPT" },
       { id: "server-updater", label: "Server-Updater", icon: "download", perm: "data.server-updater", feature: "server-updater-v1", keywords: "Paper Build Update Version server.jar" },
+      { id: "plugin-updates", label: "Update-Zentrale", icon: "download", perm: "data.plugins", feature: "plugin-updates-v1", keywords: "Plugin Updates Modrinth Hangar Spigot GitHub Bibliotheken veraltet JAR" },
       { id: "diagnostics", label: "Diagnose", icon: "activity", perm: "data.diagnostics", feature: "diagnostics-v1", badge: "diagnostics" },
       { id: "statistics", label: "Statistiken", icon: "chart", perm: "data.statistics" },
       { id: "worlds", label: "Welten", icon: "globe", perm: "data.worlds" },
+      { id: "resource-packs", label: "Ressourcenpakete", icon: "layers", perm: "data.resource-packs", feature: "resource-packs-v1", keywords: "Texture Pack Bedrock Java Geyser mcpack zip Texturen" },
       { id: "world", label: "Weltansicht (Karte & 3D)", icon: "map", perm: "data.world-viewer", feature: "world-viewer-v1", keywords: "Karte Map 3D Welt begehen Spielerpositionen live Texturen" },
       { id: "join-shield", label: "Notfallbann & IP-Limit", icon: "shield", perm: "data.join-shield", feature: "join-shield-v1", keywords: "Bot Botwelle Notfall IP Limit Scan Beitritt Schutz" },
       { id: "client-guard", label: "Client-Schutz & Vanilla-Pflicht", icon: "shieldCheck", perm: "data.client-guard", feature: "client-guard-v1", keywords: "Meteor Wurst Cheat Hack Mods Fabric Forge Vanilla Pflicht Brand Kanal Voice Chat Fingerabdruck Probe" },
@@ -60,6 +63,7 @@
     ] },
     { group: "Studio", items: [
       { id: "discord-status", label: "Discord-Status", icon: "palette", perm: "data.discord-status", feature: "discord-status-designer-v1" },
+      { id: "discord-bot", label: "Discord-Bot", icon: "send", perm: "data.discord-channels", feature: "discord-bot-admin-v1", keywords: "Discord Bot Token Kanäle Rollen Befehle" },
       { id: "scoreboard", label: "Scoreboard", icon: "layers", perm: "data.scoreboard", feature: "scoreboard-designer-v1" },
       { id: "website", label: "Website", icon: "globe", perm: "data.website", feature: "website-v1", keywords: "Homepage Webseite Domain Port News Ankündigungen Banner Spieler online Geschichte Regeln HTML KI" },
       { id: "ad-hub", label: "Werbe-Zentrale", icon: "send", perm: "data.discord-ads", feature: "ad-hub-v1", badge: "adHub" }
@@ -70,6 +74,7 @@
       { id: "changelog", label: "Neuigkeiten", icon: "sparkles", perm: null, feature: "changelog-v1" }
     ] },
     { group: "Zugänge", items: [
+      { id: "admin-team", label: "Admin-Team", icon: "shieldCheck", perm: null, feature: "admin-team-v1", keywords: "Admins Minecraft Discord Panel verknüpfen Rollen hinzufügen" },
       { id: "admin-access", label: "Admin-Zugänge & Kontoverknüpfung", icon: "key", perm: null, feature: "admin-delegation-v1", keywords: "Minecraft Discord verknüpfen Unteradmins deaktivieren pausieren" },
       { id: "users", label: "Benutzer & Rechte", icon: "key", perm: "data.access", full: true },
       { id: "sessions", label: "Geräte & Sitzungen", icon: "devices", perm: null },

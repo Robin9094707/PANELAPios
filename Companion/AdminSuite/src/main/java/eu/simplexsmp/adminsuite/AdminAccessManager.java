@@ -78,6 +78,23 @@ final class AdminAccessManager {
             for (UUID id : changed) { plugin.invalidateAdminSession(id); Player online = Bukkit.getPlayer(id); if (online != null) { online.closeInventory(); try { online.updateCommands(); } catch (RuntimeException ignored) { } } }
         }
     }
+    /** 11.0.0 admin team: roster access. A locked person keeps the stored role, only its effect pauses. */
+    UUID owner() { return owner; }
+    boolean isOwner(UUID id) { return id != null && id.equals(owner); }
+    synchronized Set<UUID> assigned() {
+        Set<UUID> out = new LinkedHashSet<>();
+        for (String key : state.stringPropertyNames()) if (key.endsWith(".role") && !Set.of("INHERIT", "NONE").contains(state.getProperty(key)))
+            try { out.add(UUID.fromString(key.substring(0, key.length() - 5))); } catch (IllegalArgumentException ignored) { }
+        return out;
+    }
+    String roleKey(UUID id) { Role r = role(id); return r == Role.CUSTOM ? "CUSTOM:" + customRole(id) : r.name(); }
+    /** True when this player would be an admin if nothing was locked. */
+    boolean candidate(Player p) {
+        Role r = role(p.getUniqueId());
+        return r != Role.INHERIT && r != Role.NONE || r == Role.INHERIT && (p.hasPermission("simplexadminsuite.admin") || p.hasPermission("simplexadminsuite.*") || p.hasPermission("*"));
+    }
+    void reapply(Player p) { revisions.merge(p.getUniqueId(), 1L, Long::sum); applyAttachment(p); }
+    private boolean teamLocked(UUID id) { return plugin.adminTeam != null && plugin.adminTeam.locked(id); }
     boolean panelSuspended(UUID id) { return panelSuspended.contains(id); }
 
     /** 10.28.0: removing an admin in the game (role "none") also deactivates the linked panel account and logs it out. */
@@ -94,7 +111,7 @@ final class AdminAccessManager {
     boolean allows(CommandSender sender, String node, boolean inherited) {
         if (!(sender instanceof Player p) || !node.startsWith("simplexadminsuite.")) return inherited;
         if (master(p)) return true;
-        if (panelSuspended.contains(p.getUniqueId()) && !PUBLIC.contains(node)) return false;
+        if ((panelSuspended.contains(p.getUniqueId()) || teamLocked(p.getUniqueId())) && !PUBLIC.contains(node)) return false;
         if(node.equals("simplexadminsuite.discord.design")||node.equals("simplexadminsuite.discordstatus")||node.contains(".opendiscord"))return false;
         if (node.equals("simplexadminsuite.admin")) return hasAccess(p.getUniqueId(), p, Map.of());
         Role role = role(p.getUniqueId());
@@ -157,7 +174,7 @@ final class AdminAccessManager {
     }
     boolean hasAccess(UUID id,Player online,Map<String,Boolean> inherited) {
         if(id.equals(owner)||Bukkit.getOfflinePlayer(id).isOp())return true;
-        if(panelSuspended.contains(id))return false;
+        if(panelSuspended.contains(id)||teamLocked(id))return false;
         if(role(id)==Role.NONE)return false;
         for(String node:nodes)if(administrative(node)&&effective(id,node,online,inherited))return true;
         return false;

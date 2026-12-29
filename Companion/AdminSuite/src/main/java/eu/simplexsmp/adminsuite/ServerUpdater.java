@@ -97,6 +97,8 @@ final class ServerUpdater {
   /** The launcher JAR from the JVM class path (java -jar server.jar), resolved against the working directory. */
   static Path serverJar() {
     String configured = System.getProperty("simplex.serverJar", "");
+    // 11.0.0: SimplexStart puts itself on the class path. The updater has to replace the Paper JAR it starts, never the launcher.
+    if (configured.isBlank() && !System.getProperty("simplex.start.version", "").isBlank()) configured = "server.jar";
     String classPath = configured.isBlank() ? System.getProperty("java.class.path", "") : configured;
     for (String part : classPath.split(java.io.File.pathSeparator)) {
       if (!part.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
@@ -191,6 +193,27 @@ final class ServerUpdater {
 
   private static String enc(String value) { return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8); }
 
+  // ------------------------------------------------------------------ daily check (11.0.0)
+
+  private volatile Map<String, Object> daily = Map.of("checkedAt", 0L, "newest", 0, "newer", 0);
+
+  /** Newest stable build of the SAME Minecraft version. Optionally staged; the switch happens at the next restart. */
+  void daily(String actor) {
+    if (!plugin.getConfig().getBoolean("server-updater.auto-check", true)) return;
+    try {
+      Installed in = installed();
+      Set<String> channels = channels();
+      List<Build> newer = builds(in.project, in.minecraft, true).stream().filter(b -> channels.contains(b.channel) && b.id > in.build).toList();
+      Build newest = newer.isEmpty() ? null : newer.get(0);
+      daily = SimplexAdminSuite.appMap("checkedAt", System.currentTimeMillis(), "newest", newest == null ? in.build : newest.id, "newer", newer.size());
+      if (newest == null || in.build < 0 || !plugin.getConfig().getBoolean("server-updater.auto-install", false)) return;
+      boolean prepared = history().stream().anyMatch(h -> Boolean.TRUE.equals(h.get("ok")) && (in.minecraft + "-" + newest.id).equals(h.get("to")));
+      if (!prepared && in.jarProblem.isEmpty()) install(actor, in.minecraft, newest.id);
+    } catch (Exception e) {
+      daily = SimplexAdminSuite.appMap("checkedAt", System.currentTimeMillis(), "newest", 0, "newer", 0, "error", Objects.toString(e.getMessage(), e.getClass().getSimpleName()));
+    }
+  }
+
   // ------------------------------------------------------------------ status for app & web
 
   Map<String, Object> status(String requestedVersion, boolean refresh, boolean manage) throws Exception {
@@ -201,7 +224,8 @@ final class ServerUpdater {
     out.put("installed", SimplexAdminSuite.appMap("project", in.project, "brand", in.brand, "minecraft", in.minecraft, "build", in.build, "commit", in.commit,
         "jar", in.jar == null ? "" : in.jar.getFileName().toString(), "jarProblem", in.jarProblem, "java", in.java, "bukkit", Bukkit.getVersion()));
     out.put("policy", SimplexAdminSuite.appMap("allowMinecraftUpgrade", allowUpgrade, "includeExperimental", plugin.getConfig().getBoolean("server-updater.include-experimental", false),
-        "keepBackups", keepBackups()));
+        "keepBackups", keepBackups(), "autoCheck", plugin.getConfig().getBoolean("server-updater.auto-check", true), "autoInstall", plugin.getConfig().getBoolean("server-updater.auto-install", false)));
+    out.put("daily", daily);
     String error = "";
     List<Map<String, Object>> rows = new ArrayList<>(), versionRows = new ArrayList<>();
     int newer = 0;
@@ -402,6 +426,8 @@ final class ServerUpdater {
     if (body.containsKey("allowMinecraftUpgrade")) plugin.getConfig().set("server-updater.allow-minecraft-upgrade", Boolean.TRUE.equals(body.get("allowMinecraftUpgrade")));
     if (body.containsKey("includeExperimental")) plugin.getConfig().set("server-updater.include-experimental", Boolean.TRUE.equals(body.get("includeExperimental")));
     if (body.get("keepBackups") instanceof Number n) plugin.getConfig().set("server-updater.keep-backups", Math.max(1, Math.min(10, n.intValue())));
+    if (body.get("autoCheck") instanceof Boolean on) plugin.getConfig().set("server-updater.auto-check", on);
+    if (body.get("autoInstall") instanceof Boolean on) plugin.getConfig().set("server-updater.auto-install", on);
     plugin.saveConfig();
     plugin.suiteAudit(actor, "Server-Updater eingestellt", "Versionswechsel " + plugin.getConfig().getBoolean("server-updater.allow-minecraft-upgrade") + " · Vorabversionen " + plugin.getConfig().getBoolean("server-updater.include-experimental"));
     synchronized (cache) { cache.clear(); }

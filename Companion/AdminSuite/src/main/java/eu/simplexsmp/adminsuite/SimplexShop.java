@@ -22,16 +22,51 @@ final class SimplexShop implements Listener {
     void open(Player p,int page){
         if(!allowed(p))return;
         try {
-            deliverPending(p);List<CommunityMenus.Row> rows=new ArrayList<>();long now=System.currentTimeMillis();
-            for(var o:store.offers())if(o.enabled()&&(o.expires()==0||o.expires()>now)){
-                String name=t(p,o.de(),o.en());String detail=cost(o)+" • "+t(p,"Bestand: ","Stock: ")+(o.stock()<0?t(p,"unendlich","unlimited"):o.stock());
+            deliverPending(p);var metas=store.metas();List<EconomyStore.Offer> visible=visible(metas);
+            // 11.0.0: with several categories the shop opens with an overview instead of one long list.
+            List<String> categories=visible.stream().map(o->metas.getOrDefault(o.id(),EconomyStore.Meta.NONE).category()).filter(c->!c.isBlank()).distinct().toList();
+            if(categories.size()>1){home(p,visible,metas,categories);return;}
+            list(p,visible,metas,t(p,"Simplex-Shop","Simplex Shop"),page,false);
+        }catch(Exception e){error(p,e);}
+    }
+    private List<EconomyStore.Offer> visible(Map<String,EconomyStore.Meta> metas)throws Exception {
+        long now=System.currentTimeMillis();return store.offers().stream().filter(o->o.enabled()&&(o.expires()==0||o.expires()>now)).sorted(order(metas)).toList();
+    }
+    static Comparator<EconomyStore.Offer> order(Map<String,EconomyStore.Meta> metas){
+        return Comparator.comparing((EconomyStore.Offer o)->!metas.getOrDefault(o.id(),EconomyStore.Meta.NONE).featured()).thenComparingLong(o->metas.getOrDefault(o.id(),EconomyStore.Meta.NONE).position()).thenComparing(o->o.de().toLowerCase(Locale.ROOT));
+    }
+    /** "Deutsch | English" lets one field serve both languages. */
+    private String category(Player p,String value){String[] a=value.split("\\|",2);return a.length==2?t(p,a[0].strip(),a[1].strip()):value;}
+    private String balance(Player p){return t(p,"Dein Guthaben: ","Your balance: ")+plugin.getPointsApi().balance(p.getUniqueId())+" SP";}
+    private void home(Player p,List<EconomyStore.Offer> all,Map<String,EconomyStore.Meta> metas,List<String> categories){
+        List<CommunityMenus.Row> rows=new ArrayList<>();
+        List<EconomyStore.Offer> top=all.stream().filter(o->metas.getOrDefault(o.id(),EconomyStore.Meta.NONE).featured()).toList();
+        if(!top.isEmpty())rows.add(new CommunityMenus.Row("★ "+t(p,"Empfohlen","Featured"),top.size()+" "+t(p,"Angebote","offers"),ItemStack.deserializeBytes(top.get(0).item()),top.get(0).icon(),()->sub(p,"★")));
+        for(String c:categories){var in=all.stream().filter(o->c.equals(metas.getOrDefault(o.id(),EconomyStore.Meta.NONE).category())).toList();
+            rows.add(new CommunityMenus.Row(category(p,c),in.size()+" "+t(p,"Angebote","offers"),ItemStack.deserializeBytes(in.get(0).item()),in.get(0).icon(),()->sub(p,c)));}
+        if(all.stream().anyMatch(o->metas.getOrDefault(o.id(),EconomyStore.Meta.NONE).category().isBlank()))rows.add(CommunityMenus.row(t(p,"Weitere Angebote","More offers"),"",Material.CHEST,()->sub(p,"")));
+        rows.add(CommunityMenus.row(t(p,"Alle Angebote","All offers"),all.size()+" "+t(p,"Angebote","offers"),Material.BUNDLE,()->sub(p,"*")));
+        if(plugin.has(p,"simplexadminsuite.shop.admin")&&plugin.adminSessionUsable(p))rows.add(CommunityMenus.row("Shop verwalten","Artikel, Bestand, Preise und Limits",Material.COMPARATOR,()->adminHome(p)));
+        plugin.communityMenus.show(p,t(p,"Simplex-Shop","Simplex Shop"),balance(p)+"\n"+t(p,"Wähle eine Kategorie.","Choose a category."),rows,0,false);
+    }
+    private void sub(Player p,String c){
+        if(!allowed(p))return;try{var metas=store.metas();var in=visible(metas).stream().filter(o->{var m=metas.getOrDefault(o.id(),EconomyStore.Meta.NONE);return c.equals("*")||(c.equals("★")?m.featured():c.equals(m.category()));}).toList();
+            list(p,in,metas,c.equals("★")?t(p,"Empfohlen","Featured"):c.equals("*")?t(p,"Alle Angebote","All offers"):c.isEmpty()?t(p,"Weitere Angebote","More offers"):category(p,c),0,true);}catch(Exception e){error(p,e);}
+    }
+    private void list(Player p,List<EconomyStore.Offer> offers,Map<String,EconomyStore.Meta> metas,String title,int page,boolean back){
+        try {
+            List<CommunityMenus.Row> rows=new ArrayList<>();long balance=plugin.getPointsApi().balance(p.getUniqueId());
+            for(var o:offers){
+                var m=metas.getOrDefault(o.id(),EconomyStore.Meta.NONE);
+                String name=(m.featured()?"★ ":"")+t(p,o.de(),o.en());String detail=(t(p,m.de(),m.en()).isBlank()?"":t(p,m.de(),m.en())+"\n")+(o.stock()==0?t(p,"Ausverkauft • ","Sold out • "):!o.itemPayment()&&balance<o.price()?t(p,"Zu wenig Punkte • ","Not enough points • "):"")+cost(o)+" • "+t(p,"Bestand: ","Stock: ")+(o.stock()<0?t(p,"unendlich","unlimited"):o.stock());
                 if(o.limit()>0)detail+=" • "+t(p,"Deine Käufe: ","Your purchases: ")+store.bought(p.getUniqueId(),o.id())+"/"+o.limit();
                 if(o.expires()>0)detail+=" • "+t(p,"Ende: ","Ends: ")+plugin.profileDate(o.expires());
                 rows.add(new CommunityMenus.Row(name,detail,ItemStack.deserializeBytes(o.item()),o.icon(),()->confirm(p,o)));
             }
             if(rows.isEmpty())rows.add(CommunityMenus.row(t(p,"Noch keine Angebote","No offers yet"),"",Material.PAPER,()->open(p,0)));
-            if(plugin.has(p,"simplexadminsuite.shop.admin")&&plugin.adminSessionUsable(p))rows.add(CommunityMenus.row("Shop verwalten","Artikel, Bestand, Preise und Limits",Material.COMPARATOR,()->adminHome(p)));
-            plugin.communityMenus.show(p,t(p,"Simplex-Shop","Simplex Shop"),t(p,"Dein Guthaben: ","Your balance: ")+plugin.getPointsApi().balance(p.getUniqueId())+" SP",rows,page,false);
+            if(back)rows.add(CommunityMenus.row(t(p,"Zurück","Back"),"",Material.OAK_DOOR,()->open(p,0)));
+            else if(plugin.has(p,"simplexadminsuite.shop.admin")&&plugin.adminSessionUsable(p))rows.add(CommunityMenus.row("Shop verwalten","Artikel, Bestand, Preise und Limits",Material.COMPARATOR,()->adminHome(p)));
+            plugin.communityMenus.show(p,title,balance(p),rows,page,false);
         }catch(Exception e){error(p,e);}
     }
     private void confirm(Player p,EconomyStore.Offer o){
@@ -41,8 +76,8 @@ final class SimplexShop implements Listener {
             CommunityMenus.row(t(p,"Abbrechen","Cancel"),"",Material.BARRIER,()->open(p,0))),0,true);
     }
     private static String paymentName(byte[] bytes){ItemStack item=ItemStack.deserializeBytes(bytes);var meta=item.getItemMeta();return meta!=null&&meta.hasDisplayName()?MenuStyle.plain(meta.getDisplayName()):item.getType().name().toLowerCase(Locale.ROOT).replace('_',' ');}
-    private static String cost(EconomyStore.Offer o){return o.itemPayment()?o.price()+" × "+paymentName(o.currency()):o.price()+" SP";}
-    private static String cost(EconomyStore.Receipt r){return r.itemPayment()?r.price()+" × "+paymentName(r.currency()):r.price()+" SP";}
+    static String cost(EconomyStore.Offer o){return o.itemPayment()?o.price()+" × "+paymentName(o.currency()):o.price()+" SP";}
+    static String cost(EconomyStore.Receipt r){return r.itemPayment()?r.price()+" × "+paymentName(r.currency()):r.price()+" SP";}
     private void buy(Player p,EconomyStore.Offer o,String request){
         if(!allowed(p))return;
         try {
@@ -75,6 +110,13 @@ final class SimplexShop implements Listener {
         if(!p.getInventory().addItem(item).isEmpty())throw new IllegalStateException("Inventory changed during delivery");
         p.saveData();store.transition(r.id(),refund?"REFUNDING":"DELIVERING",refund?"REFUNDED":"DELIVERED");
         p.sendMessage(plugin.prefix()+t(p,refund?"Zahlungsitems erstattet.":"Kauf zugestellt. Vielen Dank!",refund?"Payment items refunded.":"Purchase delivered. Thank you!"));p.playSound(p.getLocation(),"minecraft:entity.experience_orb.pickup",0.6F,1.2F);
+    }
+    /** Used by the app after an admin settled a held purchase. */
+    boolean settle(String id,String action,String actor)throws Exception {
+        var r=store.receipt(id);if(r==null)throw new IllegalArgumentException("Kauf nicht gefunden.");
+        boolean changed=switch(action){case "refund"->store.refund(id);case "unpaid"->store.cancelUnpaid(id);case "delivered"->Set.of("DELIVERING","REFUNDING").contains(r.state())&&store.transition(id,r.state(),r.state().equals("REFUNDING")?"REFUNDED":"DELIVERED");default->throw new IllegalArgumentException("Unbekannte Aktion");};
+        if(changed){plugin.pointsEconomy.mirror(r.owner());plugin.suiteAudit(actor,"Shop-Zustellung geklärt",id+" action="+action);Player owner=Bukkit.getPlayer(r.owner());if(owner!=null)deliverPending(owner);}
+        return changed;
     }
     private void deliverPending(Player p)throws Exception {for(var r:store.pending(p.getUniqueId()))deliver(p,r);}
     @EventHandler(priority=EventPriority.MONITOR)public void join(PlayerJoinEvent e){Player p=e.getPlayer();Bukkit.getScheduler().runTaskLater(plugin,()->{if(!p.isOnline())return;plugin.pointsEconomy.attach(plugin.expansionProfile(p));try{deliverPending(p);}catch(Exception x){error(p,x);}},60);}

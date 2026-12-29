@@ -714,6 +714,7 @@ final class PublicWebsite {
                 case "/healthz" -> { text(x, 200, "ok"); return; }
                 default -> { }
             }
+            if (path.startsWith("/packs/") && plugin.resourcePacks != null && plugin.resourcePacks.serve(x)) return;
             if (path.startsWith("/media/")) { media(x, path.substring(7)); return; }
             if (path.startsWith("/api/head/")) { head(x, path.substring(10)); return; }
             String slug = path.equals("/") ? "" : path.substring(1).replaceAll("/+$", "").toLowerCase(Locale.ROOT);

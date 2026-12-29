@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
  * Bedrock session metadata to the local Paper plugin through an HMAC-authenticated loopback call.
  */
 public final class SimplexSentinelBridge implements Extension {
-    private static final String VERSION = "1.6.0";
+    private static final String VERSION = "1.7.0";
     private final SecureRandom random = new SecureRandom();
     private Properties config;
     private ScheduledExecutorService executor;
@@ -50,9 +50,12 @@ public final class SimplexSentinelBridge implements Extension {
     private volatile long nextSessionRefresh;
     private final java.util.Map<String, Long> warnedAt = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile int skippedWithoutIdentity;
+    private PackHost packHost;
+    private ScheduledExecutorService packTimer;
 
     @Subscribe
     public void onPostInitialize(GeyserPostInitializeEvent event) {
+        startPacks();
         try {
             Files.createDirectories(dataFolder());
             configFile = dataFolder().resolve("bridge.properties");
@@ -73,8 +76,26 @@ public final class SimplexSentinelBridge implements Extension {
         }
     }
 
+    /** Independent of the session link: packs also work while the shared secret is still missing. */
+    private void startPacks() {
+        try {
+            packHost = new PackHost(this, VERSION);
+            packTimer = Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "SimplexSentinelBridge-Packs");
+                thread.setDaemon(true);
+                return thread;
+            });
+            packTimer.scheduleWithFixedDelay(packHost::refresh, 20L, 20L, TimeUnit.SECONDS);
+        } catch (Exception | LinkageError error) {
+            packHost = null;
+            logger().warning("Bedrock pack delivery unavailable on this Geyser version; everything else keeps working: " + error.getMessage());
+        }
+    }
+
     @Subscribe
     public void onShutdown(GeyserShutdownEvent event) {
+        if (packTimer != null) { packTimer.shutdownNow(); packTimer = null; }
+        if (packHost != null) { packHost.writeStatus(false); packHost = null; }
         if (executor != null) {
             executor.shutdown();
             try { executor.awaitTermination(2, TimeUnit.SECONDS); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
@@ -298,6 +319,7 @@ public final class SimplexSentinelBridge implements Extension {
         refreshEnvelope(heartbeat);
         heartbeat.setProperty("bridgeVersion", VERSION);
         heartbeat.setProperty("protocol", "2");
+        put(heartbeat, "geyserVersion", PackHost.geyserVersion());
         try {
             byte[] body = encode(heartbeat);
             int status = send(body, endpoint("heartbeat-path", "/v1/heartbeat"));

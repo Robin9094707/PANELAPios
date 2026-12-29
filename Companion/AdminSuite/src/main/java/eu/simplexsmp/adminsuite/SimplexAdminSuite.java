@@ -270,6 +270,11 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
     ChatSilence chatSilence;
     PlayerMutes playerMutes;
     ServerUpdater serverUpdater;
+    /** 11.0.0 */
+    AdminTeam adminTeam;
+    PluginUpdates pluginUpdates;
+    ResourcePacks resourcePacks;
+    List<UUID> staffMemberIds() { return staffWorkspace == null ? List.of() : staffWorkspace.members().stream().map(m -> m.uuid).filter(Objects::nonNull).toList(); }
     SmartAntiLag antiLag;
     /** 10.28.0 */
     JoinShield joinShield;
@@ -579,9 +584,14 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         catch (Exception error) { worldViewer = null; getLogger().warning("Weltansicht konnte nicht geladen werden: " + error.getMessage()); }
         try { website = new PublicWebsite(this); website.start(); }
         catch (Exception error) { website = null; getLogger().warning("Website konnte nicht geladen werden; vorhandene Dateien bleiben erhalten: " + error.getMessage()); }
+        try { adminTeam = new AdminTeam(this); } catch (Exception error) { adminTeam = null; getLogger().warning("Admin-Team konnte nicht geladen werden; bisherige Rechte gelten weiter: " + error.getMessage()); }
+        try { resourcePacks = new ResourcePacks(this); Bukkit.getPluginManager().registerEvents(resourcePacks, this); resourcePacks.start(); }
+        catch (Throwable error) { resourcePacks = null; getLogger().warning("Ressourcenpaket-Verwaltung konnte nicht geladen werden: " + error.getMessage()); }
+        try { pluginUpdates = new PluginUpdates(this); Bukkit.getPluginManager().registerEvents(pluginUpdates, this); pluginUpdates.start(); }
+        catch (Throwable error) { pluginUpdates = null; getLogger().warning("Update-Zentrale konnte nicht geladen werden: " + error.getMessage()); }
         try { appApi = new AppApiManager(this); appApi.reload(); } catch (Exception error) { getLogger().warning("Optionale App-API bleibt aus: " + error.getClass().getSimpleName()); }
         // 10.28.0: panel accounts that are deactivated or paused also lose their Suite admin rights in the game.
-        Bukkit.getScheduler().runTaskTimer(this, () -> { if (adminAccess != null) try { adminAccess.refreshPanelSuspension(); } catch (RuntimeException ignored) { } }, 60L, 100L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> { if (adminAccess != null) try { adminAccess.refreshPanelSuspension(); if (adminTeam != null) adminTeam.refresh(); } catch (RuntimeException ignored) { } }, 60L, 100L);
         if (getConfig().getBoolean("ad-hub.enabled", getConfig().getBoolean("discord-ads.enabled", true))) startAdHub();
         getLogger().info("Simplex Admin Suite v" + getDescription().getVersion() + " wurde geladen. Bedrock-Forms: " + bedrockMenus.status());
         if(getConfig().getBoolean("startup.console-animation",true)) {
@@ -600,6 +610,8 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if (liveMode != null) liveMode.stop();
         if (worldViewer != null) worldViewer.stop();
         if (website != null) website.stop();
+        if (pluginUpdates != null) pluginUpdates.stop();
+        if (resourcePacks != null) resourcePacks.stop();
         if (adminLog != null) adminLog.stop();
         EmergencyRestartNotice.stopped(this);
         appChat.stop();
@@ -905,6 +917,9 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && (args[0].equalsIgnoreCase("ablage") || args[0].equalsIgnoreCase("locker"))
             && liveInventory != null && liveInventory.locker != null)
             return liveInventory.locker.command(sender, args);
+        if (Set.of("sas", "simplexadmin").contains(rootCommand) && args.length > 0 && is(args[0], "setup", "koppeln")) { if (appApi == null) sender.sendMessage("App-API nicht geladen; Serverprotokoll prüfen."); else appApi.mainSetup(sender, args); return true; }
+        if (Set.of("sas", "simplexadmin").contains(rootCommand) && args.length > 0 && is(args[0], "updates")) { if (pluginUpdates == null) sender.sendMessage(prefix() + "Update-Zentrale nicht verfügbar."); else pluginUpdates.command(sender, Arrays.copyOfRange(args, 1, args.length)); return true; }
+        if (Set.of("sas", "simplexadmin").contains(rootCommand) && args.length > 0 && is(args[0], "packs", "ressourcenpakete")) { if (resourcePacks == null) sender.sendMessage(prefix() + "Ressourcenpakete nicht verfügbar."); else resourcePacks.command(sender, Arrays.copyOfRange(args, 1, args.length)); return true; }
         if ((rootCommand.equals("sas") || rootCommand.equals("simplexadmin")) && args.length > 0 && args[0].equalsIgnoreCase("app")) { if (appApi == null) { sender.sendMessage("App-API nicht geladen; Serverprotokoll prüfen."); return true; } return appApi.command(sender, Arrays.copyOfRange(args, 1, args.length)); }
         if(rootCommand.equals("rechtesperre")) { if (accessLocks == null) sender.sendMessage(prefix() + "Rechte-Sperren nicht geladen."); else accessLocks.command(sender, args); return true; }
         if(rootCommand.equals("shop")) return shop.command(sender,args);
@@ -2041,9 +2056,11 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             return structures.complete(sender, Arrays.copyOfRange(args, 1, args.length));
         if (!has(sender, "simplexadminsuite.admin")) return Collections.emptyList();
         if (moderationControl != null) { List<String> suggestions = moderationControl.complete(sender, args); if (suggestions != null) return suggestions; }
-        if (args.length >= 1 && args[0].equalsIgnoreCase("app")) return args.length == 2 ? filter(Arrays.asList("status", "enable", "disable", "reload", "create", "user", "users", "setup", "keys", "revoke", "domain", "address", "fingerprint", "owner-reset", "user-reset", "owner-transfer", "unlock", "recovery", "rename", "user-enable", "user-disable", "user-logout", "public-name"), args[1]) : Collections.emptyList();
-        if (args.length == 1) return filter(Arrays.asList("backups", "notfallbann", "vanilla", "linkfilter", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
+        if (args.length >= 1 && args[0].equalsIgnoreCase("app")) return args.length == 2 ? filter(Arrays.asList("status", "enable", "disable", "reload", "create", "user", "users", "setup", "keys", "revoke", "domain", "address", "minimum", "fingerprint", "owner-reset", "user-reset", "owner-transfer", "unlock", "recovery", "rename", "user-enable", "user-disable", "user-logout", "public-name"), args[1]) : Collections.emptyList();
+        if (args.length == 1) return filter(Arrays.asList("setup", "updates", "packs", "backups", "notfallbann", "vanilla", "linkfilter", "website", "live", "struktur", "powerbot", "ablage", "detectors", "detektoren", "securityhub", "checkwhitelist", "emergency", "restartplan", "geoinfo", "bluemap", "names", "clientcheck", "checkhacks", "checklang", "delivery", "shop", "branding", "connection", "links", "serverstats", "commands", "befehle", "moderationplus", "banmode", "restrict", "deviceblock", "osblock", "adminlog", "chatstyle", "modlog", "suiteconfig", "menü", "items", "checkban", "checkmute", "xraybait", "setdiscord", "adminupdate", "adminrights", "watch", "relay", "vpn", "power", "laginspector", "statusdesign", "fun", "qol", "aufgaben", "planer", "incidents", "health", "makros", "bulk", "timeline", "bedrock", "java", "online", "spieler", "welten", "trimmer", "warps", "regeln", "umfragen", "punkte", "chatfilter", "antispam", "updates", "check", "channels", "clientsecurity", "discordstatus", "status", "steuerung", "chat", "spy", "sicherheit", "stealth", "afk", "startnachrichten", "operations", "leitstelle", "alts", "altlink", "altignore", "altban", "ultraban", "ultraunban", "ultrareset", "slowmode", "commandlock", "commandspy", "duty", "watchlist", "announcement", "diagnostics", "deviceinfo", "devicediagnostics", "export", "wartung", "maintenance", "report", "reports", "staff", "staffmsg", "tp", "tplast", "bring", "freeze", "unfreeze", "heal", "feed", "gamemode", "vanish", "invsee", "homes", "homeadmin", "ban", "tempban", "unban", "mute", "tempmute", "unmute", "kick", "warn", "warnungen", "clearwarnings", "notes", "recht", "suche", "cleardata", "datenloeschen", "snapshot", "password", "app", "reload", "help"), args[0]);
         String sub = args[0].toLowerCase(Locale.ROOT);
+        if (args.length == 2 && sub.equals("updates")) return filter(List.of("check", "all", "simplex"), args[1]);
+        if (args.length == 2 && sub.equals("packs")) return filter(List.of("status", "push"), args[1]);
         if (args.length == 2 && Set.of("adminrights","checkban","checkmute","xraybait").contains(sub)) return filter(database.names(), args[1]);
         if (args.length == 2 && sub.equals("watch")) {
             List<String> names = new ArrayList<>(); names.add("off"); for(Player p : Bukkit.getOnlinePlayers()) names.add(p.getName()); return filter(names, args[1]);
@@ -7898,7 +7915,13 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         try { Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
         catch (Exception ignored) { Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING); }
     }
-    private String time(long millis) { if (millis <= 0) return "Nie"; return dateFormat.format(new Date(millis)); }
+    /** Suggested user name when the console creates the very first panel account. */
+    String mainAdminName() {
+        PlayerProfile p = adminAccess.owner() == null ? null : expansionProfile(adminAccess.owner());
+        String name = p == null ? "" : p.name;
+        return name != null && name.matches("[A-Za-z0-9_-]{3,32}") ? name : "Hauptadmin";
+    }
+    String time(long millis) { if (millis <= 0) return "Nie"; return dateFormat.format(new Date(millis)); }
     private String stamp() { return dateFormat.format(new Date()); }
     private String yesNo(boolean value) { return value ? color("&aJa") : color("&cNein"); }
     private static String plainDuration(String value) { String clean = stripFormatting(value).trim().toLowerCase(Locale.ROOT); return DurationValue.isValid(clean) ? clean : "1d"; }
@@ -14986,40 +15009,21 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
         private String reasonDE="",reasonEN="";
         private boolean localized;
         private long quietDeadline;
-        private org.bukkit.boss.BossBar german, english;
+        private RestartBar bar;
 
         private synchronized boolean scheduleQuiet(String actor,int seconds,String reason){
             if(task!=null)return false;
             initiatedBy=plugin.sanitizeText(actor,80);restartIssued=false;
             remainingSeconds=seconds;quietDeadline=System.currentTimeMillis()+seconds*1000L;
             reasonDE=stripFormatting(reason);reasonEN=reasonDE;
-            for(Player p:Bukkit.getOnlinePlayers())p.sendMessage(plugin.playerText(p,
-                "Ein Serverneustart wurde geplant.","A server restart has been scheduled."));
+            bar.start(seconds,reasonDE,reasonEN);
             plugin.audit.log(initiatedBy,null,"Server-Neustart geplant",seconds+" Sekunden · "+reasonDE);
             task=Bukkit.getScheduler().runTaskTimer(plugin,this::tick,20L,20L);
             return true;
         }
-        private void quietBar(){
-            if(german==null){
-                german=Bukkit.createBossBar("",org.bukkit.boss.BarColor.BLUE,org.bukkit.boss.BarStyle.SOLID);
-                english=Bukkit.createBossBar("",org.bukkit.boss.BarColor.BLUE,org.bukkit.boss.BarStyle.SOLID);
-            }
-            String time=String.format(Locale.ROOT,"%d:%02d",remainingSeconds/60,remainingSeconds%60);
-            german.setTitle("Serverneustart in "+time);english.setTitle("Server restart in "+time);
-            double progress=Math.min(1,remainingSeconds/180.0);german.setProgress(progress);english.setProgress(progress);
-            for(Player p:Bukkit.getOnlinePlayers()){
-                boolean de=plugin.playerText(p,"de","en").equals("de");
-                var shown=de?german:english;var other=de?english:german;
-                if(other.getPlayers().contains(p))other.removePlayer(p);
-                if(!shown.getPlayers().contains(p))shown.addPlayer(p);
-            }
-        }
-        private void clearQuiet(){
-            quietDeadline=0;
-            if(german!=null){german.removeAll();english.removeAll();german=null;english=null;}
-        }
+        private void clearQuiet(){quietDeadline=0;bar.clear();}
 
-        private RestartManager(SimplexAdminSuite plugin) { this.plugin = plugin; }
+        private RestartManager(SimplexAdminSuite plugin) { this.plugin = plugin; this.bar = new RestartBar(plugin); }
 
         private synchronized boolean active() { return task != null; }
         private synchronized int remainingSeconds() { return Math.max(0, remainingSeconds); }
@@ -15034,7 +15038,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
             initiatedBy = actor == null || actor.isBlank() ? "System" : plugin.sanitizeText(actor, 80);
             restartIssued = false;
             remainingSeconds = localized ? Math.max(1, Math.min(60, requestedSeconds)) : Math.max(5, Math.min(300, requestedSeconds));
-            announce(remainingSeconds, true);
+            bar.start(remainingSeconds,reasonDE,reasonEN);
             if (plugin.discordStatus != null) plugin.discordStatus.markRestarting(initiatedBy, remainingSeconds);
             if (plugin.discordBot != null) plugin.discordBot.markRestarting(remainingSeconds);
             plugin.audit.log(initiatedBy, null, "Server-Neustart geplant", remainingSeconds + " Sekunden");
@@ -15089,7 +15093,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                 BukkitTask current = task;
                 task = null;
                 try { current.cancel(); } catch (Exception ignored) { }
-                if(quiet)clearQuiet();else announceNow();
+                bar.now(reasonDE,reasonEN);
                 restartIssued = true;
                 if (plugin.discordStatus != null) plugin.discordStatus.markRestartingNow();
                 if (plugin.discordBot != null) plugin.discordBot.markRestarting(0);
@@ -15101,61 +15105,7 @@ public final class SimplexAdminSuite extends JavaPlugin implements Listener, Com
                 }
                 return;
             }
-            if(quiet){if(remainingSeconds<=180)quietBar();}else announce(remainingSeconds, false);
-        }
-
-        private void announce(int seconds, boolean initial) {
-            if(localized){
-                for(Player player:Bukkit.getOnlinePlayers()){
-                    String reason=plugin.playerText(player,reasonDE.isBlank()?reasonEN:reasonDE,reasonEN.isBlank()?reasonDE:reasonEN);
-                    String message=plugin.playerText(player,"Serverneustart in "+seconds+" Sekunden.","Server restart in "+seconds+" seconds.")+(reason.isBlank()?"":" "+reason);
-                    if(initial||seconds<=10||seconds%10==0){player.sendMessage(message);player.playSound(player.getLocation(),"block.note_block.pling",0.6f,seconds<=5?1.5f:1f);}
-                    showOverlay(player,plugin.playerText(player,"SERVERNEUSTART","SERVER RESTART"),message);
-                }return;
-            }
-            String fallback = initial
-                    ? "Server restart scheduled by staff. Restarting in {seconds} seconds."
-                    : "Server restarting in {seconds} seconds.";
-            String path = initial ? "operations.restart.start-message" : "operations.restart.countdown-message";
-            String text = plugin.getConfig().getString(path, fallback).replace("{seconds}", Integer.toString(seconds));
-            if (initial || seconds <= 10 || seconds == 15 || seconds % 10 == 0) {
-                plugin.broadcastPublicText(plugin.prefix() + stripFormatting(text));
-            }
-            String title = plugin.getConfig().getString("operations.restart.title", "SERVER RESTART");
-            String subtitle = plugin.getConfig().getString("operations.restart.subtitle", "Restarting in {seconds} seconds")
-                    .replace("{seconds}", Integer.toString(seconds));
-            for (Player player : Bukkit.getOnlinePlayers()) showOverlay(player, title, subtitle);
-        }
-
-        private void announceNow() {
-            if(localized){for(Player player:Bukkit.getOnlinePlayers()){String text=plugin.playerText(player,"Der Server startet jetzt neu. Bitte gleich wieder verbinden.","The server is restarting now. Please reconnect shortly.");player.sendMessage(text);showOverlay(player,plugin.playerText(player,"NEUSTART","RESTARTING"),text);}return;}
-            String text = plugin.getConfig().getString("operations.restart.now-message",
-                    "Server is restarting now. Please reconnect shortly.");
-            plugin.broadcastPublicText(plugin.prefix() + stripFormatting(text));
-            String title = plugin.getConfig().getString("operations.restart.now-title", "RESTARTING NOW");
-            String subtitle = plugin.getConfig().getString("operations.restart.now-subtitle", "Please reconnect shortly");
-            for (Player player : Bukkit.getOnlinePlayers()) showOverlay(player, title, subtitle);
-        }
-
-        private void showOverlay(Player player, String title, String subtitle) {
-            if (player == null) return;
-            String cleanTitle = plugin.playerUiText(player,stripFormatting(title));
-            String cleanSubtitle = plugin.playerUiText(player,stripFormatting(subtitle));
-            try {
-                player.getClass().getMethod("sendTitle", String.class, String.class, int.class, int.class, int.class)
-                        .invoke(player, cleanTitle, cleanSubtitle, 0, 25, 5);
-            } catch (Throwable ignored) { }
-            String actionBar = cleanTitle + " • " + cleanSubtitle;
-            if(plugin.adminRuntime!=null)actionBar=plugin.adminRuntime.decorateBar(player,actionBar);
-            try {
-                player.getClass().getMethod("sendActionBar", String.class).invoke(player, actionBar);
-                return;
-            } catch (Throwable ignored) { }
-            try {
-                Class<?> component = Class.forName("net.kyori.adventure.text.Component");
-                Object value = component.getMethod("text", String.class).invoke(null, actionBar);
-                player.getClass().getMethod("sendActionBar", component).invoke(player, value);
-            } catch (Throwable ignored) { }
+            bar.tick(remainingSeconds,reasonDE,reasonEN);
         }
 
         private synchronized void stop() {
