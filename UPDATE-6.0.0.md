@@ -49,6 +49,7 @@ Java- und Bedrock-Pakete hochladen, Textdateien bearbeiten und verteilen. Java-S
 - **Discord-Bot:** Verbindung, Kanäle und Meldungen in App und Web einstellen.
 - **Ränge & Rechte:** Gruppen kopieren und umbenennen, Beförderungsleitern bearbeiten und nachsehen, warum jemand ein Recht hat.
 - **Werbe-Zentrale:** nach Orten, Texten, Verlauf und Optionen getrennt. Der am längsten fällige Ort steht oben.
+- **Länder & Homes:** Länder nach dem Besitzer sortieren, der am längsten weg ist. Spieler nach der Zahl ihrer Homes sortieren.
 - **Welten-Trimmer:** arbeitet nur mit Weltformaten der bekannten Versionsfamilie und stoppt bei unbekannten.
 
 ## Grenzen

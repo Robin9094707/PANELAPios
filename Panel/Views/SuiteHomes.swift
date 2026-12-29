@@ -5,6 +5,7 @@ struct SuiteHomesView: View {
     @State private var data: JSON = .null
     @State private var players: [JSON] = []
     @State private var query = ""
+    @State private var sort = ""
     @State private var loadError: String?
     @State private var loading = false
 
@@ -15,6 +16,7 @@ struct SuiteHomesView: View {
                 ContentUnavailableView("SimplexHomes ist auf diesem Server nicht aktiv", systemImage: "house")
             } else {
                 Section("Spieler · \(data["total"].int)") {
+                    Picker("Sortieren", selection: $sort) { Text("Name").tag(""); Text("Meiste Homes").tag("count") }
                     ForEach(players, id: \.["uuid"].string) { row in
                         NavigationLink {
                             SuitePlayerHomesView(suite: suite, player: row["uuid"].string)
@@ -33,6 +35,7 @@ struct SuiteHomesView: View {
         .panelScreen()
         .navigationTitle("Spieler-Homes")
         .searchable(text: $query, prompt: "Spieler suchen")
+        .onChange(of: sort) { Task { await load() } }
         .task(id: query) {
             do {
                 if !query.isEmpty { try await Task.sleep(for: .milliseconds(260)) }
@@ -49,7 +52,7 @@ struct SuiteHomesView: View {
         loading = true
         defer { if query == term { loading = false } }
         do {
-            let response = try await suite.request("homes", query: ["q": term, "offset": String(offset)])
+            let response = try await suite.request("homes", query: ["q": term, "offset": String(offset), "sort": sort])
             guard query == term && !Task.isCancelled else { return }
             data = response
             if offset == 0 { players = response["items"].array } else { players.append(contentsOf: response["items"].array) }

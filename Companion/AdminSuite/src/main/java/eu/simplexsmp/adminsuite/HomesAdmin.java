@@ -177,10 +177,16 @@ final class HomesAdmin {
         return result;
     }
 
-    Map<String, Object> players(String search, int offset) throws ReflectiveOperationException {
+    Map<String, Object> players(String search, int offset) throws ReflectiveOperationException { return players(search, offset, ""); }
+    Map<String, Object> players(String search, int offset, String sort) throws ReflectiveOperationException {
         Adapter a = adapter();
         if (a == null) return appMap("available", false, "items", List.of(), "total", 0);
         List<?> matches = (List<?>) a.call(a.summaries(), search);
+        if (sort.equals("count") && !matches.isEmpty()) {
+            var amount = matches.get(0).getClass().getMethod("homeCount"); Map<Object, Integer> counts = new IdentityHashMap<>();
+            for (Object player : matches) counts.put(player, ((Number) amount.invoke(player)).intValue());
+            matches = new ArrayList<>(matches); matches.sort(Comparator.comparingInt((Object player) -> -counts.get(player)));
+        }
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Object player : matches.subList(Math.min(offset, matches.size()), Math.min(offset + 50, matches.size()))) {
             Class<?> record = player.getClass();
@@ -323,7 +329,7 @@ final class HomesAdmin {
             result = api.onMain(revision, () -> {
                 Map<String, Object> data;
                 if (path.endsWith("/player")) data = detail(query.getOrDefault("player", ""), query.getOrDefault("q", ""));
-                else data = players(query.getOrDefault("q", ""), offset);
+                else data = players(query.getOrDefault("q", ""), offset, query.getOrDefault("sort", ""));
                 data.put("mayEdit", may(api, key, EDIT));
                 data.put("mayDelete", may(api, key, DELETE));
                 data.put("mayLimit", may(api, key, LIMIT));

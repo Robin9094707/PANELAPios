@@ -265,6 +265,17 @@ final class LandsAdmin {
             "type", type == null ? "LAND" : String.valueOf(type), "inWar", war != null, "tag", clean(optional(land, "getTag")));
     }
 
+    /** 11.0.0: last visit of the owner. Reads player files, so only on request and kept for ten minutes. */
+    private final Map<String, long[]> seen = new HashMap<>();
+    private long ownerSeen(String owner) {
+        if (owner.isBlank()) return 0L;
+        long now = System.currentTimeMillis(); long[] known = seen.get(owner);
+        if (known != null && now - known[1] < 600_000L) return known[0];
+        long at = 0L;
+        try { OfflinePlayer p = Bukkit.getOfflinePlayer(UUID.fromString(owner)); at = p.isOnline() ? now : p.getLastSeen(); } catch (RuntimeException ignored) { }
+        seen.put(owner, new long[]{at, now}); return at;
+    }
+
     /** Dashboard: every land with totals and top lists. Main thread. */
     Map<String, Object> dashboard(String query, String sort) {
         Plugin lands = lands();
@@ -292,6 +303,7 @@ final class LandsAdmin {
             case "balance" -> Comparator.comparingDouble((Map<String, Object> r) -> -((Number) r.get("balance")).doubleValue());
             case "newest" -> Comparator.comparingLong((Map<String, Object> r) -> -((Number) r.get("created")).longValue());
             case "name" -> Comparator.comparing((Map<String, Object> r) -> String.valueOf(r.get("name")).toLowerCase(Locale.ROOT));
+            case "inactive" -> { for (Map<String, Object> r : rows) r.put("ownerSeen", ownerSeen(String.valueOf(r.get("owner")))); yield Comparator.comparingLong((Map<String, Object> r) -> ((Number) r.get("ownerSeen")).longValue()); }
             default -> Comparator.comparingInt((Map<String, Object> r) -> -number(r.get("chunks")));
         };
         rows.sort(order.thenComparing(r -> String.valueOf(r.get("name")).toLowerCase(Locale.ROOT)));

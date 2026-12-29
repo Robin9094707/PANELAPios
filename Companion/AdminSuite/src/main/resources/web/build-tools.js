@@ -8,10 +8,10 @@
 
   P.homes = async function (param, query, alive) {
     S.title("Spieler-Homes");
-    var list = h("div", { class: "list" }), term = "", request = 0;
+    var list = h("div", { class: "list" }), term = "", sort = "", request = 0;
     async function draw(offset) {
       var mark = ++request;
-      var data = await S.api("homes", { query: { q: term, offset: offset } });
+      var data = await S.api("homes", { query: { q: term, offset: offset, sort: sort } });
       if (!alive() || mark !== request) return;
       var old = list.querySelector(".homes-more");
       if (old) old.remove();
@@ -28,7 +28,7 @@
         term = value;
         clearTimeout(timer);
         timer = setTimeout(function () { if (alive()) draw(0).catch(function (e) { S.toast(e.message, "err"); }); }, 250);
-      }), list)));
+      }), S.segmented([["", "Name"], ["count", "Meiste Homes"]], sort, function (value) { sort = value; draw(0).catch(function (e) { S.toast(e.message, "err"); }); }), list)));
     await draw(0);
   };
 

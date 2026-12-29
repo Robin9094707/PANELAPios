@@ -3,7 +3,7 @@
 (function (S) {
   "use strict";
   var h = S.h, P = S.pages = S.pages || {};
-  var SORTS = [["chunks", "Größe"], ["members", "Mitglieder"], ["online", "Online"], ["balance", "Bank"], ["newest", "Neueste"], ["name", "Name"]];
+  var SORTS = [["chunks", "Größe"], ["members", "Mitglieder"], ["online", "Online"], ["balance", "Bank"], ["newest", "Neueste"], ["name", "Name"], ["inactive", "Inaktiv"]];
 
   function kpi(label, value, ic, hint) {
     return h("section", { class: "card kpi" }, h("div", { class: "ico" }, S.icon(ic)), h("div", { class: "label", text: label }), h("div", { class: "value", text: String(value) }), hint ? h("div", { class: "hint", text: hint }) : null);
@@ -81,7 +81,7 @@
         l.level ? S.badge(l.level, "accent", "star") : null, l.inWar ? S.badge("Im Krieg", "danger", "gavel") : null,
         l.type && l.type !== "LAND" ? S.badge(l.type === "ADMIN" ? "Admin-Land" : l.type, "warn") : null, l.areas ? S.badge(l.areas + " Gebiete", "", "layers") : null);
       return h("a", { class: "item link", href: "#/land/" + encodeURIComponent(l.id) }, S.avatar(l.name),
-        h("div", { class: "meta grow" }, h("b", { text: l.display || l.name }), h("small", { text: "Besitzer " + (l.ownerName || "–") + " · " + S.num(l.members) + " Mitglieder · " + S.num(l.chunks) + (l.maxChunks > 0 ? " / " + S.num(l.maxChunks) : "") + " Chunks · Bank " + money(l.balance) }), badges),
+        h("div", { class: "meta grow" }, h("b", { text: l.display || l.name }), h("small", { text: "Besitzer " + (l.ownerName || "–") + " · " + S.num(l.members) + " Mitglieder · " + S.num(l.chunks) + (l.maxChunks > 0 ? " / " + S.num(l.maxChunks) : "") + " Chunks · Bank " + money(l.balance) + (l.ownerSeen > 1 ? " · Besitzer zuletzt da " + S.date(l.ownerSeen) : "") }), badges),
         h("span", { class: "muted", text: "›" }));
     });
     var list = S.card("Alle Länder", { icon: "map", cls: "pad-list", sub: d.total + " gefunden" },

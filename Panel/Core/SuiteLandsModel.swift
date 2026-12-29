@@ -6,7 +6,7 @@ enum SuiteLands {
     static let viewPermission = "data.lands"
     static let managePermission = "lands.manage"
 
-    static let sorts: [(String, String)] = [("chunks", "Größe"), ("members", "Mitglieder"), ("online", "Online"), ("balance", "Bank"), ("newest", "Neueste"), ("name", "Name")]
+    static let sorts: [(String, String)] = [("chunks", "Größe"), ("members", "Mitglieder"), ("online", "Online"), ("balance", "Bank"), ("newest", "Neueste"), ("name", "Name"), ("inactive", "Besitzer am längsten weg")]
 
     enum Tab: String, CaseIterable, Identifiable {
         case members, roles, natural, areas, settings, more
@@ -45,6 +45,7 @@ enum SuiteLands {
         if showOwner { parts.append("Besitzer " + (land["ownerName"].string.isEmpty ? "–" : land["ownerName"].string)) }
         parts.append("\(land["members"].int) Mitglieder")
         parts.append(used(land["chunks"].int, of: land["maxChunks"].int) + " Chunks")
+        if land["ownerSeen"].double > 1 { parts.append("zuletzt da " + Date(timeIntervalSince1970: land["ownerSeen"].double / 1000).formatted(date: .numeric, time: .omitted)) }
         if land["balance"].double != 0 { parts.append("Bank " + money(land["balance"].double)) }
         return parts.joined(separator: " · ")
     }
