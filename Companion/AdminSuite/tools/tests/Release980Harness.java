@@ -254,6 +254,7 @@ public final class Release980Harness {
             var refused = send(req("/v1/data/overview").header("X-Simplex-Device", oldApp).header("Authorization", "Bearer " + gate.token()));
             check(refused.statusCode() == 426 && refused.body().contains("6.0.0"), "old app must update");
             check(send(req("/v1/health").header("X-Simplex-Device", oldApp).header("Authorization", "Bearer " + gate.token())).statusCode() == 200, "health answers old apps");
+            api.security.revoke(gate.key().id());
 
             // Migration of the classic main key into the main admin account.
             var full = api.security.issue("Robin iPhone", "full"); var read = api.security.issue("Leser", "read");

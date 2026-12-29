@@ -43,9 +43,9 @@ final class Release1370Harness {
         assert AdminTeam.missing(AdminTeam.Mode.INGAME, true, true, false, true).isEmpty() && AdminTeam.missing(AdminTeam.Mode.FREE, false, false, false, true).isEmpty();
         Path dir = Files.createTempDirectory("suite-1100-");
         // Setup link from the console works for the main admin and exactly once.
-        Path file = dir.resolve("users.properties"); Files.writeString(file, "u.chief.hash=existing\nu.chief.permissions=*\nu.chief.owner=true\n");
+        Path file = dir.resolve("users.properties"); Files.writeString(file, "u.chief.hash=existing\nu.chief.permissions=*\nu.chief.owner=true\nu.chief.totp=JBSWY3DPEHPK3PXP\n");
         AppUsers users = new AppUsers(file); long now = System.currentTimeMillis();
-        fails(() -> users.setupCode("chief", 30, now), "Setup-Link des Hauptadmins ohne Konsole");
+        fails(() -> users.setupCode("chief", 30, now), "Setup-Link trotz Zwei-Faktor-Schutz ohne Konsole");
         String code = users.setupCode("chief", 30, now, true);
         assert users.redeem(code, now + 1000, new LinkedHashMap<>())[0].equals("chief");
         fails(() -> { String[] again = users.redeem(code, now + 2000, new LinkedHashMap<>()); if (again == null) throw new IllegalStateException(); return again; }, "Zweites Einlösen");

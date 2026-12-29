@@ -120,12 +120,28 @@ struct SuiteShopEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var filled = false
     @State private var busy = false
-    @State private var de = "", en = "", descriptionDE = "", descriptionEN = "", category = "", icon = ""
-    @State private var price = 10, stock = -1, limit = 0
-    @State private var enabled = true, featured = false, hasEnd = false
+    @State private var de = ""
+    @State private var en = ""
+    @State private var descriptionDE = ""
+    @State private var descriptionEN = ""
+    @State private var category = ""
+    @State private var icon = ""
+    @State private var price = 10
+    @State private var stock = -1
+    @State private var limit = 0
+    @State private var enabled = true
+    @State private var featured = false
+    @State private var hasEnd = false
     @State private var end = Date().addingTimeInterval(7 * 86_400)
-    @State private var payment = "points", currency = "", hand = ""
-    @State private var material = "", amount = 1, itemName = "", lore = "", enchantments = "", unbreakable = false
+    @State private var payment = "points"
+    @State private var currency = ""
+    @State private var hand = ""
+    @State private var material = ""
+    @State private var amount = 1
+    @State private var itemName = ""
+    @State private var lore = ""
+    @State private var enchantments = ""
+    @State private var unbreakable = false
     @State private var before: JSON = .null
     private var item: JSON {
         .object(["material": .string(material), "amount": .number(Double(amount)), "name": .string(itemName), "lore": .array(lore.isEmpty ? [] : lore.components(separatedBy: "\n").map(JSON.string)),

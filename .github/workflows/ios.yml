@@ -149,7 +149,7 @@ jobs:
   companion:
     name: Admin Suite JAR, HTTPS and regression checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     services:
       mariadb:
         image: mariadb:11.4
@@ -231,6 +231,25 @@ jobs:
           python3 build.py
           cp "target/SimplexNameBridge-${NAME_VERSION}.jar" ../../SentinelBridge/target/
           cd ../../SentinelBridge/target && sha256sum "SimplexNameBridge-${NAME_VERSION}.jar" >> SentinelBridge-SHA256SUMS.txt
+      - name: Start on the newest Paper and Geyser with data of the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh release list --exclude-drafts --limit 1 --json tagName -q '.[0].tagName')
+          gh release download "$tag" -D "$RUNNER_TEMP/previous" -p '*.jar'
+          rm -f "$RUNNER_TEMP"/previous/SimplexNameBridge-*.jar
+          mkdir -p "$RUNNER_TEMP/new"
+          cp Companion/AdminSuite/target/Simplex*.jar Companion/SentinelBridge/target/Simplex*.jar "$RUNNER_TEMP/new/"
+          python3 Companion/AdminSuite/tools/smoke-paper.py 26.3 "$RUNNER_TEMP/previous" "$RUNNER_TEMP/new" "$RUNNER_TEMP/server"
+          python3 Companion/AdminSuite/tools/smoke-paper.py 26.4 "$RUNNER_TEMP/previous" "$RUNNER_TEMP/new" "$RUNNER_TEMP/server-next" || echo "::warning::Paper 26.4 preview check failed"
+      - name: Check the update index
+        run: |
+          mkdir -p "$RUNNER_TEMP/index" && cp "$RUNNER_TEMP"/new/*.jar "$RUNNER_TEMP/index/"
+          app=$(sed -n "s/^ *MARKETING_VERSION: *'\{0,1\}\([0-9.]*\).*/\1/p" project.yml | head -1)
+          echo fixture > "$RUNNER_TEMP/index/Simplex-Panel-$app-unsigned.ipa"
+          python3 scripts/release_index.py "$RUNNER_TEMP/index" "$GITHUB_REPOSITORY" "app-v$app" RELEASE-NOTES.md 1
+          python3 -m json.tool "$RUNNER_TEMP/index/update.json"
       - name: Upload companion plugin
         uses: actions/upload-artifact@v7.0.2
         with:
